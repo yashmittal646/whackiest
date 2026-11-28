@@ -4,7 +4,7 @@ import Svg, { Circle, Line as SvgLine } from "react-native-svg";
 import { pose, reasons, smooth, usable, type Point, type Pose } from "@mirror/shared";
 import { saveSitting, type Sitting } from "./data";
 import { PostureCamera, type Look } from "./native";
-import { Band, Button, C, Copy, F, Title } from "./ui";
+import { Band, Button, C, Copy, F, Fine, Title } from "./ui";
 
 type Job = { kind: "base" | "check"; looks: (Pose | null)[]; need: number };
 const BASE_LOOKS = 15, CHECK_LOOKS = 25; // about 6 and 10 seconds
@@ -43,9 +43,9 @@ export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; on
 
   return (
     <Band bg={C.butter}>
-      <Title>{busy ? `Hold still, ${left} s` : last ? `${last.slouch}% slouching` : "How are you sitting?"}</Title>
+      <Title size={36}>{busy ? `Hold still, ${left} s` : last ? `${last.slouch}% slouching` : "How are you sitting?"}</Title>
       {last && !open && last.slouch >= 50 ? <Copy style={{ fontFamily: F.strong }}>You slouched for most of that check. Sit back, shoulders down, head over your shoulders, and hold the phone higher.</Copy> : null}
-      {last && !open ? <Copy>{`Leaning in ${last.lean}% of the time, ${new Date(last.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}.`}</Copy> : null}
+      {last && !open ? <Fine>{`Leaning in ${last.lean}% of the time, ${new Date(last.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}.`}</Fine> : null}
       {sitting.base && !base ? <Copy>Mirror now measures posture differently. Please set your good posture again.</Copy> : null}
       {open ? (
         <>
@@ -70,7 +70,7 @@ export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; on
         </>
       )}
       {error ? <Copy style={{ fontFamily: F.strong, color: C.danger }}>{error}</Copy> : null}
-      <Copy style={{ fontSize: 14 }}>The camera runs only while it is open here. No picture is saved or sent, and results stay on this phone. This isn't medical advice.</Copy>
+      <Fine>Camera only while open here. No pictures saved or sent. Not medical advice.</Fine>
     </Band>
   );
 }

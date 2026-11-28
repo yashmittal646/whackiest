@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#ff4a26"><meta name="description" content="Mirror follows doom-scrolling from your laptop to your phone, and shows how it relates to your sleep.">
 <title>Mirror</title><link rel="stylesheet" href="eye.css"><link rel="stylesheet" href="style.css"></head>
 <body>
-<header id="nav"><a href="./" class="brand">Mirror</a><div class="who"><span id="who"></span><button id="signin" class="plain">Sign in</button><button id="out" class="plain" hidden>Sign out</button></div></header>
+<header id="nav"><a href="./" class="brand">Mirror</a><div class="who"><a class="plain dl" href="#get">Download</a><span id="who"></span><button id="signin" class="plain">Sign in</button><button id="out" class="plain" hidden>Sign out</button></div></header>
 <p id="error" role="alert"></p>
 
 <div id="start" hidden>
@@ -29,9 +29,25 @@
     <div id="nudge" role="status"><p>You've been scrolling for a while. Still what you came for?</p><button id="nudge-ok" class="btn">I'm here on purpose</button></div></section>
 
   <section id="vault"><div><h2 class="stretch">No peeking.</h2><div id="peek"></div></div>
-    <div><pre id="cipher"></pre><button id="seal" class="btn">Hide it from the server</button><p id="seal-note" class="small" role="status">A sample record, readable.</p>
+    <div><div class="pair">
+        <figure class="mine"><figcaption>On your devices</figcaption><dl id="plain"></dl></figure>
+        <figure class="theirs" id="server"><figcaption><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>On the server</figcaption><code id="cipher" aria-label="Encrypted record"></code><p id="size" class="small"></p></figure>
+      </div>
+      <button id="seal" class="btn">Send it to the server</button><p id="seal-note" class="small" role="status">One day of sample data, readable on your device.</p>
       <p>Your daily totals are encrypted on your device before they sync. Sites and app names are never uploaded.</p>
       <p class="small">The server still sees your email, IP address, when you sync and how many records you have. This prototype uses two recovery words, which isn't strong protection yet.</p></div></section>
+
+  <section id="get"><h2 class="stretch">Get Mirror.</h2>
+    <p class="lead">Three pieces, one account. Use any of them alone, or all three for the full picture.</p>
+    <div class="gets">
+      <article class="get win"><p class="kind">Windows 10 and 11</p><h3>Desktop app</h3><p>Watches every app and browser on your PC, including Edge, Firefox and private windows, with a small floating widget and nudges on top of any window.</p>
+        <a class="btn" href="https://github.com/yashmittal646/whackiest/releases/latest/download/Mirror-Setup.exe" download>Download for Windows</a><p class="small">Installer, about 116 MB. It isn't code-signed yet, so Windows may say "Windows protected your PC": choose <b>More info</b>, then <b>Run anyway</b>.</p></article>
+      <article class="get droid"><p class="kind">Android 7 and later</p><h3>Phone app</h3><p>Counts time in apps, nudges you over Instagram or Reddit, reads your sleep from Health Connect, and checks your posture and eyes when you ask.</p>
+        <a class="btn" href="https://github.com/yashmittal646/whackiest/releases/latest/download/Mirror-Android.apk" download>Download for Android</a><p class="small">APK, about 47 MB. Allow installs from your browser when Android asks.</p></article>
+      <article class="get ext"><p class="kind">Google Chrome</p><h3>Browser extension</h3><p>The most detailed view of your browsing: tells lectures from time-wasting by YouTube's own category, and draws the nudge right over the page.</p>
+        <a class="btn line" href="https://github.com/yashmittal646/whackiest#running-it">How to install it</a><p class="small">Not in the Chrome Web Store yet: load it in developer mode.</p></article>
+    </div>
+  </section>
 
   <section id="night"><div id="sleepers"></div><h2 class="stretch">See it.<br>Then sleep.</h2><button id="join2" class="btn">Start yours</button></section>
 </div>
@@ -48,6 +64,7 @@
 
 <main id="report" hidden>
   <p id="banner" hidden>Sample data: these records are invented for demonstration</p>
+  <section id="live" hidden aria-live="polite"><h3>Right now</h3><ul id="live-lines"></ul></section>
   <div class="filters"><label>Showing <select id="source"><option value="real">My data</option><option value="demo">Sample and demo data</option></select></label>
     <label>Night <select id="night-pick"></select></label><button id="refresh" class="plain">Refresh</button></div>
   <div id="cards"></div>

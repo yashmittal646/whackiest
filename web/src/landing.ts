@@ -102,40 +102,52 @@ function tryScore(): void {
   update();
 }
 
-/** Encrypts a sample record with the app's own code. The eyes shut because they can't read it. */
+/**
+ * Encrypts a sample day with the app's own code. Left: what your device reads. Right: what the server gets.
+ * The eyes are the server's: they try to read, and shut when there is nothing to read.
+ */
 function tryEncrypt(): void {
   const out = $("cipher"), p = samplePackets(Date.now())[1]!;
-  const plain = [`${p.device}, ${p.date}`, `${p.doomMin} minutes doom-scrolling`, `${p.lateNightMin} minutes after 23:00`, `${Math.floor(p.sleepMin! / 60)} h ${p.sleepMin! % 60} min asleep`].join("\n").padEnd(260);
-  const CH = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const rows: [string, string][] = [
+    ["Day", new Date(p.date + "T12:00").toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })],
+    ["Doom-scrolling", `${p.doomMin} min`], ["After 23:00", `${p.lateNightMin} min`], ["Asleep", `${Math.floor(p.sleepMin! / 60)} h ${p.sleepMin! % 60} min`],
+  ];
+  $("plain").replaceChildren(...rows.map(([k, v]) => { const d = document.createElement("div"), t = document.createElement("dt"), x = document.createElement("dd"); t.textContent = k; x.textContent = v; d.append(t, x); return d; }));
+  const CH = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", SHOW = 176;
   const eyes = [eye({ lid: "#8f9aff", iris: "#e8391a" }), eye({ lid: "#8f9aff", iris: "#e8391a" })];
   $("peek").append(...eyes);
   watch(eyes);
-  out.textContent = plain;
-  let raf = 0, sealed = false;
+  // Groups of four, like a key you would read out. Only the start is shown; the rest is counted.
+  const group = (s: string) => s.replace(/(.{4})/g, "$1 ").trim();
+  let raf = 0, sent = 0;
   const run = async () => {
     cancelAnimationFrame(raf);
     const key = toB64(crypto.getRandomValues(new Uint8Array(32))), id = await recordId(key, newPhrase());
-    const end = sealed ? plain : (await sealRecord(key, "sample", id, p)).slice(0, plain.length), from = out.textContent!;
-    sealed = !sealed;
-    $("seal").textContent = sealed ? "Show it again" : "Hide it from the server";
-    $("seal-note").textContent = sealed ? "Encrypted just now in this tab, with a throwaway key." : "A sample record, readable.";
-    for (const e of eyes) setEye(e, sealed ? 1 : 0);
-    if (still) { out.textContent = end; return; }
+    const sealed = await sealRecord(key, "sample", id, p), end = sealed.slice(0, SHOW);
+    sent++;
+    $("seal").textContent = "Encrypt it again";
+    $("seal-note").textContent = sent > 1 ? "Same day, new randomness: completely different characters, so the server can't even tell two days apart." : "Encrypted just now in this tab, with a throwaway key that is never sent.";
+    $("size").textContent = `${sealed.length.toLocaleString()} characters of noise. Every day is padded to the same size, so even how busy you were stays hidden.`;
+    $("server").classList.add("got");
+    for (const e of eyes) setEye(e, 1);
+    const items = [...$("plain").children];
+    if (still) { out.textContent = group(end) + " …"; return; }
+    items.forEach((d, i) => { d.classList.remove("sent"); setTimeout(() => d.classList.add("sent"), 120 * i); setTimeout(() => d.classList.remove("sent"), 900 + 120 * i); });
     const t0 = performance.now();
     const frame = (t: number) => {
-      const q = (t - t0) / 900;
+      const q = (t - t0) / 1000;
       let s = "";
       for (let i = 0; i < end.length; i++) {
-        const local = q * 1.6 - (i / end.length) * 0.9 - ((i * 37) % 11) / 60;
-        s += local >= 0.6 ? end[i] : local <= 0 || from[i] === "\n" ? (from[i] ?? " ") : CH[(i * 7 + Math.floor(t / 40)) % 64];
+        const local = q * 1.5 - (i / end.length) * 0.8;
+        s += local <= 0 ? "" : local >= 0.45 ? end[i] : CH[(i * 7 + Math.floor(t / 35)) % 64];
       }
-      out.textContent = s;
-      if (q < 1.3) raf = requestAnimationFrame(frame); else out.textContent = end;
+      out.textContent = group(s);
+      if (q < 1.3) raf = requestAnimationFrame(frame); else out.textContent = group(end) + " …";
     };
     raf = requestAnimationFrame(frame);
   };
   $("seal").onclick = () => void run();
-  new IntersectionObserver((es, o) => { if (es[0]?.isIntersecting) { o.disconnect(); setTimeout(() => { if (!sealed) void run(); }, 1200); } }, { threshold: 0.7 }).observe(out);
+  new IntersectionObserver((es, o) => { if (es[0]?.isIntersecting) { o.disconnect(); setTimeout(() => { if (!sent) void run(); }, 1400); } }, { threshold: 0.6 }).observe($("server"));
 }
 
 /** Fall asleep as the page ends, wake when the button is near. */

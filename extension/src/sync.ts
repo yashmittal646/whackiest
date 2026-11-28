@@ -1,4 +1,4 @@
-import { CloudError, fresh, upload, type CloudConfig, type DevicePacket, type Session } from "@mirror/shared";
+import { CloudError, fresh, publishLive, readLive, upload, type CloudConfig, type DevicePacket, type Live, type Session } from "@mirror/shared";
 import { load } from "./store.ts";
 import { toPacket } from "./tracker.ts";
 
@@ -7,7 +7,21 @@ declare const __REPORT_URL__: string;
 export const CONFIG = __CONFIG__;
 export const REPORT_URL = __REPORT_URL__;
 
-export interface Account { session: Session; key: string; deviceId: string; lastSync: number; error: string; sent: Record<string, string> }
+export interface Account { session: Session; key: string; deviceId: string; lastSync: number; error: string; sent: Record<string, string>; failures?: number; lastTry?: number }
+
+/**
+ * This browser's id, made once and kept through sign-outs. A new id on every sign-in made re-uploaded days
+ * count twice in the report.
+ */
+async function deviceId(): Promise<string> {
+  const { deviceId: id, account } = (await chrome.storage.local.get(["deviceId", "account"])) as { deviceId?: string; account?: Account };
+  if (id) return id;
+  // Signed in before ids were kept: that id becomes the permanent one.
+  const made = account?.deviceId ?? crypto.randomUUID();
+  await chrome.storage.local.set({ deviceId: made });
+  return made;
+}
+export { syncDue } from "@mirror/shared";
 
 export async function loadAccount(): Promise<Account | null> {
   return ((await chrome.storage.local.get("account")).account as Account | undefined) ?? null;
@@ -22,8 +36,26 @@ function exclusive(fn: () => Promise<void>): Promise<void> {
   return run;
 }
 
-export const link = (session: Session, key: string) => exclusive(() => save({ session, key, deviceId: crypto.randomUUID(), lastSync: 0, error: "", sent: {} }));
+export const link = (session: Session, key: string) => exclusive(async () => save({ session, key, deviceId: await deviceId(), lastSync: 0, error: "", sent: {} }));
 export const unlink = () => exclusive(() => chrome.storage.local.remove("account"));
+
+/** Runs a cloud call with a fresh session, in the same queue as sync so tokens are never refreshed twice. */
+function online<T>(fn: (u: { session: Session; key: string }) => Promise<T>): Promise<T | null> {
+  return new Promise((done) => {
+    void exclusive(async () => {
+      const a = await loadAccount();
+      if (!a || !CONFIG.url) return done(null);
+      try {
+        const s = await fresh(CONFIG, a.session);
+        if (s !== a.session) { a.session = s; await save(a); }
+        done(await fn({ session: s, key: a.key }));
+      } catch (e) { console.error(e); done(null); }
+    });
+  });
+}
+/** Live status, shared with your other devices. Both do nothing without an account. */
+export const shareLive = (live: Live) => online((u) => publishLive(CONFIG, u, live));
+export const othersLive = () => online((u) => readLive(CONFIG, u));
 
 export const sync = () => exclusive(async () => {
   const a = await loadAccount();
@@ -42,9 +74,12 @@ export const sync = () => exclusive(async () => {
     for (const t of todo) a.sent[t.name] = t.print;
     a.lastSync = now;
     a.error = "";
+    a.failures = 0;
   } catch (e) {
     const gone = e instanceof CloudError && [400, 401, 403, 409].includes(e.status);
     a.error = gone ? "Sign out and sign in again." : e instanceof Error ? e.message : "Sync failed.";
+    a.failures = (a.failures ?? 0) + 1;
+    a.lastTry = Date.now();
   }
   await save(a);
 });

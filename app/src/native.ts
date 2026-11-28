@@ -1,7 +1,7 @@
 import { requireNativeModule, requireNativeView } from "expo";
 import type { ComponentType } from "react";
 import type { ViewProps } from "react-native";
-import { fromB64, toB64, type Asleep, type Point, type Span } from "@mirror/shared";
+import { fromB64, toB64, type Asleep, type Point, type ScreenOn, type Span } from "@mirror/shared";
 
 interface Native {
   random(n: number): string;
@@ -23,6 +23,10 @@ interface Native {
   sleepSupported(): boolean;
   sleepAllowed(): boolean;
   sleep(from: number, to: number): Promise<Asleep[]>;
+  screen(from: number, to: number): Promise<ScreenOn[]>;
+  setCloud(json: string): void;
+  clearCloud(): void;
+  cloudSession(): string | null;
   usage(from: number, to: number): Promise<Span[]>;
 }
 export const Native = requireNativeModule<Native>("MirrorNative");

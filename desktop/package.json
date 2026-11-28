@@ -1,0 +1,59 @@
+{
+  "name": "@mirror/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mirror for the whole Windows desktop: every app and browser, not just Chrome.",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "dist": "node build.mjs && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.2.3",
+    "electron-builder": "26.18.1"
+  },
+  "productName": "Mirror",
+  "author": "Mirror team",
+  "homepage": "https://github.com/yashmittal646/whackiest",
+  "build": {
+    "appId": "app.mirror.desktop",
+    "productName": "Mirror",
+    "copyright": "Mirror team",
+    "directories": {
+      "output": "release",
+      "buildResources": "build-res"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "dist/watch.ps1"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build-res/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mirror",
+      "artifactName": "Mirror-Setup.exe",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build-res/icon.ico",
+      "uninstallerIcon": "build-res/icon.ico"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+@font-face{font-family:Anybody;src:url(fonts/anybody.woff2) format("woff2");font-weight:100 900;font-stretch:50% 150%}
+@font-face{font-family:Schibsted;src:url(fonts/schibsted.woff2) format("woff2");font-weight:400 900}
+:root{--ink:#17101f;--tomato:#ff4a26;--cobalt:#2536e8;--butter:#ffd447;--pink:#ffb0d0;--mint:#bfeccb;--snap:cubic-bezier(.34,1.56,.64,1)}
+*{box-sizing:border-box}html,body{margin:0}
+body{font:500 13px/1.35 Schibsted,system-ui,sans-serif;color:var(--ink);user-select:none}
+button{font:800 13px Schibsted,sans-serif;color:var(--ink);background:none;border:0;box-shadow:inset 0 0 0 2.5px var(--ink);padding:9px 10px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}
+
+/* The floating widget */
+.widget{background:var(--mint);padding:10px 14px 12px;-webkit-app-region:drag;transition:background .5s;overflow:hidden}
+.widget.warm{background:var(--butter)}.widget.high{background:var(--tomato)}
+.widget button,.widget input,.widget label,.widget form{-webkit-app-region:no-drag}
+header{display:flex;align-items:center;gap:8px}
+.brand{font:900 14px Anybody,sans-serif;font-stretch:150%;text-transform:uppercase}
+#state-line{flex:1;font-size:11px;font-weight:700;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{box-shadow:none;padding:2px 6px;font-size:16px;line-height:1}
+.face{display:flex;align-items:center;gap:12px;margin:4px 0 2px}
+#eye{width:58px;flex:none}#eye .eye-up,#eye .eye-down{fill:#86d39d}
+.num{display:flex;align-items:baseline;gap:8px}
+#score{font:900 54px/.9 Anybody,sans-serif;font-stretch:62%}.unit{font-weight:700;font-size:12px}
+#others{margin:-2px 0 6px;font-size:11.5px;font-weight:700;white-space:pre-line;opacity:.85}
+#doing{margin:2px 0 6px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#doing.study{color:#0b5a28}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:2.5px solid var(--ink);padding-top:6px;font-size:11px;font-weight:600}
+.stats b{display:block;font:850 20px/1 Anybody,sans-serif;font-stretch:72%}
+#panel{margin-top:12px;border-top:2.5px solid var(--ink);padding-top:4px;display:grid;gap:2px}
+.row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(23,16,31,.2)}.row span{flex:1}
+.row small,form small{display:block;font-size:11px;opacity:.75;font-weight:500}
+.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+.row.two{gap:8px;border:0}.row.two button{flex:1}
+form{display:grid;gap:7px;padding-top:6px}
+form input{font:600 13px Schibsted,sans-serif;border:2.5px solid var(--ink);padding:7px;background:#fff;color:var(--ink);user-select:text}
+.main{background:var(--ink);color:#fff;box-shadow:none}
+#acct{padding-top:6px}#acct p{margin:0 0 6px}
+#error{color:#a51c04;font-weight:800;margin:4px 0}#error:empty{display:none}
+.fine{font-size:10.5px;opacity:.7;padding-top:4px}
+
+/* The nudge card, over every window */
+.cardpage{background:transparent}
+.back{position:fixed;inset:0;background:rgba(23,16,31,.72);display:grid;place-items:center;animation:fade .25s ease-out}
+.card{width:min(520px,calc(100vw - 32px));background:var(--butter);padding:28px 26px 24px;box-shadow:12px 12px 0 var(--tomato);animation:pop .45s var(--snap)}
+.tag{font:800 13px/1 Schibsted,sans-serif;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px}
+.card h1{margin:0 0 12px;font:900 52px/.92 Anybody,sans-serif;font-stretch:66%;text-transform:uppercase}
+.card p#d{margin:0 0 22px;font-size:18px}
+.buttons{display:grid;gap:10px}.buttons button{font-size:17px;padding:15px 18px;box-shadow:inset 0 0 0 3px var(--ink)}.buttons button.main{box-shadow:none}
+@keyframes pop{from{transform:scale(.6) rotate(-3deg);opacity:0}}@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

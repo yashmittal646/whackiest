@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import Storage from "expo-sqlite/kv-store";
 import { PermissionsAndroid, Platform } from "react-native";
-import { APPS, PHONE, kindMinutes, dayStart, session, typical, unsteady, usable, type Pose, lastNight, sleepByDay, spec, fresh, keepFuller, phonePackets, phoneWindow, trackPhone, upload, type CloudConfig, type DevicePacket, type Sleep, type Unlocked } from "@mirror/shared";
+import { toB64, estimateSleep, APPS, PHONE, kindMinutes, dayStart, session, typical, unsteady, usable, type Pose, lastNight, sleepByDay, spec, fresh, keepFuller, phonePackets, phoneWindow, trackPhone, upload, type CloudConfig, type DevicePacket, type Sleep, type Unlocked } from "@mirror/shared";
 import { Native } from "./native";
 import config from "./config.gen.json";
 
@@ -10,10 +10,35 @@ export interface Account extends Unlocked { deviceId: string }
 
 // Login tokens and the data key sit behind the Android Keystore. Daily totals are in SQLite.
 export async function loadAccount(): Promise<Account | null> {
-  try { return JSON.parse((await SecureStore.getItemAsync("account")) ?? "null") as Account | null; } catch { return null; }
+  let a: Account | null = null;
+  try { a = JSON.parse((await SecureStore.getItemAsync("account")) ?? "null") as Account | null; } catch { return null; }
+  // The background may have refreshed the sign-in while the app was closed. Refresh tokens work once, so take the newer one.
+  const bg = a && (JSON.parse(Native.cloudSession() ?? "null") as Account["session"] | null);
+  if (a && bg && bg.expiresAt > a.session.expiresAt && bg.userId === a.session.userId) a = { ...a, session: bg };
+  // Saving also hands the sign-in to the background, including on phones linked before it needed one.
+  if (a) await saveAccount(a);
+  return a;
 }
-export const saveAccount = (a: Account) => SecureStore.setItemAsync("account", JSON.stringify(a));
-export const clearAccount = () => SecureStore.deleteItemAsync("account");
+/** This phone's id, made once and kept through sign-outs, so re-uploaded days replace themselves instead of counting twice. */
+export async function deviceId(): Promise<string> {
+  const id = await Storage.getItemAsync("deviceId");
+  if (id) return id;
+  // Signed in before ids were kept: that id becomes the permanent one.
+  let old: string | undefined;
+  try { old = (JSON.parse((await SecureStore.getItemAsync("account")) ?? "null") as Account | null)?.deviceId; } catch { /* none */ }
+  const made = old ?? toB64(crypto.getRandomValues(new Uint8Array(12)));
+  await Storage.setItemAsync("deviceId", made);
+  return made;
+}
+/** Also hands the sign-in to the background service, which keeps the key under the Android Keystore. */
+export async function saveAccount(a: Account): Promise<void> {
+  await SecureStore.setItemAsync("account", JSON.stringify(a));
+  Native.setCloud(JSON.stringify({ url: CONFIG.url, apikey: CONFIG.key, key: a.key, session: a.session }));
+}
+export async function clearAccount(): Promise<void> {
+  Native.clearCloud();
+  await SecureStore.deleteItemAsync("account");
+}
 
 async function read<T>(key: string, empty: T): Promise<T> {
   try { return JSON.parse((await Storage.getItemAsync(key)) ?? "") as T; } catch { return empty; }
@@ -27,14 +52,27 @@ export async function typeSleep(min: number | null): Promise<void> {
   if (min === null) delete s[key]; else s[key] = { min, from: "you" };
   await Storage.setItemAsync("sleep", JSON.stringify(s));
 }
+/** Whether to use a watch's sleep from Health Connect instead of Mirror's own estimate. Off unless you turn it on. */
+export const useWatch = async () => (await Storage.getItemAsync("useWatch")) === "1";
+export const setUseWatch = (on: boolean) => Storage.setItemAsync("useWatch", on ? "1" : "0");
+
 async function readSleep(now: number): Promise<{ sleep: Record<string, Sleep>; problem: string }> {
-  const sleep = await loadSleep();
+  const saved = await loadSleep(), sleep: Record<string, Sleep> = {};
   let problem = "";
-  if (Native.sleepAllowed()) try {
-    const got = sleepByDay(await Native.sleep(now - 30 * 86400000, now));
-    for (const [date, min] of Object.entries(got)) if (sleep[date]?.from !== "you") sleep[date] = { min, from: "health" };
-    await Storage.setItemAsync("sleep", JSON.stringify(sleep));
+  // Mirror's own estimate, from the last ten days of screen-on and screen-off events.
+  if (Native.hasUsageAccess()) try {
+    const screen = await Native.screen(now - 10 * 86400000, now);
+    // Android keeps about a week of screen events. Start where the record really starts, so nights
+    // before it aren't mistaken for nights with the screen off.
+    if (screen.length) for (const [date, n] of Object.entries(estimateSleep(screen, screen[0]!.start, now))) sleep[date] = { from: "phone", ...n };
+  } catch { problem = "Couldn't read when the screen was on."; }
+  // A watch, if you chose to use one.
+  if ((await useWatch()) && Native.sleepAllowed()) try {
+    for (const [date, n] of Object.entries(sleepByDay(await Native.sleep(now - 30 * 86400000, now)))) sleep[date] = { min: n.min, from: "health", source: n.source };
   } catch { problem = "Health Connect couldn't be read just now."; }
+  // Your own corrections win.
+  for (const [date, n] of Object.entries(saved)) if (n.from === "you") sleep[date] = n;
+  await Storage.setItemAsync("sleep", JSON.stringify(sleep));
   return { sleep, problem };
 }
 export const askSleep = () => PermissionsAndroid.request("android.permission.health.READ_SLEEP" as Parameters<typeof PermissionsAndroid.request>[0]);

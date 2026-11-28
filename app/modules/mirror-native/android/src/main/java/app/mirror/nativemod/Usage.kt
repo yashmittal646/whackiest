@@ -42,4 +42,27 @@ object Usage {
     close(end)
     return out
   }
+
+  /**
+   * When the screen was on between two times, from Android's own screen events (Android 9 and later).
+   * Used to estimate sleep from time away from the phone. No app names are involved.
+   */
+  fun screen(context: Context, start: Long, end: Long): List<Pair<Long, Long>> {
+    val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+    // Look back half a day to learn whether the screen was already on at the start.
+    val events = manager.queryEvents(start - 12 * 3600_000L, end)
+    val out = mutableListOf<Pair<Long, Long>>()
+    var since: Long? = null
+    fun close(at: Long) { val s = since; if (s != null && at > start) out.add(Pair(maxOf(s, start), at)); since = null }
+    val e = UsageEvents.Event()
+    while (events != null && events.hasNextEvent()) {
+      events.getNextEvent(e)
+      when (e.eventType) {
+        UsageEvents.Event.SCREEN_INTERACTIVE -> if (since == null) since = e.timeStamp
+        UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.DEVICE_SHUTDOWN -> close(e.timeStamp)
+      }
+    }
+    close(end)
+    return out
+  }
 }

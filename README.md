@@ -35,6 +35,16 @@ Screen-time tools count minutes on one device. That misses the pattern we kept s
 - Sleep comes from Health Connect, or you can type it in.
 - A 10-second posture check and a 20-second eyes-and-face check, both with a live camera view.
 
+### On the Windows desktop
+
+A small companion app for everything outside Chrome. It sits in the system tray with a floating widget (the eye, your live score, what you're doing now, and today's study and time-waste minutes).
+
+- Once a second it asks Windows which window is in front and how long since you last touched the keyboard or mouse. That covers every app (Discord, games, VS Code, Word) and every browser, including Edge, Firefox and private windows.
+- Browsers are judged by the page title Windows shows, since there's no web address to read. Chrome is left to the extension, so nothing is counted twice.
+- The same nudges, as a card on top of every window: **Back to** the study window you were in, **Minimise this window**, or **I'm here on purpose**.
+- Joins the same account and syncs as part of the laptop.
+- Window titles are sorted in memory and dropped. Only daily totals and settings are saved, and the account is protected with Windows' own per-user encryption.
+
 ### On the website
 
 - An interactive landing page, including a doom-score demo that uses the real formula and a demo of what the server actually receives when a day is encrypted.
@@ -63,6 +73,7 @@ The report fits a simple linear regression for a handful of questions, such as w
 | Shared engine | TypeScript: scoring, activity sorting, posture, blinks, face, sleep, insights, encryption |
 | Extension | Chrome Manifest V3, service worker, offscreen document for the camera, esbuild |
 | Website | Plain TypeScript and hand-written SVG and canvas, esbuild |
+| Desktop companion | Electron 45, plus a small PowerShell helper that asks Windows for the active window |
 | Android app | Expo 58 / React Native, plus a Kotlin module for usage stats, the overlay card, CameraX, Health Connect and media titles |
 | Vision | MediaPipe Pose Landmarker and Face Landmarker, run on the device |
 | Sync | Supabase (Postgres with row-level security, and Auth) |
@@ -74,6 +85,7 @@ The report fits a simple linear regression for a handful of questions, such as w
 shared/      the engine all three parts use (score, activity, posture, blink, face,
              sleep, insights, vault, cloud), plus the scoring spec and app lists
 extension/   Chrome extension
+desktop/     Windows desktop companion (Electron)
 web/         landing page and report website
 app/         Android app (Expo) and its Kotlin module in app/modules/mirror-native
 ui/          the Mirror eye, shared by the website and extension
@@ -95,6 +107,7 @@ npm run check        # typecheck, tests, builds
 
 - **Extension:** after `npm run build`, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select `extension/dist`.
 - **Website:** `npm run dev -w web`, then open http://127.0.0.1:5180.
+- **Windows desktop companion:** `npm start -w desktop`. The first run downloads Electron; if it doesn't, run `node node_modules/electron/install.js`.
 - **Android:**
   ```bash
   cd app
@@ -115,4 +128,4 @@ Sync needs a Supabase project: run `supabase/schema.sql` in its SQL editor and p
 - Phone camera checks only run when you tap; Android doesn't allow background camera use.
 - After the phone restarts, open Mirror once to turn nudges back on.
 - The posture, blink and drowsiness limits are sensible starting points, not clinically tuned.
-- Android only for now; no iOS app or non-Chrome extension.
+- Android only for now; no iOS app or non-Chrome extension. The desktop companion is Windows only and isn't packaged as an installer yet.

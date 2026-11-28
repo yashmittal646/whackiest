@@ -56,6 +56,10 @@ class MirrorNativeModule : Module() {
     }
 
     /** Foreground spans between two times. Returned to JS, used in memory, never stored. */
+    AsyncFunction("screen") { from: Double, to: Double ->
+      Usage.screen(context, from.toLong(), to.toLong()).map { mapOf("start" to it.first.toDouble(), "end" to it.second.toDouble()) }
+    }
+
     AsyncFunction("usage") { from: Double, to: Double ->
       Usage.spans(context, from.toLong(), to.toLong()).map { mapOf("pkg" to it.pkg, "start" to it.start.toDouble(), "end" to it.end.toDouble()) }
     }
@@ -81,6 +85,10 @@ class MirrorNativeModule : Module() {
       Events("onLook", "onFace", "onProblem")
       Prop("mode") { view: PostureView, mode: String -> view.mode = mode }
     }
+    // The background's own link to your account, for live status while the app is closed.
+    Function("setCloud") { json: String -> if (Build.VERSION.SDK_INT >= 26) Cloud.set(context, json) }
+    Function("clearCloud") { Cloud.clear(context) }
+    Function("cloudSession") { Cloud.session(context) }
     Function("watchOn") { WatchService.prefs(context).getBoolean("on", false) }
     Function("testNudge") { WatchService.nudge(context, true, "Still what you came for?", "Instagram for 25 seconds. You were in Google Drive a moment ago.") }
     Function("canOverlay") { Card.allowed(context) }

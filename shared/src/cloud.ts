@@ -1,6 +1,7 @@
 // The ONLY file in Mirror allowed to use the network. The build fails on any other.
 import { validatePacket, type DevicePacket } from "./packet.ts";
 import { createVault, newPhrase, openRecord, openVault, recordId, sealRecord, type Vault } from "./vault.ts";
+import { PLACES, validLive, type Live, type Place } from "./live.ts";
 
 export interface CloudConfig { url: string; key: string }
 export interface Session { access: string; refresh: string; expiresAt: number; userId: string; email: string }
@@ -68,13 +69,32 @@ export async function upload(c: CloudConfig, u: Unlocked, deviceId: string, pack
   await call(c, "/rest/v1/records?on_conflict=user_id,id", { method: "POST", token: u.session.access, body, prefer: "resolution=merge-duplicates,return=minimal" });
 }
 
+/** The fixed slot where each kind of device keeps its live note. Meaningless to the server, like every record id. */
+export const liveId = (key: string, place: Place) => recordId(key, `live:${place}`);
+
+/** Publishes this device's "what I'm doing now". Overwrites its own previous note. */
+export async function publishLive(c: CloudConfig, u: Unlocked, live: Live): Promise<void> {
+  const id = await liveId(u.key, live.device);
+  await call(c, "/rest/v1/records?on_conflict=user_id,id", { method: "POST", token: u.session.access, body: [{ user_id: u.session.userId, id, data: await sealRecord(u.key, u.session.userId, id, live) }], prefer: "resolution=merge-duplicates,return=minimal" });
+}
+
+/** Every device's latest live note. Missing or unreadable notes are left out. */
+export async function readLive(c: CloudConfig, u: Unlocked): Promise<Live[]> {
+  const ids = await Promise.all(PLACES.map((p) => liveId(u.key, p)));
+  const rows = (await call(c, `/rest/v1/records?select=id,data&id=in.(${ids.join(",")})`, { token: u.session.access })) as { id: string; data: string }[];
+  const out: Live[] = [];
+  for (const r of rows) { try { const l = validLive(await openRecord(u.key, u.session.userId, r.id, r.data)); if (l) out.push(l); } catch { /* not ours to read */ } }
+  return out;
+}
+
 const PAGE = 500;
 export interface Download { packets: DevicePacket[]; unreadable: number; sample: string | null }
 export async function download(c: CloudConfig, u: Unlocked): Promise<Download> {
-  const out: Download = { packets: [], unreadable: 0, sample: null };
+  const out: Download = { packets: [], unreadable: 0, sample: null }, live = new Set(await Promise.all(PLACES.map((p) => liveId(u.key, p))));
   for (let offset = 0; ; offset += PAGE) {
     const rows = (await call(c, `/rest/v1/records?select=id,data&order=id&limit=${PAGE}&offset=${offset}`, { token: u.session.access })) as { id: string; data: string }[];
     for (const r of rows) {
+      if (live.has(r.id)) continue; // live notes, not daily records
       out.sample ??= r.data;
       try {
         const v = validatePacket(await openRecord(u.key, u.session.userId, r.id, r.data));

@@ -78,7 +78,7 @@ const HYPOTHESES: { id: string; x: Pick; y: Pick; say: (effect: number, slope: n
   ] as [string, string, Pick][]).map(([id, label, x]) => ({ id, x, y: sleep,
     say: (e: number, s: number, n: number) => `Each extra ${STEP_MIN} min of ${label} was associated with about ${e} min ${lessMore(s)} sleep (${n} nights).` })),
   { id: "slouch-doom", x: (r) => r.laptopDoomMin ?? null, y: (r) => r.slouchPct ?? null,
-    say: (e, s, n) => `On days with ${STEP_MIN} min more doom-scrolling on the laptop, you slouched about ${e}% ${lessMore(s)} of your desk time (${n} days).` },
+    say: (e, s, n) => `On days with ${STEP_MIN} min more doom-scrolling on the laptop, the share of your desk time spent slouching was about ${e} percentage points ${s < 0 ? "lower" : "higher"} (${n} days).` },
 ];
 
 /** Associations only. Correction counts every hypothesis tested, not just those shown. */

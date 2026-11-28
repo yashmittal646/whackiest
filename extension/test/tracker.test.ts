@@ -37,3 +37,10 @@ test("a night across midnight is one day and a valid packet", () => {
   assert.ok(p.hourlyDoom[0]! > 0);
   assert.equal(parsePacket(encodePacket(p)).ok, true);
 });
+
+test("time on purpose is screen time, not doom-scrolling", () => {
+  const { t } = run({ ...newTrack(), intentUntil: at(23, 20) }, at(23), 30);
+  const d = t.days["2026-11-24"]!;
+  assert.equal(d.screenMin, 30);
+  assert.ok(d.doomMin > 0 && d.doomMin <= 10, String(d.doomMin));
+});

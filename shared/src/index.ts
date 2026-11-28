@@ -12,3 +12,7 @@ export * from "./sleep.ts";
 export * from "./blink.ts";
 export * from "./activity.ts";
 export * from "./face.ts";
+export * from "./desktop.ts";
+export * from "./phonesleep.ts";
+export * from "./live.ts";
+export * from "./syncplan.ts";

@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { desktopActivity, pageTitle } from "@mirror/shared";
+
+const k = (exe: string, title: string, covered = true) => { const a = desktopActivity(exe, title, covered); return `${a.kind}/${a.category}/${a.label}`; };
+
+test("browser names come off the end of the title", () => {
+  assert.equal(pageTitle("Funny cats - YouTube - Google Chrome"), "Funny cats - YouTube");
+  assert.equal(pageTitle("Home / X — Mozilla Firefox"), "Home / X");
+  assert.equal(pageTitle("Reddit - Dive into anything - Personal - Microsoft​ Edge"), "Reddit - Dive into anything");
+});
+test("Chrome is left to the extension unless it isn't installed", () => {
+  assert.equal(desktopActivity("chrome.exe", "Instagram - Google Chrome", true).covered, true);
+  assert.equal(k("chrome.exe", "Instagram - Google Chrome", false), "waste/social/Instagram in Chrome");
+});
+test("other browsers, including private windows, are judged by page title", () => {
+  assert.equal(k("msedge.exe", "Reddit - Dive into anything - Microsoft​ Edge"), "waste/social/Reddit in Edge");
+  assert.equal(k("firefox.exe", "Home / X — Mozilla Firefox Private Browsing"), "waste/social/X in Firefox");
+  assert.equal(k("msedge.exe", "Thermodynamics Lecture 3 | JEE Physics - YouTube - Microsoft​ Edge"), "study/neutral/Learning on YouTube");
+  assert.equal(k("firefox.exe", "Best fails 2026 - YouTube — Mozilla Firefox"), "waste/video/Watching YouTube");
+  assert.equal(k("brave.exe", "YouTube - Brave"), "waste/video/Browsing YouTube");
+  assert.equal(k("msedge.exe", "chapter3.pdf - Microsoft​ Edge"), "study/neutral/Reading a PDF");
+  assert.equal(k("msedge.exe", "Untitled document - Google Docs - Microsoft​ Edge"), "study/neutral/Studying: Google Docs");
+});
+test("desktop apps", () => {
+  assert.equal(k("Code.exe", "main.ts - mirror - Visual Studio Code"), "study/neutral/Studying: VS Code");
+  assert.equal(k("WINWORD.EXE", "Essay.docx - Word"), "study/neutral/Studying: Word");
+  assert.equal(k("Discord.exe", "#general | Friends - Discord"), "waste/social/Discord");
+  assert.equal(k("ApplicationFrameHost.exe", "Instagram"), "waste/social/Instagram");
+  assert.equal(k("Spotify.exe", "Spotify Premium"), "other/neutral/");
+  assert.equal(k("explorer.exe", "Downloads"), "other/neutral/");
+});
+test("a word inside another word is not a site", () => {
+  assert.equal(k("notepad.exe", "Extra notes.txt - Notepad"), "other/neutral/");
+  assert.equal(k("notepad.exe", "facebook-ads-plan.txt - Notepad"), "other/neutral/");
+});
+test("private windows in Edge are recognised too", () => {
+  assert.equal(k("msedge.exe", "Instagram - [InPrivate] - Microsoft​ Edge"), "waste/social/Instagram in Edge");
+});

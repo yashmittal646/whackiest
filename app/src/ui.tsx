@@ -35,7 +35,7 @@ export function Line({ children, wide, color = C.ink, size = 150 }: { children: 
 export function Title({ children, color = C.ink, size = 46 }: { children: ReactNode; color?: string; size?: number }) {
   return <Text accessibilityRole="header" style={{ fontFamily: F.tall, fontSize: size, lineHeight: size * 0.95, textTransform: "uppercase", color }}>{children}</Text>;
 }
-export const Band = ({ children, bg, top = 34, bottom = 38 }: { children: ReactNode; bg: string; top?: number; bottom?: number }) => <View style={{ backgroundColor: bg, paddingHorizontal: 20, paddingTop: top, paddingBottom: bottom, gap: 16 }}>{children}</View>;
+export const Band = ({ children, bg, top = 28, bottom = 30 }: { children: ReactNode; bg: string; top?: number; bottom?: number }) => <View style={{ backgroundColor: bg, paddingHorizontal: 20, paddingTop: top, paddingBottom: bottom, gap: 14 }}>{children}</View>;
 
 export function Button({ title, onPress, bg, fg, disabled }: { title: string; onPress: () => void; bg?: string; fg?: string; disabled?: boolean }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -150,7 +150,7 @@ function Bar({ i, laptop, phone, on }: { i: number; laptop: number; phone: numbe
 export function Handoff({ laptop, phone, on }: { laptop: number[] | null; phone: number[] | null; on: string }) {
   const [hour, setHour] = useState(23);
   if (!laptop && !phone) return <Copy>No records yet. They'll appear here once a device reports.</Copy>;
-  const H = 200, max = Math.max(10, ...HOURS.map((h) => (laptop?.[h] ?? 0) + (phone?.[h] ?? 0)));
+  const H = 150, max = Math.max(10, ...HOURS.map((h) => (laptop?.[h] ?? 0) + (phone?.[h] ?? 0)));
   return (
     <View>
       <View style={{ flexDirection: "row", gap: 20 }}>
@@ -166,25 +166,75 @@ export function Handoff({ laptop, phone, on }: { laptop: number[] | null; phone:
         ))}
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 5 }}>{["04:00", "10:00", "16:00", "22:00", "04:00"].map((t, i) => <Copy key={i} style={{ fontSize: 13 }}>{t}</Copy>)}</View>
-      <Copy style={{ marginTop: 10, fontFamily: F.strong }}>{String(hour).padStart(2, "0")}:00: laptop {min(laptop?.[hour] ?? null)}, phone {min(phone?.[hour] ?? null)}</Copy>
+      <Text style={{ marginTop: 10, fontFamily: F.strong, fontSize: 15, color: C.ink }}>{`${String(hour).padStart(2, "0")}:00  ·  laptop ${laptop ? min(laptop[hour] ?? 0) : "–"}  ·  phone ${phone ? min(phone[hour] ?? 0) : "–"}`}</Text>
     </View>
   );
 }
 
 export type Tab = "tonight" | "report" | "you";
-const TABS: [Tab, string][] = [["tonight", "Tonight"], ["report", "Report"], ["you", "You"]];
-function TabItem({ name, on, press }: { name: string; on: boolean; press: () => void }) {
-  const v = useRef(new Animated.Value(on ? 1 : 0)).current;
-  useEffect(() => { Animated.spring(v, { toValue: on ? 1 : 0, useNativeDriver: false, stiffness: 220, damping: 18 }).start(); }, [on, v]);
+const TABS: [Tab, string][] = [["tonight", "Today"], ["report", "Report"], ["you", "You"]];
+/** Equal tabs in one typeface; the open one is lit. */
+export function Tabs({ tab, onTab, bottom }: { tab: Tab; onTab: (t: Tab) => void; bottom: number }) {
   return (
-    <Animated.View style={{ flexGrow: v.interpolate({ inputRange: [0, 1], outputRange: [1, 2.1] }), flexBasis: 0, backgroundColor: v.interpolate({ inputRange: [0, 1], outputRange: [C.ink, C.pink], extrapolate: "clamp" }) }}>
-      <Pressable onPress={press} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ height: 66, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 }}>
-        <Text numberOfLines={1} maxFontSizeMultiplier={1} style={{ fontFamily: on ? F.wide : F.tall, fontSize: on ? 19 : 24, textTransform: "uppercase", color: on ? C.ink : C.pink }}>{name}</Text>
-      </Pressable>
-    </Animated.View>
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: C.ink, paddingBottom: bottom }}>
+      {TABS.map(([t, name]) => (
+        <Pressable key={t} onPress={() => onTab(t)} accessibilityRole="tab" accessibilityState={{ selected: t === tab }} style={{ flex: 1, height: 62, alignItems: "center", justifyContent: "center", backgroundColor: t === tab ? C.pink : C.ink }}>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontFamily: F.wide, fontSize: 13, letterSpacing: 0.3, textTransform: "uppercase", color: t === tab ? C.ink : C.pink }}>{name}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
-export function Tabs({ tab, onTab, bottom }: { tab: Tab; onTab: (t: Tab) => void; bottom: number }) {
-  return <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: C.ink, paddingBottom: bottom }}>{TABS.map(([t, name]) => <TabItem key={t} name={name} on={t === tab} press={() => onTab(t)} />)}</View>;
+
+/** One short line of small print. */
+export const Fine = ({ children, color = C.ink }: { children: ReactNode; color?: string }) => <Text style={{ fontFamily: F.body, fontSize: 14, lineHeight: 20, color, opacity: 0.78 }}>{children}</Text>;
+
+/** A compact button for rows and tiles. */
+export function Small({ title, onPress, filled, color = C.ink, disabled }: { title: string; onPress: () => void; filled?: boolean; color?: string; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ minHeight: 44, minWidth: 64, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", borderWidth: 2.5, borderColor: color, backgroundColor: filled ? color : "transparent", opacity: disabled ? 0.4 : pressed ? 0.7 : 1 })}>
+      <Text style={{ fontFamily: F.strong, fontSize: 15, color: filled ? (color === C.ink ? C.white : C.ink) : color }}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** A square switch, in the app's flat style. */
+export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: on, disabled: !!disabled }} disabled={disabled} onPress={() => onChange(!on)} hitSlop={8}
+      style={{ width: 58, height: 32, borderWidth: 2.5, borderColor: C.ink, backgroundColor: on ? C.ink : C.white, opacity: disabled ? 0.4 : 1, justifyContent: "center", paddingHorizontal: 3 }}>
+      <View style={{ width: 22, height: 22, backgroundColor: on ? C.mint : C.ink, alignSelf: on ? "flex-end" : "flex-start" }} />
+    </Pressable>
+  );
+}
+
+/** A settings line: what it is, its state in a few words, and one control. */
+export function Row({ label, note, children, last }: { label: string; note?: string; children?: ReactNode; last?: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, borderBottomWidth: last ? 0 : 1.5, borderColor: "rgba(23,16,31,.18)" }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontFamily: F.strong, fontSize: 17, color: C.ink }}>{label}</Text>
+        {note ? <Fine>{note}</Fine> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Study against time-wasting, as one split bar with both numbers. */
+export function Split({ study, waste }: { study: number; waste: number }) {
+  const total = Math.max(1, study + waste);
+  return (
+    <View accessible accessibilityLabel={`Today ${study} minutes studying and ${waste} minutes on time-wasters`} style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <Text style={{ fontFamily: F.strong, fontSize: 15, color: C.ink }}>{`Studying ${study} min`}</Text>
+        <Text style={{ fontFamily: F.strong, fontSize: 15, color: C.ink }}>{`Time-wasters ${waste} min`}</Text>
+      </View>
+      <View style={{ flexDirection: "row", height: 14, borderWidth: 2.5, borderColor: C.ink, backgroundColor: C.white }}>
+        <View style={{ flex: study / total, backgroundColor: C.cobalt }} />
+        <View style={{ flex: waste / total, backgroundColor: C.tomato }} />
+      </View>
+    </View>
+  );
 }
 const s = StyleSheet.create({ key: { flexDirection: "row", alignItems: "center", gap: 8 } });

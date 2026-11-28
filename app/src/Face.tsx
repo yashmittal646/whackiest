@@ -3,7 +3,7 @@ import { PermissionsAndroid, Text, View } from "react-native";
 import Storage from "expo-sqlite/kv-store";
 import { BLINK_SEC, blinkRate, blinkTrend, describe, faceFrame, faceState, type EyeFrame, type FaceFrame, type FaceState, type Point } from "@mirror/shared";
 import { PostureCamera, type FaceLook } from "./native";
-import { Band, Button, C, Copy, F, Title } from "./ui";
+import { Band, Button, C, Copy, F, Fine, Row, Title, Toggle } from "./ui";
 
 interface Result extends FaceState { blinks: number | null; at: number; trend?: "low" | "high" | null }
 
@@ -53,7 +53,7 @@ export function FaceCheck({ width }: { width: number }) {
 
   return (
     <Band bg={C.pink}>
-      <Title>{open ? `Look at the phone, ${left} s` : result ? (result.drowsy ? "You look drowsy" : "Eyes and face") : "Eyes and face"}</Title>
+      <Title size={36}>{open ? `Look at the phone, ${left} s` : result ? (result.drowsy ? "You look drowsy" : "Eyes and face") : "Eyes and face"}</Title>
       {open ? (
         <>
           <View style={{ width, height: h, marginHorizontal: -20, backgroundColor: C.ink }}>
@@ -70,15 +70,16 @@ export function FaceCheck({ width }: { width: number }) {
             {result.trend === "high" ? <Copy style={{ fontFamily: F.strong }}>You're blinking much more than usual: often a sign of tired or irritated eyes. Rest them and look far away for a few minutes. If they are also red, sore or sticky, or this keeps happening, see a doctor.</Copy> : null}
             {result.trend === "low" ? <Copy style={{ fontFamily: F.strong }}>You're blinking much less than usual, which dries the eyes. Look away from the screen and blink slowly a few times.</Copy> : null}
             {result.tooClose ? <Copy>You were very close to the screen. Hold it further away to rest your eyes.</Copy> : null}
-            <Copy style={{ fontSize: 14 }}>{`Checked ${new Date(result.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}.`}</Copy>
-          </> : <Copy>Twenty seconds with the front camera: blinks, drowsiness (eyes closing, yawning), whether you face the screen, and restlessness.</Copy>}
+            <Fine>{`Checked ${new Date(result.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}.`}</Fine>
+          </> : <Copy>Twenty seconds with the front camera: blinks, drowsiness, focus and restlessness.</Copy>}
           <Button bg={C.ink} fg={C.white} title="Check my eyes and face" onPress={() => void start()} />
-          <Button title={expr ? "Noting my expression: on" : "Noting my expression: off"} onPress={() => { setExpr(!expr); void Storage.setItemAsync("expr", expr ? "0" : "1"); }} />
-          <Copy style={{ fontSize: 14 }}>Expression means smiling, frowning or neutral as the camera sees it, not how you feel: a frown can just be concentration.</Copy>
+          <Row label="Note my expression" note="Smiling, frowning or neutral, not how you feel" last>
+            <Toggle label="Note my expression" on={expr} onChange={(v) => { setExpr(v); void Storage.setItemAsync("expr", v ? "1" : "0"); }} />
+          </Row>
         </>
       )}
       {error ? <Copy style={{ fontFamily: F.strong, color: C.danger }}>{error}</Copy> : null}
-      <Copy style={{ fontSize: 14 }}>No picture is saved or sent. Results stay on this phone.</Copy>
+      <Fine>No pictures saved or sent. Results stay on this phone.</Fine>
     </Band>
   );
 }

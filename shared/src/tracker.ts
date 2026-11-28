@@ -39,7 +39,8 @@ export function step(prev: Track, t: Tick): { track: Track; nudge: "doom" | "com
   s.score = doomScore(input);
   s.parts = scoreParts(input);
 
-  const doom = s.score >= spec.nudge.threshold;
+  // Time you said was on purpose still counts as screen time, but not as doom-scrolling.
+  const doom = s.score >= spec.nudge.threshold && t.now >= s.intentUntil;
   const late = isLateNight(hour);
   const key = dayKey(t.now);
   const d = (s.days[key] ??= newDay());

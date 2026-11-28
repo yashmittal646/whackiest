@@ -69,6 +69,7 @@ class WatchService : Service() {
   private val quick = object : Runnable {
     override fun run() {
       try { switchCheck() } catch (e: Exception) { Log.e("Mirror", "Switch check failed", e) }
+      try { tellOthers() } catch (e: Exception) { Log.e("Mirror", "Live status failed", e) }
       handler.postDelayed(this, 5_000)
     }
   }
@@ -142,7 +143,34 @@ class WatchService : Service() {
     if (now < p.getLong("intentUntil", 0) || now - p.getLong("lastAlert", 0) < spec.getLong("switchAlertGapMin") * 60_000) return
     p.edit().putLong("alertedSince", since).putLong("lastAlert", now).apply()
     val study = spans.lastOrNull { it.end <= since + 1_000 && it.end >= since - 2 * 60_000 && a.studyName(it.pkg) != null }
-    val was = if (study != null) " You were in ${a.studyName(study.pkg)} a moment ago." else ""
+    // What your laptop or computer was doing says more than this phone alone.
+    val elsewhere = if (study == null && Build.VERSION.SDK_INT >= 26 && Cloud.linked(this)) try { Live.cross(Cloud.read(this), now) } catch (e: Exception) { null } else null
+    val was = if (study != null) " You were in ${a.studyName(study.pkg)} a moment ago." else if (elsewhere != null) " $elsewhere" else ""
     nudge(this, false, "Still what you came for?", "${act.label} for ${spec.getLong("switchAlertSec")} seconds.$was", study?.pkg, study?.let { a.studyName(it.pkg) })
+  }
+
+  // ---- Live status for your other devices -----------------------------------------------------
+  private var liveSig = ""
+  private var liveAt = 0L
+
+  /** Publishes what the phone is doing when it changes, every two minutes while in use, and "away" when the screen goes off. */
+  private fun tellOthers() {
+    if (Build.VERSION.SDK_INT < 26 || !Cloud.linked(this) || !Usage.allowed(this)) return
+    val a = apps() ?: return
+    val now = System.currentTimeMillis()
+    val on = getSystemService(PowerManager::class.java).isInteractive
+    val spans = if (on) Usage.spans(this, now - 15 * 60_000, now) else emptyList()
+    val cur = spans.lastOrNull()?.takeIf { it.end >= now - 2_000 && it.pkg != packageName }
+    val act = if (!on) Act("away", "") else cur?.let { a.kind(it.pkg, if (it.pkg == a.videoApp) MediaWatch.title(this, it.pkg) else null) } ?: Act("other", "")
+    val sig = "${act.kind}|${act.label}"
+    if (sig == liveSig && (act.kind == "away" || now - liveAt < Live.HEARTBEAT_MS)) return
+    liveSig = sig; liveAt = now
+    // Minutes on time-wasters since 04:00, so the laptop can say how long you were away.
+    val day = java.util.Calendar.getInstance().apply {
+      timeInMillis = now; if (get(java.util.Calendar.HOUR_OF_DAY) < 4) add(java.util.Calendar.DATE, -1)
+      set(java.util.Calendar.HOUR_OF_DAY, 4); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    val waste = Usage.spans(this, day, now).filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
+    Cloud.publish(this, org.json.JSONObject().put("live", 1).put("device", "phone").put("kind", act.kind).put("label", act.label).put("score", 0).put("wasteToday", waste).put("at", now))
   }
 }

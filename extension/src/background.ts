@@ -1,15 +1,15 @@
-import { activity, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
+import { dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
 import { clock, current, load, loadPosture, newState, type Command, type Message, type Posture, type State } from "./store.ts";
-import { link, loadAccount, sync, unlink } from "./sync.ts";
+import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
 import { newTrack, step } from "./tracker.ts";
 import { addFace } from "@mirror/shared";
 
 const DEMO_MS = 2000; // one demo minute
+const DEMO_LIMIT_MS = 15 * 60000; // a demo that is left on stops by itself
 const IDLE_SEC = 120;
 const CHECK_MS = { real: BURST_MIN * 60000, demo: 12000 };
 const BLINK_MS = BLINK_EVERY_MIN * 60000;
-const SYNC_MS = 10 * 60000;
 
 // All writes run one after another so events cannot overwrite each other.
 let queue: Promise<unknown> = Promise.resolve();
@@ -139,12 +139,41 @@ async function slouching(demo: boolean): Promise<boolean | null> {
 async function tick(s: State): Promise<void> {
   const { act, ...seen } = await look(!!s.demo);
   s.doing = act && act.label ? { label: act.label, kind: act.kind } : null;
+  if (s.demo && Date.now() - (s.demoStarted ?? 0) > DEMO_LIMIT_MS) { s.demo = null; await badge(0); void syncTimer(); return; }
   if (s.demo) s.demoNow += 60000;
   const { track, nudge } = step(current(s), { now: clock(s), ...seen, switches: s.pendingSwitches, slouching: await slouching(!!s.demo) });
   s.pendingSwitches = 0;
   if (s.demo) s.demo = track; else s.real = track;
   await badge(track.score);
   if (nudge) await notify(nudge, !!s.demo).catch((e) => console.error(e));
+  if (!s.demo) void tellOthers(seen.active ? act : null, track, false);
+  // A new day (04:00): send the finished one straight away.
+  if (!s.demo && lastDay && lastDay !== dayKey(Date.now())) void sync();
+  lastDay = dayKey(Date.now());
+}
+
+// ---- Live status with your other devices ---------------------------------------------------------
+let lastLive = { sig: "", at: 0 }, wasActive = true, lastDay = "";
+/** Publishes what this laptop is doing when it changes, and every two minutes while in use. */
+async function tellOthers(act: Activity | null, t: { score: number; days: Record<string, { doomMin: number }> }, force: boolean): Promise<void> {
+  const kind = act ? act.kind : "away", sig = `${kind}|${act?.label ?? ""}`, now = Date.now();
+  // Coming back after a while away: say what the other devices did meanwhile.
+  if (act && !wasActive) void greet();
+  // Stepping away: sync now, so your other devices and the report have the latest before you pick them up.
+  if (!act && wasActive) { void sync(); const before = await othersLive(); if (before) await chrome.storage.session.set({ liveAtLeave: before, leftAt: now }); }
+  wasActive = !!act;
+  if (!force && sig === lastLive.sig && now - lastLive.at < LIVE_HEARTBEAT_MS) return;
+  lastLive = { sig, at: now };
+  const live: Live = { live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: t.days[dayKey(now)]?.doomMin ?? 0, at: now };
+  await shareLive(live);
+}
+async function greet(): Promise<void> {
+  const { liveAtLeave, leftAt } = (await chrome.storage.session.get(["liveAtLeave", "leftAt"])) as { liveAtLeave?: Live[]; leftAt?: number };
+  await chrome.storage.session.remove(["liveAtLeave", "leftAt"]);
+  if (!liveAtLeave || !leftAt || Date.now() - leftAt < 10 * 60000) return;
+  const now = await othersLive();
+  const say = now && welcomeBack("browser", liveAtLeave, now, Date.now());
+  if (say) await notify("welcome", false, say);
 }
 
 async function badge(score: number): Promise<void> {
@@ -152,18 +181,19 @@ async function badge(score: number): Promise<void> {
   await chrome.action.setBadgeBackgroundColor({ color: score >= spec.nudge.threshold ? "#b4442f" : "#2f6f73" });
 }
 
-type Nudge = "doom" | "combined" | "eyes" | "stand" | "switch" | "drowsy" | "posture" | "blinky";
+type Nudge = "doom" | "combined" | "eyes" | "stand" | "switch" | "drowsy" | "posture" | "blinky" | "welcome";
 const SAY: Record<Nudge, string> = {
   doom: "You've been scrolling for a while. Still what you came for?",
   combined: "You've been hunched and scrolling. Quick reset?",
   eyes: "You're blinking less than usual. Look at something far away for 20 seconds.",
   stand: "You've been at the desk for 90 minutes. Stand up for a bit?",
   switch: "",
+  welcome: "",
   posture: "You've been slouching for the last few checks. Sit back, shoulders down, head over your shoulders.",
   blinky: "You're blinking much more than usual: often a sign of tired or irritated eyes. Rest them for a few minutes and look far away. If they are also red, sore or sticky, or this keeps happening, see a doctor.",
   drowsy: "Your eyes keep closing. A short break, some water or fresh air might help.",
 };
-const TITLE: Record<Nudge, string> = { posture: "Sit up", blinky: "Tired eyes?", drowsy: "You look drowsy", doom: "Doom-scrolling?", combined: "Hunched and scrolling", eyes: "Rest your eyes", stand: "Time to stand up", switch: "Still what you came for?" };
+const TITLE: Record<Nudge, string> = { welcome: "Welcome back", posture: "Sit up", blinky: "Tired eyes?", drowsy: "You look drowsy", doom: "Doom-scrolling?", combined: "Hunched and scrolling", eyes: "Rest your eyes", stand: "Time to stand up", switch: "Still what you came for?" };
 
 /**
  * A nudge you cannot miss: a card over the page itself, on the time-wasting sites Mirror may draw on.
@@ -219,6 +249,7 @@ async function command(cmd: Command): Promise<void> {
       d.setHours(23, 0, 0, 0);
       s.demo = newTrack();
       s.demoNow = d.getTime();
+      s.demoStarted = Date.now();
     } else s.demo = null;
   });
   if (cmd === "wipe") { await unlink(); await chrome.notifications.clear("mirror-nudge"); }
@@ -258,7 +289,9 @@ async function confirmSwitch(): Promise<void> {
   if (await okayed(tab?.url)) return;
   if (clock(s) < t.intentUntil || now - a.last < ALERT_GAP_MS) return;
   await chrome.storage.local.set({ alerts: { ...a, last: now } });
-  const was = p.from === "study" ? " You were studying a moment ago." : "";
+  // What your other devices were doing says more than this tab alone.
+  const elsewhere = crossContext("browser", (await othersLive()) ?? [], now);
+  const was = p.from === "study" ? " You were studying a moment ago." : elsewhere ? ` ${elsewhere}` : "";
   await notify("switch", !!s.demo, `${act.label} for ${spec.switchAlertSec} seconds.${was}`);
 }
 
@@ -277,7 +310,7 @@ chrome.alarms.onAlarm.addListener((a) => {
   void update((s) => (s.demo ? undefined : tick(s)));
   void syncTimer();
   void load().then((s) => { if (!s.demo) return checkCamera(false); });
-  void loadAccount().then((a) => { if (a && Date.now() - a.lastSync > SYNC_MS) return sync(); });
+  void loadAccount().then((a) => { if (a && syncDue(a, Date.now())) return sync(); });
 });
 chrome.notifications.onButtonClicked.addListener((id) => {
   if (id === "mirror-nudge") { void intent(); void chrome.notifications.clear(id); }
@@ -313,6 +346,7 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
     if (msg.cmd === "card" && sender.tab) void card(msg.action, sender.tab);
     return;
   }
+  if (msg.cmd === "live") { void othersLive().then((all) => reply({ ok: true, lines: all ? liveLines("browser", all, Date.now()) : null })); return true; }
   if (msg.cmd === "card") return;
   const work = msg.cmd === "link" ? link(msg.session, msg.key).then(sync) : msg.cmd === "posture-on" ? postureOn(msg.base) : msg.cmd === "reading" ? keepReading(msg) : command(msg.cmd);
   work.then(() => reply({ ok: true }), () => reply({ ok: false }));

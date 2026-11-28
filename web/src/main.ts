@@ -1,4 +1,4 @@
-import { buildReport, deleteAccount, download, fresh, getVault, hourly, MIN_NIGHTS, parsePacket, samplePackets, setUpVault, signIn, signOut, signUp, unlock, type CloudConfig, type DevicePacket, type Session, type Unlocked, type Vault } from "@mirror/shared";
+import { liveLines, readLive, buildReport, deleteAccount, download, fresh, getVault, hourly, MIN_NIGHTS, parsePacket, samplePackets, setUpVault, signIn, signOut, signUp, unlock, type CloudConfig, type DevicePacket, type Session, type Unlocked, type Vault } from "@mirror/shared";
 import { startLanding } from "./landing.ts";
 import { hours, nightEye } from "./moon.ts";
 import { drawHandoff, hourLabel, HOURS, minutes } from "./chart.ts";
@@ -72,11 +72,32 @@ async function refresh(): Promise<void> {
   me!.session = await fresh(C, me!.session);
   remember();
   const d = await download(C, me!);
+  lastDownload = Date.now();
   cloud = d.packets;
   sampleRow = d.sample;
   if (d.unreadable) $("error").textContent = `${d.unreadable} record(s) could not be read and were skipped.`;
   render();
+  startLive();
 }
+
+/** "Right now": what each of your devices is doing, refreshed while the report is open. */
+let livePoll = 0, liveBusy = false, lastDownload = 0;
+async function showLive(): Promise<void> {
+  if (!me || liveBusy || document.hidden) return;
+  liveBusy = true;
+  try {
+    me.session = await fresh(C, me.session);
+    remember();
+    const notes = await readLive(C, me), lines = liveLines(null, notes, Date.now());
+    // Another device just changed or stepped away (and so just synced): fetch its new numbers, no button needed.
+    const newest = Math.max(0, ...notes.map((n) => n.at));
+    if (newest > lastDownload && Date.now() - lastDownload > 60000) { liveBusy = false; void refresh(); return; }
+    $("live-lines").replaceChildren(...lines.map((l) => { const li = document.createElement("li"); li.textContent = l; return li; }));
+    $("live").hidden = !lines.length;
+  } catch { /* the next refresh will try again */ }
+  liveBusy = false;
+}
+function startLive(): void { clearInterval(livePoll); void showLive(); livePoll = window.setInterval(() => void showLive(), 30000); }
 
 function packets(): DevicePacket[] {
   const mine = [...cloud, ...imported].filter((p) => p.demo === (source.value === "demo"));

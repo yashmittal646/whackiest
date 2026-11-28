@@ -24,15 +24,23 @@ object SleepSource {
 
   /** Times asleep only. Sleep stages are used to leave out time awake, then dropped. */
   @RequiresApi(34)
-  fun read(c: Context, from: Long, to: Long, done: (List<Map<String, Double>>) -> Unit, fail: (String) -> Unit) {
+  /** The app that recorded a night, by name: "Samsung Health" rather than a package name. */
+  private fun appName(c: Context, pkg: String): String = try {
+    c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
+  } catch (e: Exception) { if (pkg == "com.sec.android.app.shealth") "Samsung Health" else pkg }
+
+  fun read(c: Context, from: Long, to: Long, done: (List<Map<String, Any>>) -> Unit, fail: (String) -> Unit) {
     val asleep = setOf(StageType.STAGE_TYPE_SLEEPING, StageType.STAGE_TYPE_SLEEPING_LIGHT, StageType.STAGE_TYPE_SLEEPING_DEEP, StageType.STAGE_TYPE_SLEEPING_REM)
     val range = TimeInstantRangeFilter.Builder().setStartTime(Instant.ofEpochMilli(from)).setEndTime(Instant.ofEpochMilli(to)).build()
     val request = ReadRecordsRequestUsingFilters.Builder(SleepSessionRecord::class.java).setTimeRangeFilter(range).setPageSize(1000).build()
-    fun span(s: SleepSessionRecord, a: Instant, b: Instant) = mapOf("session" to s.startTime.toEpochMilli().toDouble(), "start" to a.toEpochMilli().toDouble(), "end" to b.toEpochMilli().toDouble())
+    val names = mutableMapOf<String, String>()
+    fun span(s: SleepSessionRecord, a: Instant, b: Instant, staged: Boolean): Map<String, Any> = mapOf(
+      "session" to s.startTime.toEpochMilli().toDouble(), "start" to a.toEpochMilli().toDouble(), "end" to b.toEpochMilli().toDouble(),
+      "source" to names.getOrPut(s.metadata.dataOrigin.packageName) { appName(c, s.metadata.dataOrigin.packageName) }, "staged" to staged)
     c.getSystemService(HealthConnectManager::class.java).readRecords(request, c.mainExecutor, object : OutcomeReceiver<ReadRecordsResponse<SleepSessionRecord>, HealthConnectException> {
       override fun onResult(r: ReadRecordsResponse<SleepSessionRecord>) = done(r.records.flatMap { s ->
         val staged = s.stages.filter { it.type in asleep }
-        if (staged.isEmpty()) listOf(span(s, s.startTime, s.endTime)) else staged.map { span(s, it.startTime, it.endTime) }
+        if (staged.isEmpty()) listOf(span(s, s.startTime, s.endTime, false)) else staged.map { span(s, it.startTime, it.endTime, true) }
       })
       override fun onError(e: HealthConnectException) = fail(e.message ?: "Health Connect could not be read.")
     })

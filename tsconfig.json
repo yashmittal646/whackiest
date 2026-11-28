@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true, "resolveJsonModule": true,
     "erasableSyntaxOnly": true, "verbatimModuleSyntax": true, "skipLibCheck": true
   },
-  "include": ["shared/src", "shared/test", "extension/src", "extension/test", "web/src", "ui"]
+  "include": ["shared/src", "shared/test", "extension/src", "extension/test", "web/src", "desktop/src", "ui"]
 }

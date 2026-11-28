@@ -3,7 +3,7 @@ import { newTrack, type Track } from "./tracker.ts";
 
 /** Demo data lives in its own track, so it can never mix with real data. */
 /** `doing` is a kind of activity ("Reading a PDF", "YouTube: Gaming"), never a page or title. */
-export interface State { real: Track; demo: Track | null; demoNow: number; pendingSwitches: number; doing?: { label: string; kind: string } | null }
+export interface State { real: Track; demo: Track | null; demoNow: number; demoStarted?: number; pendingSwitches: number; doing?: { label: string; kind: string } | null }
 export const newState = (): State => ({ real: newTrack(), demo: null, demoNow: 0, pendingSwitches: 0 });
 
 export async function load(): Promise<State> {
@@ -22,6 +22,6 @@ export async function loadPosture(): Promise<Posture> {
 }
 
 export type Command = "intent" | "demo-on" | "demo-off" | "wipe" | "sync" | "unlink" | "posture-off" | "blink-on" | "blink-off" | "blink-now" | "gentle" | "normal" | "strict" | "alerts-on" | "alerts-off" | "expr-on" | "expr-off";
-export type Message = { cmd: Command } | { cmd: "link"; session: Session; key: string } | { cmd: "posture-on"; base: Pose } | { cmd: "card"; action: string } | { cmd: "reading"; reading: Reading | null; blink: number | null; face: FaceState | null; blinked: boolean; error: string };
+export type Message = { cmd: Command } | { cmd: "link"; session: Session; key: string } | { cmd: "posture-on"; base: Pose } | { cmd: "card"; action: string } | { cmd: "live" } | { cmd: "reading"; reading: Reading | null; blink: number | null; face: FaceState | null; blinked: boolean; error: string };
 /** Only the background writes state; pages send it commands. */
 export const send = (m: Message): Promise<unknown> => chrome.runtime.sendMessage(m);

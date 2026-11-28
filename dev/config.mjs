@@ -23,11 +23,19 @@ export async function config() {
 export async function privacyGate() {
   const network = /\b(fetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|WebTransport|RTCPeerConnection)/;
   const capture = /\b(MediaRecorder|toDataURL|toBlob|captureStream)\b/;
-  for (const dir of ["shared/src", "extension/src", "web/src", "app/src", "ui"]) for (const f of await readdir(root(dir))) {
+  for (const dir of ["shared/src", "extension/src", "web/src", "app/src", "desktop/src", "ui"]) for (const f of await readdir(root(dir))) {
     const text = await readFile(root(`${dir}/${f}`), "utf8");
     const bad = capture.exec(text) ?? (`${dir}/${f}` === "shared/src/cloud.ts" ? null : network.exec(text));
     if (/getUserMedia/.test(text) && `${dir}/${f}` !== "extension/src/camera.ts") throw new Error(`Privacy check failed: camera use in ${dir}/${f}`);
     if (bad) throw new Error(`Privacy check failed: ${bad[0]} in ${dir}/${f}`);
+  }
+  // The phone's Kotlin code: network only in Cloud.kt, and nothing that saves pictures or video anywhere.
+  const kt = "app/modules/mirror-native/android/src/main/java/app/mirror/nativemod";
+  for (const f of await readdir(root(kt))) {
+    const text = await readFile(root(`${kt}/${f}`), "utf8");
+    const bad = /\b(Bitmap\.compress|MediaRecorder|ImageCapture|VideoCapture|FileOutputStream)\b/.exec(text)
+      ?? (f === "Cloud.kt" ? null : /\b(HttpURLConnection|HttpsURLConnection|OkHttp|Socket\(|openConnection)\b/.exec(text));
+    if (bad) throw new Error(`Privacy check failed: ${bad[0]} in ${kt}/${f}`);
   }
 }
 

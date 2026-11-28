@@ -38,17 +38,26 @@ onState(async () => {
   const left = Math.ceil((t.intentUntil - now) / 60000);
   const intent = $<HTMLButtonElement>("intent");
   intent.disabled = left > 0;
-  intent.textContent = left > 0 ? `Nudges paused, ${left} min left` : "I'm here on purpose";
+  intent.textContent = left > 0 ? `On purpose for ${left} more min: not counted as doom-scrolling` : "I'm here on purpose";
   const seen = (await loadPosture()).face, fresh = seen && Date.now() - seen.at < 30 * 60000;
   $("doing").textContent = [s.doing ? `Now: ${s.doing.label}` : "", fresh ? `Face: ${describe(seen)}` : ""].filter(Boolean).join("\n");
   $("doing").className = s.doing?.kind ?? "";
   $<HTMLInputElement>("alerts").checked = (((await chrome.storage.local.get("alerts")).alerts as { on: boolean } | undefined)?.on ?? true);
   $("demo").textContent = s.demo ? "Stop demo" : "Start demo";
   $("banner").hidden = !s.demo;
+  if (s.demo) $("demo-left").textContent = `· stops by itself in ${Math.max(1, Math.ceil((15 * 60000 - (Date.now() - (s.demoStarted ?? Date.now()))) / 60000))} min`;
   $("time").textContent = new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 });
 
 $<HTMLInputElement>("alerts").onchange = (e) => void send({ cmd: (e.target as HTMLInputElement).checked ? "alerts-on" : "alerts-off" });
+$("demo-stop").onclick = () => void send({ cmd: "demo-off" });
+void chrome.storage.local.get("account").then(({ account }) => { const a = account as { lastSync: number } | undefined; if (a && Date.now() - a.lastSync > 2 * 60000) void send({ cmd: "sync" }); });
+// Your other devices, right now.
+void chrome.runtime.sendMessage({ cmd: "live" }).then((r: { lines: string[] | null } | undefined) => {
+  if (!r?.lines?.length) return;
+  $("others").textContent = r.lines.join("\n");
+  $("others").hidden = false;
+});
 $("intent").onclick = () => void send({ cmd: "intent" });
 $("demo").onclick = async () => { await send({ cmd: (await load()).demo ? "demo-off" : "demo-on" }); };
 $("share").onclick = () => void chrome.tabs.create({ url: "account.html" });
