@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { BROWSERS, dayRows, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
@@ -21,7 +21,7 @@ interface Saved {
   track: Track;
   /** Minutes studying and on time-wasters per day. Kinds only, never what the window was. */
   kinds: Record<string, { study: number; waste: number }>;
-  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean; mini?: boolean; blunt?: boolean };
+  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean; mini?: boolean; blunt?: boolean; limit?: number; setupSeen?: boolean };
   /** The account, encrypted with Windows' own per-user protection (DPAPI). */
   account: string | null;
   sent: Record<string, string>;
@@ -31,6 +31,8 @@ interface Saved {
   deviceId?: string;
   failures?: number;
   lastTry?: number;
+  /** Your corrections, by program. */
+  rules?: ExeRules;
   /** Per nudge message: shown, and how often it sent you back to study. */
   lineStats?: Record<string, [number, number]>;
   /** Game sessions you chose ("30 minutes of Roblox"), by game. */
@@ -83,9 +85,14 @@ const tell = (cmd: string) => helper?.stdin.write(cmd + "\n");
 
 const mine = (l: Look) => l.exe.toLowerCase() === "electron.exe" || l.exe.toLowerCase() === "mirror.exe";
 
+let programs = new Map<string, { secs: number; title: string }>(), programsDay = "";
 function see(look: Look): void {
+  if (programsDay !== dayKey(Date.now())) { programs = new Map(); programsDay = dayKey(Date.now()); }
   if (mine(look)) return; // our own widget and card are not something you are doing
-  let act = desktopActivity(look.exe, look.title, saved.settings.chromeCovered);
+  let act = desktopActivity(look.exe, look.title, saved.settings.chromeCovered, saved.rules ?? {});
+  // Today's programs, for Teach Mirror. Names stay in memory only, and only for this session.
+  const exe = look.exe.toLowerCase();
+  if (exe && look.idle < IDLE_SEC && !act.covered) { const e = programs.get(exe) ?? { secs: 0, title: "" }; e.secs++; programs.set(exe, e); }
   // Study has to be done, not just open: no keyboard or mouse for 90 seconds stops it counting (videos excepted).
   if (act.kind === "study" && look.idle >= STUDY_IDLE_SEC && !/YouTube|lecture file/.test(act.label)) act = { category: "neutral", kind: "other", label: "Study window open, but no activity" };
   const present = look.idle < IDLE_SEC && !!look.exe && look.exe.toLowerCase() !== "lockapp.exe";
@@ -238,6 +245,7 @@ function message(act: Activity, elsewhere: string | null): { title: string; text
     minutesHere: wasteSince ? Math.round((t - wasteSince) / 60000) : null, wasteToday: saved.kinds[key] ? Math.round(saved.kinds[key]!.waste) : null,
     studyLabel: study ? studyPhrase(study.label) : null, studyMin: study ? Math.max(1, Math.round((study.last - study.start) / 60000)) : null, studyAgoMin: study ? Math.round((t - study.last) / 60000) : null,
     elsewhere, nudgesToday: saved.track.days[key]?.nudges ?? 0, blunt: saved.settings.blunt !== false, stats: saved.lineStats ?? {},
+    limit: saved.settings.limit ?? 60, usedToday: saved.kinds[key] ? Math.round(saved.kinds[key]!.waste) : null,
   });
 }
 
@@ -294,6 +302,28 @@ function card(title: string, text: string, buttons?: { label: string; action: st
 }
 let cardAction: (a: string) => void = () => {};
 
+let cloudDays: DevicePacket[] = [];
+/** "This week": all your devices when signed in, otherwise this computer. */
+function weekInfo() {
+  const own = Object.entries(saved.track.days).map(([date, d]) => toPacket(date, d, false, Date.now()));
+  const ps = cloudDays.length ? cloudDays : own, rows = dayRows(ps);
+  if (!rows.length) return null;
+  const now = lastDays(rows, dayKey(Date.now()), 7), w = weekTotals(now);
+  if (!w.days) return null;
+  const byDay = now.map((r) => ({ date: r.date, m: wasted(r.all) ?? 0 })).sort((a, b) => a.m - b.m);
+  const limit = saved.settings.limit ?? 60;
+  return { all: cloudDays.length > 0, days: w.days, wastePerDay: Math.round((w.doomMin ?? 0) / w.days), studyPerDay: Math.round((w.studyMin ?? 0) / w.days), screenPerDay: Math.round((w.screenMin ?? 0) / w.days),
+    best: byDay[0], worst: byDay.at(-1), under: now.filter((r) => (wasted(r.all) ?? 0) <= limit).length };
+}
+/** Today's programs, longest first, with how Mirror sorts each (for Teach Mirror). */
+function programList() {
+  return [...programs].filter(([, e]) => e.secs >= 60).sort((a, b) => b[1].secs - a[1].secs).slice(0, 15).map(([exe, e]) => {
+    const a = desktopActivity(exe, "", saved.settings.chromeCovered, saved.rules ?? {});
+    // A browser is judged page by page, unless you set a rule for the whole program.
+    const browser = !!BROWSERS[exe] && !saved.rules?.[exe];
+    return { exe, min: Math.round(e.secs / 60), kind: browser ? "browser" : a.game ? "game" : a.kind, label: a.label, ruled: !!saved.rules?.[exe] };
+  });
+}
 function push(): void {
   const day = saved.track.days[dayKey(Date.now())], k = saved.kinds[dayKey(Date.now())], a = account();
   const state = {
@@ -304,6 +334,7 @@ function push(): void {
     account: a ? { email: a.session.email, lastSync: saved.lastSync, error: saved.syncError } : null,
     others: liveLines("desktop", others, Date.now()),
     hourly: day?.hourlyDoom ?? new Array<number>(24).fill(0),
+    week: weekInfo(), programs: programList(), version: app.getVersion(), update: updateNote,
   };
   for (const w of [widget, mainWin]) if (w && !w.isDestroyed()) w.webContents.send("state", state);
 }
@@ -316,6 +347,8 @@ async function sync(): Promise<void> {
       await upload(CONFIG, u, account()!.deviceId, todo.map(([date, day]) => toPacket(date, day, false, Date.now())));
       for (const [date, day] of todo) saved.sent[date] = JSON.stringify(day);
       await touchDevice(CONFIG, u, { id: account()!.deviceId, kind: "desktop", name: `Windows · ${hostname()}` });
+      // Your other devices' days, for "This week" (all devices together). Kept in memory only.
+      cloudDays = (await download(CONFIG, u)).packets.filter((p) => !p.demo);
       saved.lastSync = Date.now(); saved.syncError = ""; saved.failures = 0;
     } catch (e) {
       // Removed from "Your devices" on the website: sign out here.
@@ -343,6 +376,15 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
     case "show-mini": mainWin?.hide(); widget?.showInactive(); return;
     case "hide": widget?.hide(); return;
     case "mini": s.mini = !!msg.on; break;
+    case "limit": s.limit = Math.max(15, Math.min(300, (s.limit ?? 60) + Number(msg.delta || 0))); break;
+    case "setup-done": s.setupSeen = true; break;
+    case "rule": {
+      const exe = String(msg.exe).toLowerCase(), kind = msg.kind as ExeRules[string] | null;
+      saved.rules = { ...(saved.rules ?? {}) };
+      if (kind && ["study", "waste", "other", "game"].includes(kind)) saved.rules[exe] = kind; else delete saved.rules[exe];
+      break;
+    }
+    case "update": await update(true); return;
     case "test": card("Still what you came for?", "This is a test nudge. Instagram for 25 seconds. You were studying a moment ago."); return;
     case "sync": await sync(); return;
     case "signin": {
@@ -364,6 +406,20 @@ app.requestSingleInstanceLock() || app.quit();
 app.on("second-instance", () => showMain());
 app.on("window-all-closed", () => {}); // stays in the tray
 app.on("before-quit", () => { quitting = true; helper?.stdin.end(); });
+// ---- Updates: new versions come from the project's GitHub releases -------------------------------------
+let updateNote = "";
+async function update(asked: boolean): Promise<void> {
+  if (!app.isPackaged) { updateNote = "Updates work in the installed app."; push(); return; }
+  try {
+    const { autoUpdater } = await import("electron-updater");
+    autoUpdater.autoDownload = true;
+    autoUpdater.on("update-downloaded", (i) => { updateNote = `Version ${i.version} is ready: it installs when Mirror restarts.`; push(); });
+    const r = await autoUpdater.checkForUpdates();
+    updateNote = r && r.updateInfo.version !== app.getVersion() ? `Downloading version ${r.updateInfo.version}…` : asked ? "You have the latest version." : "";
+  } catch (e) { updateNote = asked ? "Couldn't check for updates right now." : ""; console.error(e); }
+  push();
+}
+
 void app.whenReady().then(async () => {
   app.setAppUserModelId("app.mirror.desktop");
   await load();
@@ -375,12 +431,17 @@ void app.whenReady().then(async () => {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open Mirror", click: () => showMain() },
     { label: "Show the small window", click: () => widget?.showInactive() },
-    { label: "Pause nudges for 20 minutes", click: () => { saved.track.intentUntil = Date.now() + spec.nudge.intentMin * 60000; void save(); push(); } },
+    { label: "Pause nudges for 20 minutes", click: () => { saved.track.intentUntil = Date.now() + 20 * 60000; void save(); push(); } },
+    { label: "Pause nudges for an hour", click: () => { saved.track.intentUntil = Date.now() + 60 * 60000; void save(); push(); } },
+    { label: "Check for updates", click: () => void update(true) },
     { type: "separator" },
     { label: "Quit Mirror", click: () => app.quit() },
   ]));
   tray.on("click", () => showMain());
   startHelper();
+  // Check for a new version shortly after starting, then every 6 hours.
+  setTimeout(() => void update(false), 30000);
+  setInterval(() => void update(false), 6 * 3600000);
   // Every minute: sync if due (5 minutes, or backing off after failures).
   setInterval(() => { if (syncDue(saved, Date.now())) void sync(); }, 60000);
   // And at natural moments: locking or sleeping the PC (send the latest), and coming back (fetch the others').

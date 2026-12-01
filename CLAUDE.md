@@ -73,6 +73,9 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   nudgetext.ts; phone copy NudgeText.kt, parity via nudge-vectors.json): previous study run, minutes on this app, waste
   today, daily limit, late hour + last night's sleep, other devices. Strongest fitting line first, rotating among the top
   three by nudges today. Facts only, never shaming.
+- 2026-12-01: v0.1.0 released on GitHub (Mirror-Setup.exe, Mirror-Android.apk; the website's download links point
+  at releases/latest). The Windows app updates itself from those releases (electron-updater, bundled into main.cjs):
+  the one network path outside shared/src/cloud.ts, and it carries no user data. Upload latest.yml with each release.
 - Phone usage: UsageStats + foreground service instead of AccessibilityService.
 - Package names cannot identify YouTube Shorts; do not claim it.
 - Blink bursts at ~30 fps, not 12. Use expo-camera, not expo-barcode-scanner.

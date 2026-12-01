@@ -45,3 +45,9 @@ test("messages, video players and games on Windows", () => {
   assert.equal(k("msedge.exe", "iPhone 18 unboxing - YouTube - Personal - Microsoft Edge"), "waste/video/YouTube: entertainment");
   assert.equal(k("msedge.exe", "How to get rich - YouTube - Personal - Microsoft Edge"), "waste/video/Watching YouTube");
 });
+
+test("your corrections win on Windows, and any program can be marked as a game", () => {
+  assert.equal(desktopActivity("notepad.exe", "x", true, { "notepad.exe": "study" }).kind, "study");
+  const g = desktopActivity("hollowknight.exe", "Hollow Knight", true, { "hollowknight.exe": "game" });
+  assert.deepEqual([g.kind, g.game, g.label], ["waste", true, "Hollowknight"]);
+});

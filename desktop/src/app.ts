@@ -17,7 +17,19 @@ const HOURS = Array.from({ length: 24 }, (_, i) => (i + 4) % 24);
 const bars = HOURS.map((h) => { const b = document.createElement("i"); b.title = `${String(h).padStart(2, "0")}:00`; $("hours").append(b); return b; });
 
 mirror.on("state", (s: State) => {
-  $("score").textContent = String(s.score);
+  // The headline is the one wasted-time number: minutes on time-wasters today.
+  $("score").textContent = String(s.today.waste);
+  $("live-score").textContent = String(s.score);
+  const limit = s.settings.limit ?? 60, left = limit - s.today.waste;
+  $("limit-line").textContent = left >= 0 ? `${left} min left of your ${limit}-minute limit` : `${-left} min over your ${limit}-minute limit`;
+  $("limit").textContent = `${limit} min`;
+  $("setup").hidden = !!s.settings.setupSeen;
+  $<HTMLInputElement>("s-login").checked = s.settings.atLogin;
+  $<HTMLInputElement>("s-chrome").checked = s.settings.chromeCovered;
+  $("version").textContent = `Mirror ${s.version}`;
+  $("update-note").textContent = s.update;
+  week(s);
+  programs(s);
   document.body.classList.toggle("warm", s.score >= 35 && s.score < 60);
   document.body.classList.toggle("high", s.score >= 60);
   setEye(face, s.away ? 1 : Math.max(0, 0.34 * (1 - s.score / 40)), Math.min(1, Math.max(0, (s.score - 35) / 45)));
@@ -26,7 +38,6 @@ mirror.on("state", (s: State) => {
   $("paused").hidden = !s.paused;
   $("doom").textContent = String(s.today.doom);
   $("study").textContent = String(s.today.study);
-  $("waste").textContent = String(s.today.waste);
   $("screen").textContent = String(s.today.screen);
   const top = Math.max(10, ...s.hourly);
   $("hours").classList.toggle("empty", !s.hourly.some((v) => v > 0));
@@ -49,6 +60,42 @@ mirror.on("state", (s: State) => {
   $("acct").replaceChildren(p, row);
 });
 
+const hm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`);
+const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString([], { weekday: "long" });
+function week(s: State): void {
+  const w = s.week;
+  $("week").hidden = !w;
+  if (!w) return;
+  $("week-sub").textContent = `${w.all ? "All your devices" : "This computer"}, last ${w.days} day${w.days === 1 ? "" : "s"}.${w.all ? "" : " Sign in to include your phone and laptop."}`;
+  const tile = (v: string, label: string) => { const d = document.createElement("div"), b = document.createElement("b"); b.textContent = v; d.append(b, label); return d; };
+  $("week-tiles").replaceChildren(tile(hm(w.wastePerDay), "on time-wasters a day"), tile(hm(w.studyPerDay), "studying a day"), tile(hm(w.screenPerDay), "on screens a day"), tile(`${w.under}/${w.days}`, "days within your limit"));
+  $("week-days").textContent = w.best && w.worst ? `Best day: ${dayName(w.best.date)} (${hm(w.best.m)}). Worst: ${dayName(w.worst.date)} (${hm(w.worst.m)}).` : "";
+}
+const KIND: Record<string, string> = { study: "Study", waste: "Time-waster", other: "Neither", game: "Game", news: "News", browser: "Sorted page by page" };
+function programs(s: State): void {
+  const list = s.programs;
+  if (!list.length) { $("programs").replaceChildren(Object.assign(document.createElement("li"), { textContent: "Programs you use for a minute or more today appear here." })); return; }
+  $("programs").replaceChildren(...list.map((p) => {
+    const li = document.createElement("li"), head = document.createElement("p"), row = document.createElement("div");
+    head.append(Object.assign(document.createElement("b"), { textContent: p.exe.replace(/\.exe$/i, "") }), ` · ${p.min} min · ${KIND[p.kind] ?? p.kind}${p.ruled ? " (yours)" : ""}`);
+    row.className = "choices";
+    for (const k of ["study", "waste", "other", "game"]) {
+      const b = document.createElement("button");
+      b.textContent = KIND[k]!; if (p.kind === k) b.className = "main";
+      b.onclick = () => void mirror.send({ cmd: "rule", exe: p.exe, kind: k });
+      row.append(b);
+    }
+    if (p.ruled) { const u = document.createElement("button"); u.textContent = "Undo"; u.onclick = () => void mirror.send({ cmd: "rule", exe: p.exe, kind: null }); row.append(u); }
+    li.append(head, row);
+    return li;
+  }));
+}
+$("limit-down").onclick = () => void mirror.send({ cmd: "limit", delta: -15 });
+$("limit-up").onclick = () => void mirror.send({ cmd: "limit", delta: 15 });
+$("update").onclick = () => void mirror.send({ cmd: "update" });
+$("setup-done").onclick = () => void mirror.send({ cmd: "setup-done" });
+$<HTMLInputElement>("s-login").onchange = (e) => void mirror.send({ cmd: "login", on: (e.target as HTMLInputElement).checked });
+$<HTMLInputElement>("s-chrome").onchange = (e) => void mirror.send({ cmd: "chrome", on: (e.target as HTMLInputElement).checked });
 $("mini").onclick = () => void mirror.send({ cmd: "show-mini" });
 $("pause").onclick = () => void mirror.send({ cmd: "pause" });
 $("test").onclick = () => void mirror.send({ cmd: "test" });

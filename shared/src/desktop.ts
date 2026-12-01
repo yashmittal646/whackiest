@@ -55,8 +55,14 @@ export function pageTitle(title: string): string {
  * `covered`: Chrome is already measured by the Mirror extension, which sees web addresses and YouTube's
  * own categories. The companion then leaves Chrome alone so nothing is counted twice.
  */
-export function desktopActivity(exe: string, title: string, chromeCovered: boolean): Activity & { covered?: boolean } {
+/** Your corrections on this computer, by program (exe): study, time-waster, neither, or a game. Never uploaded. */
+export type ExeRules = Record<string, "study" | "waste" | "other" | "game">;
+const PRETTY = (exe: string) => exe.replace(/\.exe$/i, "").replace(/^./, (c) => c.toUpperCase());
+export function desktopActivity(exe: string, title: string, chromeCovered: boolean, rules: ExeRules = {}): Activity & { covered?: boolean } {
   const app = exe.toLowerCase();
+  const r = rules[app];
+  if (r === "game") return { category: "video", kind: "waste", label: WASTE_APPS[app]?.[1] ?? PRETTY(exe), game: true };
+  if (r) return { category: r === "waste" ? "browse" : "neutral", kind: r, label: `${STUDY_APPS[app] ?? WASTE_APPS[app]?.[1] ?? PRETTY(exe)} (your rule)` };
   if (app === "chrome.exe" && chromeCovered) return { category: "neutral", kind: "other", label: "Chrome (measured by the extension)", covered: true };
   const browser = BROWSERS[app];
   const page = browser ? pageTitle(title) : title;

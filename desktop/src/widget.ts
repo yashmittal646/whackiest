@@ -8,7 +8,7 @@ $("eye").append(face);
 watch([face]);
 
 mirror.on("state", (s: State) => {
-  $("score").textContent = String(s.score);
+  $("score").textContent = String(s.today.waste);
   document.body.classList.toggle("warm", s.score >= 35 && s.score < 60);
   document.body.classList.toggle("high", s.score >= 60);
   setEye(face, s.away ? 1 : Math.max(0, 0.34 * (1 - s.score / 40)), Math.min(1, Math.max(0, (s.score - 35) / 45)));

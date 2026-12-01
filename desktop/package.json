@@ -1,6 +1,6 @@
 {
   "name": "@mirror/desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Mirror for the whole Windows desktop: every app and browser, not just Chrome.",
   "main": "dist/main.cjs",
@@ -54,6 +54,17 @@
       "deleteAppDataOnUninstall": false,
       "installerIcon": "build-res/icon.ico",
       "uninstallerIcon": "build-res/icon.ico"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "yashmittal646",
+        "repo": "whackiest",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
