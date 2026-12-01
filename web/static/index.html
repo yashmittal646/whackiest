@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#ff4a26"><meta name="description" content="Mirror follows doom-scrolling from your laptop to your phone, and shows how it relates to your sleep.">
 <title>Mirror</title><link rel="stylesheet" href="eye.css"><link rel="stylesheet" href="style.css"></head>
 <body>
-<header id="nav"><a href="./" class="brand">Mirror</a><div class="who"><a class="plain dl" href="#get">Download</a><span id="who"></span><button id="signin" class="plain">Sign in</button><button id="out" class="plain" hidden>Sign out</button></div></header>
+<header id="nav"><a href="./" class="brand">Mirror</a><div class="who"><a class="plain dl" href="#get">Download</a><span id="who"></span><button id="signin" class="plain">Sign in</button><button id="lock" class="plain" hidden title="Forget your key on this computer until you enter your recovery words again">Lock</button><button id="out" class="plain" hidden>Sign out</button></div></header>
 <p id="error" role="alert"></p>
 
 <div id="start" hidden>
@@ -68,6 +68,12 @@
   <div class="filters"><label>Showing <select id="source"><option value="real">My data</option><option value="demo">Sample and demo data</option></select></label>
     <label>Night <select id="night-pick"></select></label><button id="refresh" class="plain">Refresh</button></div>
   <div id="cards"></div>
+  <section class="band white" id="week"><h2>This week</h2><p id="week-sub">Your last 7 days, all devices together. "–" means not measured.</p>
+    <div id="week-tiles" class="tiles"></div>
+    <div class="week-split"><div><h3>Study vs time-waste</h3><div id="split"></div><ul id="kinds" class="kinds"></ul></div>
+      <div><h3>Phone and nudges</h3><div id="phone-tiles" class="tiles small-tiles"></div></div></div>
+    <div class="week-split"><div><h3>Posture</h3><div id="posture-tiles" class="tiles small-tiles"></div></div>
+      <div><h3>Eyes and face</h3><div id="face-tiles" class="tiles small-tiles"></div><p class="small">Expressions are what the face showed, not how you felt. Not medical advice.</p></div></div></section>
   <section class="band pinkish"><h2>Your nights</h2><p>Shut means eight hours of sleep. Wide open means five or less. Choose one to see that night.</p><div id="moons"></div></section>
   <section class="band white"><h2>The hand-off</h2><p id="sub"></p>
     <p class="key"><i class="sq"></i>Laptop <i class="ci"></i>Phone</p>
@@ -79,6 +85,13 @@
     <p><b>The server sees</b> your email, IP address, when you sync, and how many records you have. <b>It does not receive in readable form</b> dates, minutes, sleep or device types. Sites and app names are never uploaded.</p>
     <p class="small">Prototype note: two recovery words are enough for a demo, not for strong protection. Real accounts will use more.</p>
     <div id="raw-box"><p>One of your records, as the server sees it:</p><pre id="raw"></pre></div>
+    <div id="devices-box" hidden><h3>Your devices</h3><p class="small">Every install that syncs to this account. Removing one deletes everything it uploaded, and it signs itself out the next time it syncs.</p>
+      <ul id="devices"></ul>
+      <p id="orphans" hidden><span id="orphans-text"></span> <button id="clean" class="btn">Delete them</button></p></div>
+    <details id="change-box" hidden><summary>Change your recovery words</summary>
+      <p class="small">Your data stays as it is; only the words that unlock it change. You'll get six new words. Devices already signed in keep working.</p>
+      <form id="change-form" class="change"><label>Your current recovery words<input id="old-words" autocomplete="off" required></label><button class="btn">Make new words</button></form>
+      <div id="new-words" hidden><p>Your new recovery words. Write them down now: they replace the old ones and nobody can reset them.</p><p class="phrase" id="new-phrase"></p></div></details>
     <div class="actions"><button id="export" class="btn">Export everything</button><button id="file" class="btn">Import a Mirror file</button><input id="file-in" type="file" accept=".json,application/json" hidden><button id="delete" class="btn danger">Delete cloud data and account</button></div></section>
 </main>
 <script type="module" src="main.js"></script></body></html>

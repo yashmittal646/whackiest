@@ -1,4 +1,4 @@
-import { CloudError, fresh, publishLive, readLive, upload, type CloudConfig, type DevicePacket, type Live, type Session } from "@mirror/shared";
+import { CloudError, fresh, publishLive, readLive, touchDevice, upload, type CloudConfig, type DevicePacket, type Live, type Session } from "@mirror/shared";
 import { load } from "./store.ts";
 import { toPacket } from "./tracker.ts";
 
@@ -71,11 +71,16 @@ export const sync = () => exclusive(async () => {
       if (a.sent[name] !== print) todo.push({ name, print, packet: toPacket(date, day, demo, now) });
     }
     await upload(CONFIG, { session: a.session, key: a.key }, a.deviceId, todo.map((t) => t.packet));
+    // Listed on the website under "Your devices". Throws if this browser was removed there.
+    const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || "computer";
+    await touchDevice(CONFIG, { session: a.session, key: a.key }, { id: a.deviceId, kind: "browser", name: `Chrome on ${platform}` });
     for (const t of todo) a.sent[t.name] = t.print;
     a.lastSync = now;
     a.error = "";
     a.failures = 0;
   } catch (e) {
+    // Removed from "Your devices" on the website: sign out here, keeping this browser's own data.
+    if (e instanceof CloudError && e.status === 410) { await chrome.storage.local.remove("account"); await chrome.storage.local.set({ removedNotice: e.message }); return; }
     const gone = e instanceof CloudError && [400, 401, 403, 409].includes(e.status);
     a.error = gone ? "Sign out and sign in again." : e instanceof Error ? e.message : "Sync failed.";
     a.failures = (a.failures ?? 0) + 1;

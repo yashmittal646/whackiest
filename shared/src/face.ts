@@ -75,5 +75,11 @@ export function addFace(prev: Track, now: number, f: FaceState): Track {
   d.faceChecks = (d.faceChecks ?? 0) + 1;
   d.focusSum = (d.focusSum ?? 0) + f.focus;
   d.drowsyChecks = (d.drowsyChecks ?? 0) + (f.drowsy ? 1 : 0);
+  d.restlessChecks = (d.restlessChecks ?? 0) + (f.restless ? 1 : 0);
+  if (f.expression) {
+    d.exprChecks = (d.exprChecks ?? 0) + 1;
+    if (f.expression === "smiling") d.smileChecks = (d.smileChecks ?? 0) + 1;
+    if (f.expression === "frowning") d.frownChecks = (d.frownChecks ?? 0) + 1;
+  }
   return s;
 }

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="%CSP%">
+<meta name="theme-color" content="#f4f3ef"><meta name="description" content="Mirror follows your attention across laptop, browser and phone, nudges you when scrolling takes over, and shows how it lines up with your sleep. Encrypted before it leaves your devices.">
+<title>Mirror: where your attention goes</title><link rel="stylesheet" href="eye.css"><link rel="stylesheet" href="next.css"></head>
+<body data-landing="next">
+<a class="skip" href="#main-content">Skip to content</a>
+
+<!-- Floating island navigation -->
+<header class="island" id="nav">
+  <a href="./next.html" class="brand" aria-label="Mirror home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="5.5"/></svg>Mirror</a>
+  <nav class="links" aria-label="Sections"><a href="#how">How it works</a><a href="#features">Features</a><a href="#privacy-story">Privacy</a><a href="#get">Download</a></nav>
+  <div class="who"><span id="who"></span><button id="lock" class="ghost" hidden title="Forget your key on this computer until you enter your recovery words again">Lock</button><button id="out" class="ghost" hidden>Sign out</button><button id="signin" class="pill small">Sign in</button></div>
+  <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
+</header>
+<div class="menu" id="menu" hidden><nav aria-label="Menu"><a href="#how">How it works</a><a href="#features">Features</a><a href="#privacy-story">Privacy</a><a href="#get">Download</a></nav></div>
+<p id="error" role="alert"></p>
+
+<div id="start" hidden>
+<main id="main-content">
+  <!-- Hero: editorial split -->
+  <section class="hero">
+    <div class="hero-copy" data-reveal>
+      <p class="eyebrow">Privacy-first attention tracker</p>
+      <h1>See where your attention goes. <span>Across every screen.</span></h1>
+      <p class="lede">Mirror follows doom-scrolling from your laptop to your phone, nudges you when it takes over, and shows how it lines up with your sleep. Everything is encrypted before it leaves your devices.</p>
+      <div class="ctas">
+        <button id="join" class="pill primary">Start for free<span class="nub" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M6 14 14 6M7 6h7v7"/></svg></span></button>
+        <button id="sample" class="pill quiet">See a sample report</button>
+      </div>
+      <ul class="works" aria-label="Works on"><li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8M9 13.8 5 6.8M15 13.8 11 20.8"/></svg>Chrome</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>Windows</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>Android</li></ul>
+    </div>
+
+    <!-- Product preview, built from real report pieces (sample numbers) -->
+    <div class="hero-visual" data-reveal data-vars="--d:120ms">
+      <div class="bezel tilt"><div class="core preview">
+        <div class="pv-top"><span class="dot"></span><span class="pv-title">Tonight</span><span class="pv-chip">sample</span></div>
+        <div class="pv-score"><div class="ring" data-vars="--p:.62"><b>62</b><span>doom score</span></div>
+          <div class="pv-stats"><p><b>48m</b>doom-scrolling</p><p><b>23:40</b>phone took over</p><p><b>5h 46m</b>sleep, last night</p></div></div>
+        <div class="pv-chart" aria-hidden="true"><i data-vars="--l:.35;--p:.2"></i><i data-vars="--l:.5;--p:.15"></i><i data-vars="--l:.2;--p:.45"></i><i data-vars="--l:.3;--p:.6"></i><i data-vars="--l:.1;--p:.7"></i><i data-vars="--l:.4;--p:.35"></i><i data-vars="--l:.55;--p:.4"></i><i data-vars="--l:.25;--p:.85"></i><i data-vars="--l:.15;--p:.9"></i><i data-vars="--l:.05;--p:.55"></i></div>
+        <p class="pv-key"><i class="k-l"></i>Laptop <i class="k-p"></i>Phone <span>last 10 days</span></p>
+      </div></div>
+      <div class="bezel float-card"><div class="core nudge-card"><p class="tag">Nudge</p><p><b>Instagram for 25 seconds.</b> You were in a lecture on your laptop a moment ago.</p><span class="mini-btn">Back to the lecture</span></div></div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="section" id="how">
+    <div class="head" data-reveal><p class="eyebrow">How it works</p><h2>Three devices. One honest picture.</h2></div>
+    <ol class="steps">
+      <li data-reveal data-vars="--d:0ms"><span class="num">01</span><h3>Install where you scroll</h3><p>The Chrome extension, the Windows app and the Android app each notice what kind of thing is in front of you: study, feeds, video, shopping. Never which page.</p></li>
+      <li data-reveal data-vars="--d:90ms"><span class="num">02</span><h3>Get nudged in the moment</h3><p>25 seconds after you switch to a time-waster, a card appears over it. It knows if you were studying on another device a moment ago.</p></li>
+      <li data-reveal data-vars="--d:180ms"><span class="num">03</span><h3>See the pattern</h3><p>Daily totals sync, encrypted, into one report: the laptop-to-phone hand-off, your nights, your posture, and what actually helped.</p></li>
+    </ol>
+  </section>
+
+  <!-- Features: asymmetrical bento -->
+  <section class="section" id="features">
+    <div class="head" data-reveal><p class="eyebrow">Features</p><h2>Built to notice, not to judge.</h2></div>
+    <div class="bento">
+      <article class="bezel b-wide" data-reveal><div class="core">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="12" height="9" rx="1"/><rect x="15.5" y="8" width="6" height="11" rx="1.5"/><path d="M5 18h7"/></svg>
+        <h3>The hand-off</h3><p>Most evenings don't end on one screen. Mirror shows the hour your laptop hands you to your phone, and how late it goes on.</p>
+        <div class="handoff" aria-hidden="true"><span data-vars="--h:.3"></span><span data-vars="--h:.45"></span><span data-vars="--h:.7"></span><span data-vars="--h:.55"></span><span class="ph" data-vars="--h:.6"></span><span class="ph" data-vars="--h:.9"></span><span class="ph" data-vars="--h:1"></span><span class="ph" data-vars="--h:.65"></span><span class="ph" data-vars="--h:.3"></span></div>
+      </div></article>
+      <article class="bezel" data-reveal data-vars="--d:80ms"><div class="core">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+        <h3>Study vs time-waste</h3><p>Strict rules: a lecture is study, a "how to get rich" video is not. Unsure never counts as study.</p></div></article>
+      <article class="bezel" data-reveal><div class="core">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        <h3>Sleep, from your phone</h3><p>Estimated from when your screen goes dark, with exact bed and wake times. Any watch is optional.</p></div></article>
+      <article class="bezel" data-reveal data-vars="--d:80ms"><div class="core">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 21v-3a6 6 0 0 1 12 0v3"/></svg>
+        <h3>Posture and eyes</h3><p>A few seconds of camera each minute: slouching, blinks, drowsiness. Results only; pictures are never kept.</p><div class="checks" aria-hidden="true"><div class="strip"><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="s"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i><i class="s"></i><i class="g"></i><i class="g"></i></div><div class="legend"><span><i class="g"></i>Sitting well</span><span><i class="s"></i>Slouching</span><span class="when">One check a minute, 10:00 to 10:22</span></div><p class="nudge-line"><b>10:13</b> Sit up: you have been slouching for about five minutes.</p></div></div></article>
+      <article class="bezel b-tall" data-reveal data-vars="--d:160ms"><div class="core">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6M17.7 3v3.4h-3.4M6.3 21v-3.4h3.4"/></svg>
+        <h3>Syncs by itself</h3><p>Every few minutes, and when you lock the screen or put the phone down. Each device knows what the others are doing, so a nudge can say "you were studying a moment ago".</p>
+        <ul class="ticks"><li>Laptop: studying</li><li>Phone: Instagram, 4 min</li><li>Nudge sent</li></ul></div></article>
+    </div>
+  </section>
+
+  <!-- Live formula -->
+  <section class="section score-sec" id="formula">
+    <div class="bezel" data-reveal><div class="core score-core">
+      <div class="score-copy"><p class="eyebrow">Try the real formula</p><h2>Work late. It won't mind.</h2><p>Mirror scores the minute you're in, from what's on screen, how long you've been on feeds, how fast you hop, and the hour. Scrolling is what it watches for.</p>
+        <div class="seg" id="try-kind" role="group" aria-label="What's on screen"><button value="neutral" aria-pressed="true">Work</button><button value="news" aria-pressed="false">News</button><button value="social" aria-pressed="false">Social</button><button value="shortVideo" aria-pressed="false">Short video</button></div>
+        <label class="range"><span>Minutes on feeds <output id="t-feed">8</output></span><input id="try-feed" type="range" min="0" max="30" value="8"></label>
+        <label class="range"><span>Tab or app switches a minute <output id="t-hops">2</output></span><input id="try-hop" type="range" min="0" max="6" value="2"></label>
+        <label class="check"><input id="try-night" type="checkbox"><span>After 23:00</span></label></div>
+      <div class="score-out" aria-live="polite"><div class="ring big" id="try-ring" data-vars="--p:0"><b id="try-out">0</b><span>doom score</span></div><p id="try-say">Looking fine.</p></div>
+    </div></div>
+  </section>
+
+  <!-- Privacy story -->
+  <section class="section" id="privacy-story">
+    <div class="split">
+      <div data-reveal><p class="eyebrow">Privacy</p><h2>No peeking. Not even us.</h2><p class="lede">Your daily totals are locked on your device with a key only your six recovery words open. The server stores sealed records it cannot read.</p></div>
+      <div class="bezel" data-reveal data-vars="--d:100ms"><div class="core sees">
+        <div><h3>What the server sees</h3><ul><li>Your email address</li><li>Your IP address and when you sync</li><li>How many sealed records you have</li></ul></div>
+        <div><h3>What it never gets in readable form</h3><ul class="good"><li>Dates, minutes and sleep</li><li>Which devices you use</li><li>Sites, apps and video titles (these never leave your device at all)</li><li>Camera pictures (never kept anywhere)</li></ul></div>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- Download -->
+  <section class="section" id="get">
+    <div class="head" data-reveal><p class="eyebrow">Download</p><h2>Get Mirror.</h2><p class="lede">Three pieces, one account. Use any of them alone, or all three for the full picture.</p></div>
+    <div class="gets">
+      <article class="bezel" data-reveal><div class="core get"><p class="kind">Windows 10 and 11</p><h3>Desktop app</h3><p>Every app and browser on your PC, a control window with your day, and nudges over any window.</p>
+        <a class="pill primary" href="https://github.com/yashmittal646/whackiest/releases/latest/download/Mirror-Setup.exe" download>Download for Windows<span class="nub" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 4v10M5.5 9.5 10 14l4.5-4.5M4 17h12"/></svg></span></a>
+        <p class="fine">About 116 MB. Not code-signed yet: if Windows warns you, choose More info, then Run anyway.</p></div></article>
+      <article class="bezel" data-reveal data-vars="--d:80ms"><div class="core get"><p class="kind">Android 7 and later</p><h3>Phone app</h3><p>Time in apps, nudges over feeds, sleep from your screen, and automatic posture and eye checks.</p>
+        <a class="pill primary" href="https://github.com/yashmittal646/whackiest/releases/latest/download/Mirror-Android.apk" download>Download for Android<span class="nub" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 4v10M5.5 9.5 10 14l4.5-4.5M4 17h12"/></svg></span></a>
+        <p class="fine">About 47 MB. Allow installs from your browser when Android asks.</p></div></article>
+      <article class="bezel" data-reveal data-vars="--d:160ms"><div class="core get"><p class="kind">Google Chrome</p><h3>Browser extension</h3><p>The most detailed view of your browsing: tells lectures from time-wasting and draws the nudge over the page.</p>
+        <a class="pill quiet" href="https://github.com/yashmittal646/whackiest#running-it">How to install it<span class="nub" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M6 14 14 6M7 6h7v7"/></svg></span></a>
+        <p class="fine">Not in the Chrome Web Store yet: load it in developer mode.</p></div></article>
+    </div>
+  </section>
+
+  <!-- Closing CTA -->
+  <section class="section closing" data-reveal>
+    <h2>See it. Then sleep.</h2><p class="lede">Free while it's a personal project. Your data stays yours.</p>
+    <button id="join2" class="pill primary">Start for free<span class="nub" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M6 14 14 6M7 6h7v7"/></svg></span></button>
+  </section>
+</main>
+<footer class="foot"><span>Mirror</span><span>Encrypted before it leaves your devices.</span><a href="./">Original design</a></footer>
+</div>
+
+<!-- Sign-in dialog (same behaviour as the original page) -->
+<dialog id="door" aria-labelledby="door-title"><div class="door-core"><button id="shut" class="x" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
+  <div id="sign"><p class="eyebrow">Your account</p><h2 id="door-title">Come in</h2><p>One account for your laptop, phone and report.</p>
+    <form id="login" hidden><label>Email<input id="email" type="email" autocomplete="username" required></label>
+      <label>Password<input id="password" type="password" minlength="8" autocomplete="current-password" required></label>
+      <div class="row"><button class="pill primary">Sign in</button><button id="create" class="pill quiet">Create account</button></div></form>
+    <p id="off" hidden>Accounts are not set up in this build.</p></div>
+  <div id="unlock" hidden><p class="eyebrow">One more step</p><h2>Say the words</h2><form id="unlock-form"><label>Recovery words<input id="words-in" autocomplete="off" required></label><button class="pill primary">Unlock</button></form></div>
+  <div id="words" hidden><p class="eyebrow">Write these down</p><h2>Keep these</h2><p>Your recovery words. You need them on your other devices, and nobody can reset them.</p><p id="phrase"></p><button id="saved" class="pill primary">I've written them down</button></div>
+  <p id="door-error" role="alert"></p></div></dialog>
+
+<!-- The report (filled in by main.js, same as the original page) -->
+<main id="report" hidden>
+  <div class="report-head"><p id="banner" hidden>Sample data: these records are invented for demonstration</p>
+    <section id="live" hidden aria-live="polite"><h3>Right now</h3><ul id="live-lines"></ul></section>
+    <div class="filters"><label>Showing <select id="source"><option value="real">My data</option><option value="demo">Sample and demo data</option></select></label>
+      <label>Night <select id="night-pick"></select></label><button id="refresh" class="ghost">Refresh</button></div></div>
+  <div id="cards"></div>
+  <section class="r-band"><div class="bezel"><div class="core"><h2>Your nights</h2><p>Shut means eight hours of sleep. Wide open means five or less. Choose one to see that night.</p><div id="moons"></div></div></div></section>
+  <section class="r-band"><div class="bezel"><div class="core"><h2>The hand-off</h2><p id="sub"></p>
+    <p class="pv-key"><i class="k-l"></i>Laptop <i class="k-p"></i>Phone</p>
+    <div id="chart"></div><p id="chart-empty" hidden>No records yet. Connect the extension or phone app to see your own hand-off.</p><div id="tip" hidden></div>
+    <details><summary>Hours as a table</summary><div id="table"></div></details><details><summary>Nights as a table</summary><div id="nights"></div></details></div></div></section>
+  <section class="r-band"><div class="bezel"><div class="core"><h2>At the desk</h2><p>From the camera checks: averages per day. Estimates, not medical advice.</p><div id="desk" class="tiles"></div>
+    <details><summary>Days as a table</summary><div id="desk-days"></div></details></div></div></section>
+  <section class="r-band" id="privacy"><div class="bezel"><div class="core"><h2>Privacy and data</h2>
+    <p><b>The server sees</b> your email, IP address, when you sync, and how many records you have. <b>It does not receive in readable form</b> dates, minutes, sleep or device types. Sites and app names are never uploaded.</p>
+    <div id="raw-box"><p>One of your records, as the server sees it:</p><pre id="raw"></pre></div>
+    <div id="devices-box" hidden><h3>Your devices</h3><p class="fine">Every install that syncs to this account. Removing one deletes everything it uploaded, and it signs itself out the next time it syncs.</p>
+      <ul id="devices"></ul>
+      <p id="orphans" hidden><span id="orphans-text"></span> <button id="clean" class="pill quiet">Delete them</button></p></div>
+    <details id="change-box" hidden><summary>Change your recovery words</summary>
+      <p class="fine">Your data stays as it is; only the words that unlock it change. You'll get six new words. Devices already signed in keep working.</p>
+      <form id="change-form" class="change"><label>Your current recovery words<input id="old-words" autocomplete="off" required></label><button class="pill primary">Make new words</button></form>
+      <div id="new-words" hidden><p>Your new recovery words. Write them down now: they replace the old ones and nobody can reset them.</p><p class="phrase" id="new-phrase"></p></div></details>
+    <div class="row"><button id="export" class="pill quiet">Export everything</button><button id="file" class="pill quiet">Import a Mirror file</button><input id="file-in" type="file" accept=".json,application/json" hidden><button id="delete" class="pill danger">Delete cloud data and account</button></div></div></div></section>
+</main>
+<script type="module" src="main.js"></script><script type="module" src="next.js"></script></body></html>

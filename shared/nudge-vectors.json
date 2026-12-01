@@ -1,0 +1,291 @@
+{
+ "comment": "Nudge facts and the message every device must produce from them (TypeScript and Kotlin NudgeText.kt).",
+ "cases": [
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "blunt": true,
+    "minutesHere": 3,
+    "studyLabel": "your lecture on YouTube",
+    "studyMin": 18,
+    "studyAgoMin": 1
+   },
+   "expect": {
+    "title": "Back to your lecture on YouTube?",
+    "text": "You were 18 minutes into your lecture on YouTube. A few minutes of Instagram usually turns into twenty.",
+    "id": "lecture"
+   }
+  },
+  {
+   "facts": {
+    "app": "Google Docs",
+    "hour": 15,
+    "minute": 20,
+    "studyLabel": "Google Docs",
+    "studyMin": 18,
+    "studyAgoMin": 6,
+    "nudgesToday": 1
+   },
+   "expect": {
+    "title": "You were studying 6 minutes ago",
+    "text": "Google Docs is still open where you left it. Google Docs will still be here later.",
+    "id": "studyAgo"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "limit": 60,
+    "usedToday": 52,
+    "minutesHere": 4
+   },
+   "expect": {
+    "title": "8 minutes left today",
+    "text": "You've used 52 of your 60-minute daily limit. Instagram can take the rest in one go.",
+    "id": "limitClose"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "limit": 60,
+    "usedToday": 75,
+    "nudgesToday": 2
+   },
+   "expect": {
+    "title": "Past your limit",
+    "text": "75 minutes on time-wasters today, 15 over the 60 you set for yourself. Stop here and tomorrow starts clean.",
+    "id": "limitOver"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 0,
+    "minute": 40,
+    "sleepMin": 310
+   },
+   "expect": {
+    "title": "It's 00:40",
+    "text": "Last night you slept 5h 10m. Every minute of Instagram now comes out of tonight.",
+    "id": "lateSleep"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 23,
+    "minute": 5
+   },
+   "expect": {
+    "title": "It's 23:05",
+    "text": "Nothing on Instagram will matter tomorrow. Sleep will.",
+    "id": "late"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "wasteToday": 96,
+    "minutesHere": 12
+   },
+   "expect": {
+    "title": "96 minutes today",
+    "text": "That's how long time-wasters have had you today, as long as 2 lectures. Close Instagram and keep the rest of the day.",
+    "id": "wasteDay"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "wasteToday": 40,
+    "minutesHere": 12,
+    "nudgesToday": 1
+   },
+   "expect": {
+    "title": "12 minutes on Instagram",
+    "text": "Was it worth 12 minutes? If not, the next ten won't be either.",
+    "id": "here"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "elsewhere": "Your laptop was on a lecture 2 minutes ago."
+   },
+   "expect": {
+    "title": "Still what you came for?",
+    "text": "Your laptop was on a lecture 2 minutes ago. Pick that back up while it's fresh.",
+    "id": "elsewhere"
+   }
+  },
+  {
+   "facts": {
+    "app": "",
+    "hour": 15,
+    "minute": 20,
+    "minutesHere": 2
+   },
+   "expect": {
+    "title": "Still what you came for?",
+    "text": "Close this for ten minutes. If you still want it after, it'll still be there.",
+    "id": "small"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "blunt": true,
+    "studyLabel": "Google Docs",
+    "studyMin": 20,
+    "studyAgoMin": 1,
+    "nudgesToday": 1
+   },
+   "expect": {
+    "title": "You left Google Docs for this?",
+    "text": "20 minutes of real work, traded for Instagram. That's a bad deal, and you know it.",
+    "id": "bluntStudy"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "blunt": true,
+    "limit": 60,
+    "usedToday": 80,
+    "nudgesToday": 1
+   },
+   "expect": {
+    "title": "20 minutes over. Again.",
+    "text": "You set that limit yourself. It was the one promise you made to yourself today, and Instagram is winning.",
+    "id": "bluntOver"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 0,
+    "minute": 40,
+    "blunt": true,
+    "sleepMin": 310,
+    "nudgesToday": 1
+   },
+   "expect": {
+    "title": "It's 00:40. Really?",
+    "text": "Tomorrow you'll be tired and wondering where the night went. It went to Instagram.",
+    "id": "bluntLate"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "blunt": true,
+    "wasteToday": 96,
+    "minutesHere": 20,
+    "nudgesToday": 1
+   },
+   "expect": {
+    "title": "96 minutes. Gone.",
+    "text": "You won't remember a single thing from Instagram today. You will remember the work you didn't do.",
+    "id": "bluntWaste"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "blunt": true,
+    "minutesHere": 20,
+    "nudgesToday": 1
+   },
+   "expect": {
+    "title": "Still scrolling?",
+    "text": "20 minutes on Instagram. Nobody on there is thinking about you. Close it.",
+    "id": "bluntHere"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "blunt": true,
+    "nudgesToday": 1
+   },
+   "expect": {
+    "title": "Instagram again?",
+    "text": "This is exactly the habit you installed Mirror to break. Close it.",
+    "id": "bluntAny"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "studyLabel": "Google Docs",
+    "studyMin": 20,
+    "studyAgoMin": 1,
+    "wasteToday": 50,
+    "minutesHere": 12,
+    "stats": {
+     "lecture": [
+      10,
+      0
+     ],
+     "studyAgo": [
+      4,
+      3
+     ]
+    }
+   },
+   "expect": {
+    "title": "You were studying a moment ago",
+    "text": "Google Docs is still open where you left it. Instagram will still be here later.",
+    "id": "studyAgo"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "studyLabel": "Google Docs",
+    "studyMin": 20,
+    "studyAgoMin": 1,
+    "wasteToday": 50,
+    "minutesHere": 12,
+    "stats": {
+     "wasteDay": [
+      2,
+      2
+     ]
+    }
+   },
+   "expect": {
+    "title": "50 minutes today",
+    "text": "That's how long time-wasters have had you today, as long as a lecture. Close Instagram and keep the rest of the day.",
+    "id": "wasteDay"
+   }
+  }
+ ]
+}

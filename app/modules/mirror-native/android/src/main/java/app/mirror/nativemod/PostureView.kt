@@ -6,9 +6,7 @@ import android.graphics.Matrix
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.google.mediapipe.framework.image.BitmapImageBuilder
@@ -31,7 +29,11 @@ class PostureView(context: Context, appContext: AppContext) : ExpoView(context, 
   private val onLook by EventDispatcher()
   private val onFace by EventDispatcher()
   private val onProblem by EventDispatcher()
-  private val preview = PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+  // The live picture is drawn from the frames being analysed. CameraX's own preview needs a drawing surface that a
+  // view inside React Native's new renderer never gets, so the camera timed out ("Unable to configure camera").
+  // Mirrored, like a selfie camera. Frames are only shown, never kept.
+  private val preview = android.widget.ImageView(context).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; scaleX = -1f; setBackgroundColor(android.graphics.Color.BLACK) }
+  private var shown = 0L
   private var worker: ExecutorService? = null
   /** "pose" for posture, "face" for the eyes-and-face check. Set before the view is shown. */
   var mode = "pose"
@@ -43,6 +45,8 @@ class PostureView(context: Context, appContext: AppContext) : ExpoView(context, 
   init { addView(preview, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
 
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+    // React Native lays this view out but never measures its native children: measure the preview, or it stays 0×0.
+    preview.measure(MeasureSpec.makeMeasureSpec(r - l, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(b - t, MeasureSpec.EXACTLY))
     preview.layout(0, 0, r - l, b - t)
   }
 
@@ -59,7 +63,12 @@ class PostureView(context: Context, appContext: AppContext) : ExpoView(context, 
         else model = PoseLandmarker.createFromOptions(context, PoseLandmarker.PoseLandmarkerOptions.builder()
           .setBaseOptions(base).setRunningMode(RunningMode.IMAGE).setNumPoses(2).build())
         post { open(w) }
-      } catch (e: Throwable) { problem(e.message ?: "The posture model could not start.") }
+      } catch (e: Throwable) {
+        // Say what actually failed: an error without a message (often a startup error inside the model) names its type and cause.
+        android.util.Log.e("Mirror", "Camera model failed", e)
+        val why = e.message ?: e.cause?.message ?: e.cause?.javaClass?.simpleName ?: e.javaClass.simpleName
+        problem("The ${if (mode == "face") "face" else "posture"} model could not start ($why).")
+      }
     }
   }
 
@@ -69,10 +78,9 @@ class PostureView(context: Context, appContext: AppContext) : ExpoView(context, 
     future.addListener({
       try {
         if (worker !== w) return@addListener
-        val p = Preview.Builder().build().also { it.surfaceProvider = preview.surfaceProvider }
         val a = ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
         a.setAnalyzer(w) { image -> image.use { look(it) } }
-        camera = future.get().also { it.unbindAll(); it.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, p, a) }
+        camera = future.get().also { it.unbindAll(); it.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, a) }
       } catch (e: Exception) { problem(e.message ?: "The camera could not open.") }
     }, ContextCompat.getMainExecutor(context))
   }
@@ -98,7 +106,16 @@ class PostureView(context: Context, appContext: AppContext) : ExpoView(context, 
     post { onFace(mapOf("t" to now.toDouble(), "faces" to r.faceLandmarks().size, "aspect" to aspect, "shapes" to shapes, "points" to points)) }
   }
 
+  private fun show(image: ImageProxy) {
+    val now = System.currentTimeMillis()
+    if (now - shown < 66) return
+    shown = now
+    val b = upright(image)
+    post { preview.setImageBitmap(b) }
+  }
+
   private fun look(image: ImageProxy) {
+    show(image)
     faces?.let { return lookFace(image, it) }
     val m = model ?: return
     val now = System.currentTimeMillis()

@@ -64,7 +64,7 @@ The report fits a simple linear regression for a handful of questions, such as w
 - The server does see your email, your IP address, when you sync, and how many records you have.
 - In Supabase, row-level security means each account can only touch its own rows. A script in `dev/` tests this against the live project with two throwaway accounts.
 
-**Not ready for real users yet:** recovery phrases are only two words, which is fine for a demo but too easy to guess with a copy of the database. Raise it to six before anyone relies on it.
+Recovery phrases are six words. Accounts made before that had two-word phrases, which are too easy to guess with a copy of the database; switch with **Change your recovery words** on the website.
 
 ## Tech
 

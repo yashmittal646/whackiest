@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "content": { "shortVideo": 45, "social": 40, "video": 35, "news": 25, "neutral": 0 },
+  "content": { "shortVideo": 45, "social": 40, "video": 35, "browse": 30, "news": 25, "neutral": 0 },
   "switching": { "max": 20, "fullAtPerMin": 6 },
   "duration": { "max": 25, "fullAtMin": 30 },
   "lateNight": { "points": 15, "startHour": 23, "endHour": 4 },

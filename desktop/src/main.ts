@@ -1,16 +1,17 @@
 // Mirror for the Windows desktop. It watches which window is in front, scores it with the same code as
 // the extension and phone, nudges you, and syncs daily totals as part of the laptop. Window titles are
 // sorted in memory and dropped; only daily totals and settings are written to disk.
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, screen, Tray } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, powerMonitor, safeStorage, screen, Tray } from "electron";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { hostname } from "node:os";
+import { praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
-const IDLE_SEC = 120, ALERT_MS = spec.switchAlertSec * 1000, ALERT_GAP_MS = spec.switchAlertGapMin * 60000;
+const IDLE_SEC = 120, STUDY_IDLE_SEC = 90, ALERT_MS = spec.switchAlertSec * 1000, ALERT_GAP_MS = spec.switchAlertGapMin * 60000;
 const file = (name: string) => join(__dirname, name);
 // Inside an installed app most files live in an archive; the helper script is kept outside it so PowerShell can read it.
 const unpacked = (name: string) => file(name).replace(/app\.asar([\\/])/, "app.asar.unpacked$1");
@@ -20,7 +21,7 @@ interface Saved {
   track: Track;
   /** Minutes studying and on time-wasters per day. Kinds only, never what the window was. */
   kinds: Record<string, { study: number; waste: number }>;
-  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean };
+  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean; mini?: boolean; blunt?: boolean };
   /** The account, encrypted with Windows' own per-user protection (DPAPI). */
   account: string | null;
   sent: Record<string, string>;
@@ -30,6 +31,10 @@ interface Saved {
   deviceId?: string;
   failures?: number;
   lastTry?: number;
+  /** Per nudge message: shown, and how often it sent you back to study. */
+  lineStats?: Record<string, [number, number]>;
+  /** Game sessions you chose ("30 minutes of Roblox"), by game. */
+  plays?: Record<string, PlaySession>;
 }
 const fresh_ = (): Saved => ({ track: newTrack(), kinds: {}, settings: { chromeCovered: true, alerts: true, widget: null, atLogin: false }, account: null, sent: {}, lastSync: 0, syncError: "" });
 let saved = fresh_();
@@ -80,7 +85,9 @@ const mine = (l: Look) => l.exe.toLowerCase() === "electron.exe" || l.exe.toLowe
 
 function see(look: Look): void {
   if (mine(look)) return; // our own widget and card are not something you are doing
-  const act = desktopActivity(look.exe, look.title, saved.settings.chromeCovered);
+  let act = desktopActivity(look.exe, look.title, saved.settings.chromeCovered);
+  // Study has to be done, not just open: no keyboard or mouse for 90 seconds stops it counting (videos excepted).
+  if (act.kind === "study" && look.idle >= STUDY_IDLE_SEC && !/YouTube|lecture file/.test(act.label)) act = { category: "neutral", kind: "other", label: "Study window open, but no activity" };
   const present = look.idle < IDLE_SEC && !!look.exe && look.exe.toLowerCase() !== "lockapp.exe";
   now = { look, act };
   minute.seconds++;
@@ -90,14 +97,15 @@ function see(look: Look): void {
     if (act.kind === "study" || act.kind === "waste") minute.kinds[act.kind]++;
   }
   if (look.window !== lastWindow) { if (lastWindow && !act.covered) minute.switches++; lastWindow = look.window; }
-  if (act.kind === "study") lastStudy = { window: look.window, label: act.label.replace(/^Studying: /, "") };
+  if (act.kind === "study") { lastStudy = { window: look.window, label: act.label.replace(/^Studying: /, "") }; if (present) nudgeWorked(act); }
   // A blank title is a window on its way somewhere, not a place you were.
   if (act.label || act.kind !== "other") {
-    if (wasteSwitch(before, act) && present) pending = { window: look.window, label: act.label, at: Date.now() + ALERT_MS, fromStudy: before?.kind === "study" };
+    if (wasteSwitch(before, act) && present && !act.game) pending = { window: look.window, label: act.label, at: Date.now() + ALERT_MS, fromStudy: before?.kind === "study" };
     before = act;
   }
   if (pending && (look.window !== pending.window || act.kind !== "waste")) pending = null;
   if (pending && Date.now() >= pending.at) { const p = pending; pending = null; void switchAlert(p); }
+  if (present) { game(look, act); noteRun(act); }
   if (minute.seconds >= 60) tick();
   push();
 }
@@ -106,12 +114,15 @@ function tick(): void {
   const m = minute;
   minute = { seconds: 0, active: 0, switches: 0, cats: new Map(), kinds: { study: 0, waste: 0 } };
   const main = [...m.cats].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "neutral";
-  const { track, nudge } = step(saved.track, { now: Date.now(), active: m.active >= 30, category: main, switches: m.switches, slouching: null });
+  // The minute's kind: study or waste if that took most of the minute's active seconds.
+  const kind = m.kinds.study * 2 > m.active ? "study" : m.kinds.waste * 2 > m.active ? "waste" : "other";
+  const { track, nudge } = step(saved.track, { now: Date.now(), active: m.active >= 30, category: main, switches: m.switches, slouching: null, kind });
+  if (nudge) nudgedAt = Date.now();
   saved.track = track;
   const k = (saved.kinds[dayKey(Date.now())] ??= { study: 0, waste: 0 });
   k.study += m.kinds.study / 60; k.waste += m.kinds.waste / 60;
   void save();
-  if (nudge && now && !okay.has(now.act.label)) card("Still what you came for?", `You've been on ${now.act.label || "time-wasters"} for a while.`);
+  if (nudge && now && !okay.has(now.act.label) && !playing()) { const m = message(now.act, crossContext("desktop", others, Date.now())); card(m.title, m.text); saved.lineStats = noteLine(saved.lineStats ?? {}, m.id, false); lastLine = m.id; }
   void tellOthers(m.active >= 30 && now && !now.act.covered ? now.act : null);
   // A new day (04:00): send the finished one straight away.
   if (lastDay && lastDay !== dayKey(Date.now())) void sync();
@@ -151,29 +162,113 @@ async function tellOthers(act: Activity | null): Promise<void> {
   push();
 }
 
+/** When the last scrolling nudge was shown; going back to study within 3 minutes counts as it working. */
+let nudgedAt = 0;
+function nudgeWorked(act: Activity): void {
+  if (act.kind !== "study" || !nudgedAt || Date.now() - nudgedAt > 3 * 60000) return;
+  nudgedAt = 0;
+  const day = saved.track.days[dayKey(Date.now())];
+  if (day) day.nudgeBack = (day.nudgeBack ?? 0) + 1;
+  // The message that did it gets the credit.
+  if (lastLine) { saved.lineStats = noteLine(saved.lineStats ?? {}, lastLine, true); lastLine = ""; }
+}
 async function switchAlert(p: { window: number; label: string; fromStudy: boolean }): Promise<void> {
   const t = Date.now();
-  if (!saved.settings.alerts || okay.has(p.label) || t < saved.track.intentUntil || t - lastAlert < ALERT_GAP_MS) return;
+  if (!saved.settings.alerts || okay.has(p.label) || t < saved.track.intentUntil || t - lastAlert < ALERT_GAP_MS || playing()) return;
   lastAlert = t;
+  nudgedAt = t;
+  const day = saved.track.days[dayKey(t)];
+  if (day) day.nudges++;
   const elsewhere = crossContext("desktop", (await online((u) => readLive(CONFIG, u))) ?? others, t);
-  card("Still what you came for?", `${p.label} for ${spec.switchAlertSec} seconds.${p.fromStudy ? " You were studying a moment ago." : elsewhere ? ` ${elsewhere}` : ""}`);
+  const m = message(now?.act ?? { category: "neutral", kind: "waste", label: p.label }, elsewhere);
+  card(m.title, m.text);
+  saved.lineStats = noteLine(saved.lineStats ?? {}, m.id, false); lastLine = m.id;
 }
 
 // ---- Windows: the floating widget and the nudge card ---------------------------------------------
 let widget: BrowserWindow | null = null, cardWin: BrowserWindow | null = null, tray: Tray | null = null, quitting = false;
 const prefs = { preload: file("preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false };
 
+/** The main Mirror window: a normal window in the taskbar, for seeing your day and changing settings. */
+let mainWin: BrowserWindow | null = null;
+function showMain(): void {
+  if (mainWin && !mainWin.isDestroyed()) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.show(); mainWin.focus(); widget?.hide(); return; }
+  mainWin = new BrowserWindow({ width: 980, height: 720, minWidth: 720, minHeight: 560, icon: file("icon.png"), show: false, backgroundColor: "#bfeccb", title: "Mirror", autoHideMenuBar: true, webPreferences: prefs });
+  mainWin.removeMenu();
+  void mainWin.loadFile(file("app.html"));
+  mainWin.once("ready-to-show", () => { mainWin?.show(); push(); });
+  widget?.hide();
+  // Closing the window keeps Mirror running in the tray; the small corner window takes over if it's switched on.
+  mainWin.on("close", (e) => { if (quitting) return; e.preventDefault(); mainWin?.hide(); if (saved.settings.mini !== false) widget?.showInactive(); });
+}
+
 function makeWidget(): void {
   const area = screen.getPrimaryDisplay().workArea, pos = saved.settings.widget ?? { x: area.x + area.width - 340, y: area.y + 20 };
   widget = new BrowserWindow({ ...pos, width: 320, height: 214, icon: file("icon.png"), frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true, show: false, backgroundColor: "#bfeccb", title: "Mirror", webPreferences: prefs });
   widget.setAlwaysOnTop(true, "floating");
   void widget.loadFile(file("widget.html"));
-  widget.once("ready-to-show", () => widget?.showInactive());
+  // The corner window is the at-a-glance view while the main window is closed.
   widget.on("moved", () => { const [x, y] = widget!.getPosition(); saved.settings.widget = { x: x!, y: y! }; void save(); });
   widget.on("close", (e) => { if (!quitting) { e.preventDefault(); widget?.hide(); } });
 }
 
-function card(title: string, text: string): void {
+// ---- What the nudge can say: what you were doing before, and how long you've been here -------------
+let studyRun: { label: string; start: number; last: number } | null = null, wasteSince = 0;
+/** Every second: remembers your study run and when this stretch of time-wasting began. In memory only. */
+let praise: { day: string; count: number } | null = null, wasteLabel = "";
+function noteRun(act: Activity): void {
+  const t = Date.now();
+  // Left a time-waster for study on your own (5+ minutes there, no nudge in the last 5): a short, gentle note.
+  if (act.kind === "study" && wasteSince && t - wasteSince >= 5 * 60000 && (!nudgedAt || t - nudgedAt >= 5 * 60000)) {
+    const b = praiseBudget(praise, dayKey(t));
+    praise = b.next;
+    if (b.ok) { const p = praiseText(wasteLabel || "the time-waster", Math.round((t - wasteSince) / 60000)); new Notification({ title: p.title, body: p.text, silent: true }).show(); }
+  }
+  if (act.kind === "waste") wasteLabel = act.label;
+  if (act.kind === "study") { studyRun = studyRun && t - studyRun.last < 3 * 60000 ? { ...studyRun, label: act.label, last: t } : { label: act.label, start: t, last: t }; wasteSince = 0; }
+  else if (act.kind === "waste") wasteSince ||= t;
+  else if (act.label) wasteSince = 0;
+}
+/** The nudge's words, from your own data: what you were studying, how long here, how much today. */
+let lastLine = "";
+function message(act: Activity, elsewhere: string | null): { title: string; text: string; id: string } {
+  const t = Date.now(), d = new Date(), key = dayKey(t), study = studyRun && t - studyRun.last < 30 * 60000 ? studyRun : null;
+  return nudgeText({
+    app: act.label, hour: d.getHours(), minute: d.getMinutes(),
+    minutesHere: wasteSince ? Math.round((t - wasteSince) / 60000) : null, wasteToday: saved.kinds[key] ? Math.round(saved.kinds[key]!.waste) : null,
+    studyLabel: study ? studyPhrase(study.label) : null, studyMin: study ? Math.max(1, Math.round((study.last - study.start) / 60000)) : null, studyAgoMin: study ? Math.round((t - study.last) / 60000) : null,
+    elsewhere, nudgesToday: saved.track.days[key]?.nudges ?? 0, blunt: saved.settings.blunt !== false, stats: saved.lineStats ?? {},
+  });
+}
+
+// ---- Games: ask first, stay quiet, then time's up --------------------------------------------------
+/** True while a game you chose to play is in front: no nudges of any kind then. */
+const playing = () => !!now?.act.game && phase(saved.plays?.[now.act.label], now.act.label, Date.now()) === "play";
+let askedFor = "", timeUpShown = 0;
+const pruned = () => Object.fromEntries(Object.entries(saved.plays ?? {}).filter(([, p]) => Date.now() < p.until + COOL_MS));
+/** Called every second with the window in front. */
+function game(look: Look, act: Activity): void {
+  if (!act.game || cardWin) return;
+  const s = saved.plays?.[act.label], ph = phase(s, act.label, Date.now());
+  if (ph === "play") { askedFor = ""; return; }
+  if (ph === "ask") {
+    // Once per time the game comes to the front, not every second.
+    if (askedFor === `${act.label}:${look.window}`) return;
+    askedFor = `${act.label}:${look.window}`;
+    const { title, text } = askText(act.label);
+    card(title, text, [...SESSION_CHOICES.map((m) => ({ label: choiceLabel(m), action: `play:${m}`, main: m === 30 })), { label: "Not now", action: "close" }], "game");
+    return;
+  }
+  if (Date.now() - timeUpShown < 60000) return;
+  timeUpShown = Date.now();
+  const { title, text } = timeUpText(act.label, s!, Date.now());
+  card(title, text, [{ label: "Close it", action: "close", main: true }, ...(!s!.extended && Date.now() - s!.until < 5 * 60000 ? [{ label: "5 more minutes", action: "more" }] : [])], "timeup");
+}
+
+let nudgeTimes: number[] = [];
+function card(title: string, text: string, buttons?: { label: string; action: string; main?: boolean }[], look = "scroll"): void {
+  // Three nudges an hour at most; game questions and "time's up" don't count.
+  if (!buttons) { const b = nudgeBudget(nudgeTimes, Date.now()); nudgeTimes = b.times; if (!b.ok) return; }
   const target = now?.look.window ?? 0, back = lastStudy && lastStudy.window !== target ? lastStudy : null;
   cardWin?.destroy();
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
@@ -181,29 +276,36 @@ function card(title: string, text: string): void {
   cardWin.setAlwaysOnTop(true, "screen-saver");
   void cardWin.loadFile(file("card.html"));
   cardWin.webContents.once("did-finish-load", () => {
-    cardWin?.webContents.send("card", { title, text, back: back?.label ?? null });
+    cardWin?.webContents.send("card", { title, text, back: back?.label ?? null, buttons, look });
     cardWin?.show(); cardWin?.focus();
   });
   cardAction = (action) => {
     cardWin?.destroy(); cardWin = null;
     if (action === "back" && back) tell(`focus ${back.window}`);
     if (action === "away" && target) tell(`min ${target}`);
-    if (action === "purpose") { saved.track.intentUntil = Date.now() + spec.nudge.intentMin * 60000; if (now?.act.label) okay.add(now.act.label); void save(); }
+    // Games: start or extend a session, or close the game the normal way.
+    const g = now?.act.game ? now.act.label : "";
+    if (action === "close" && target) { tell(`close ${target}`); askedFor = ""; }
+    if (g && action.startsWith("play:")) { saved.plays = { ...pruned(), [g]: startSession(g, Math.min(240, Math.max(5, Number(action.slice(5)) || 30)), Date.now()) }; void save(); }
+    if (g && action === "more" && saved.plays?.[g]) { saved.plays[g] = extend(saved.plays[g]!, Date.now()); timeUpShown = 0; void save(); }
+    // "On purpose": an hour on Netflix and other streaming, otherwise the usual.
+    if (action === "purpose") { saved.track.intentUntil = Date.now() + intentMinutes(!!now?.act.streaming) * 60000; if (now?.act.label) okay.add(now.act.label); void save(); }
   };
 }
 let cardAction: (a: string) => void = () => {};
 
 function push(): void {
-  if (!widget || widget.isDestroyed()) return;
   const day = saved.track.days[dayKey(Date.now())], k = saved.kinds[dayKey(Date.now())], a = account();
-  widget.webContents.send("state", {
+  const state = {
     score: saved.track.score, parts: saved.track.parts,
     doing: now?.act.label ?? "", kind: now?.act.kind ?? "other", covered: !!now?.act.covered, away: !now || now.look.idle >= IDLE_SEC,
     today: { screen: day?.screenMin ?? 0, doom: day?.doomMin ?? 0, study: Math.round(k?.study ?? 0), waste: Math.round(k?.waste ?? 0) },
     paused: Date.now() < saved.track.intentUntil, settings: saved.settings,
     account: a ? { email: a.session.email, lastSync: saved.lastSync, error: saved.syncError } : null,
     others: liveLines("desktop", others, Date.now()),
-  });
+    hourly: day?.hourlyDoom ?? new Array<number>(24).fill(0),
+  };
+  for (const w of [widget, mainWin]) if (w && !w.isDestroyed()) w.webContents.send("state", state);
 }
 
 // ---- Sync: daily totals join the laptop's in the report ------------------------------------------
@@ -213,8 +315,11 @@ async function sync(): Promise<void> {
       const todo = Object.entries(saved.track.days).filter(([date, day]) => saved.sent[date] !== JSON.stringify(day));
       await upload(CONFIG, u, account()!.deviceId, todo.map(([date, day]) => toPacket(date, day, false, Date.now())));
       for (const [date, day] of todo) saved.sent[date] = JSON.stringify(day);
+      await touchDevice(CONFIG, u, { id: account()!.deviceId, kind: "desktop", name: `Windows · ${hostname()}` });
       saved.lastSync = Date.now(); saved.syncError = ""; saved.failures = 0;
     } catch (e) {
+      // Removed from "Your devices" on the website: sign out here.
+      if (e instanceof CloudError && e.status === 410) { keepAccount(null); saved.syncError = e.message; return; }
       const gone = e instanceof CloudError && [400, 401, 403, 409].includes(e.status);
       saved.syncError = gone ? "Sign out and sign in again." : e instanceof Error ? e.message : "Sync failed.";
       saved.failures = (saved.failures ?? 0) + 1; saved.lastTry = Date.now();
@@ -230,11 +335,14 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
   switch (msg.cmd) {
     case "card": cardAction(String(msg.action)); return;
     case "alerts": s.alerts = !!msg.on; break;
+    case "blunt": s.blunt = !!msg.on; break;
     case "chrome": s.chromeCovered = !!msg.on; break;
-    case "login": s.atLogin = !!msg.on; app.setLoginItemSettings({ openAtLogin: s.atLogin }); break;
+    case "login": s.atLogin = !!msg.on; app.setLoginItemSettings({ openAtLogin: s.atLogin, args: ["--hidden"] }); break;
     case "pause": saved.track.intentUntil = Date.now() + spec.nudge.intentMin * 60000; break;
-    case "size": widget?.setSize(320, msg.open ? 600 : 214); return;
+    case "open": showMain(); return;
+    case "show-mini": mainWin?.hide(); widget?.showInactive(); return;
     case "hide": widget?.hide(); return;
+    case "mini": s.mini = !!msg.on; break;
     case "test": card("Still what you came for?", "This is a test nudge. Instagram for 25 seconds. You were studying a moment ago."); return;
     case "sync": await sync(); return;
     case "signin": {
@@ -253,24 +361,29 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
 // Tests and rehearsals keep their data apart from yours.
 if (process.env.MIRROR_PROFILE) app.setPath("userData", process.env.MIRROR_PROFILE);
 app.requestSingleInstanceLock() || app.quit();
-app.on("second-instance", () => widget?.show());
+app.on("second-instance", () => showMain());
 app.on("window-all-closed", () => {}); // stays in the tray
 app.on("before-quit", () => { quitting = true; helper?.stdin.end(); });
 void app.whenReady().then(async () => {
   app.setAppUserModelId("app.mirror.desktop");
   await load();
   makeWidget();
+  // Started by Windows at sign-in: stay quiet in the corner. Started by you: open the main window.
+  if (process.argv.includes("--hidden")) { if (saved.settings.mini !== false) widget?.once("ready-to-show", () => widget?.showInactive()); } else showMain();
   tray = new Tray(nativeImage.createFromPath(file("icon.png")).resize({ width: 16, height: 16 }));
   tray.setToolTip("Mirror");
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Show Mirror", click: () => widget?.show() },
+    { label: "Open Mirror", click: () => showMain() },
+    { label: "Show the small window", click: () => widget?.showInactive() },
     { label: "Pause nudges for 20 minutes", click: () => { saved.track.intentUntil = Date.now() + spec.nudge.intentMin * 60000; void save(); push(); } },
     { type: "separator" },
     { label: "Quit Mirror", click: () => app.quit() },
   ]));
-  tray.on("click", () => widget?.show());
+  tray.on("click", () => showMain());
   startHelper();
-  // Every minute: sync if due (10 minutes, or backing off after failures).
+  // Every minute: sync if due (5 minutes, or backing off after failures).
   setInterval(() => { if (syncDue(saved, Date.now())) void sync(); }, 60000);
+  // And at natural moments: locking or sleeping the PC (send the latest), and coming back (fetch the others').
+  for (const ev of ["lock-screen", "suspend", "unlock-screen", "resume"] as const) powerMonitor.on(ev as "resume", () => void sync());
   void sync();
 });

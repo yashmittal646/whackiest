@@ -2,20 +2,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'">
 <title>Mirror</title><link rel="stylesheet" href="eye.css"><link rel="stylesheet" href="desktop.css"></head>
 <body class="widget">
-<header><b class="brand">Mirror</b><span id="state-line"></span><button id="gear" class="icon" aria-label="Settings" aria-expanded="false">⚙</button><button id="hide" class="icon" aria-label="Hide Mirror (it keeps running in the tray)">×</button></header>
+<header><b class="brand">Mirror</b><span id="state-line"></span><button id="gear" class="icon" aria-label="Open Mirror" title="Open Mirror">⤢</button><button id="hide" class="icon" aria-label="Hide Mirror (it keeps running in the tray)">×</button></header>
 <main class="face"><div id="eye"></div><div class="num"><span id="score">0</span><span class="unit">doom score</span></div></main>
 <p id="doing"></p><p id="others" hidden></p>
 <div class="stats"><div><b id="doom">0</b>doom min</div><div><b id="study">0</b>studying</div><div><b id="waste">0</b>wasted</div></div>
-<section id="panel" hidden>
-  <label class="row"><span><b>Switch alerts</b><small>A word 25 s after you open a time-waster</small></span><input id="alerts" type="checkbox"></label>
-  <label class="row"><span><b>Chrome has the Mirror extension</b><small>Leave Chrome to the extension, so nothing counts twice</small></span><input id="chrome" type="checkbox"></label>
-  <label class="row"><span><b>Start with Windows</b><small>Open Mirror when you sign in</small></span><input id="login" type="checkbox"></label>
-  <div class="row two"><button id="pause">Pause nudges 20 min</button><button id="test">Try a nudge</button></div>
-  <div id="acct"></div>
-  <form id="signin" hidden><b>Join your laptop's account</b><small>Same email, password and recovery words as the extension.</small>
-    <input id="email" type="email" placeholder="Email" autocomplete="username" required><input id="password" type="password" placeholder="Password" autocomplete="current-password" required minlength="8"><input id="words" placeholder="Recovery words" autocomplete="off" required>
-    <button class="main">Sign in</button></form>
-  <p id="error" role="alert"></p>
-  <small class="fine">Window titles are sorted on this computer and dropped. Only daily totals are kept, and they're encrypted before they sync.</small>
-</section>
+
 <script src="widget.js"></script></body></html>

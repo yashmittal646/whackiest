@@ -1,6 +1,7 @@
 # Mirror desktop helper. Once a second it reports the active window's program, title and how long since
 # the last key press or mouse move, as one line of JSON. It reads nothing else and keeps nothing.
-# Commands on standard input: "focus <window>" brings a window forward, "min <window>" minimises it.
+# Commands on standard input: "focus <window>" brings a window forward, "min <window>" minimises it,
+# "close <window>" asks it to close the normal way (a game can still ask to save first).
 # It exits when Mirror closes its input.
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @"
@@ -16,6 +17,7 @@ public static class MirrorWin {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   public static long Active() { return GetForegroundWindow().ToInt64(); }
   public static string Title(long h) { var s = new StringBuilder(512); GetWindowText(new IntPtr(h), s, 512); return s.ToString(); }
@@ -24,6 +26,7 @@ public static class MirrorWin {
   // Windows lets a program bring another window forward only just after a key press, so tap Alt first.
   public static void Focus(long h) { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); var w = new IntPtr(h); if (IsIconic(w)) ShowWindow(w, 9); SetForegroundWindow(w); }
   public static void Minimise(long h) { ShowWindow(new IntPtr(h), 6); }
+  public static void Close(long h) { PostMessage(new IntPtr(h), 0x0010, IntPtr.Zero, IntPtr.Zero); }
 }
 "@
 $names = @{}
@@ -38,6 +41,7 @@ while ($true) {
     if ($parts.Length -eq 2) {
       if ($parts[0] -eq 'focus') { [MirrorWin]::Focus([long]$parts[1]) }
       elseif ($parts[0] -eq 'min') { [MirrorWin]::Minimise([long]$parts[1]) }
+      elseif ($parts[0] -eq 'close') { [MirrorWin]::Close([long]$parts[1]) }
     }
     $pending = $input_.ReadLineAsync()
   }

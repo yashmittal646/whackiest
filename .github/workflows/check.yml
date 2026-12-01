@@ -1,0 +1,22 @@
+# Runs the whole check (types, tests, privacy check and builds) on every push and pull request,
+# so a change that breaks something is caught before anyone relies on it.
+name: Check
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # The desktop app's Electron binary isn't needed to build or test, only to run it.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check

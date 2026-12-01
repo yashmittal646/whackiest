@@ -1,4 +1,4 @@
-import { STUDY_WORDS, type Activity } from "./activity.ts";
+import { judgeTitle, judgeVideo, type Activity } from "./activity.ts";
 
 /**
  * Sorts the active Windows window for the desktop companion. Only the program name and window title are
@@ -17,8 +17,20 @@ const STUDY_APPS: Record<string, string> = {
 };
 const WASTE_APPS: Record<string, [Activity["category"], string]> = {
   "discord.exe": ["social", "Discord"], "steam.exe": ["video", "Steam"], "steamwebhelper.exe": ["video", "Steam"], "epicgameslauncher.exe": ["video", "Epic Games"],
-  "riotclientservices.exe": ["video", "Riot Client"], "netflix.exe": ["video", "Netflix"],
+  "riotclientservices.exe": ["video", "Riot Client"], "netflix.exe": ["video", "Netflix"],   "battle.net.exe": ["video", "Battle.net"], "minecraft.exe": ["video", "Minecraft"], "javaw.exe": ["video", "A Java game"], "robloxplayerbeta.exe": ["video", "Roblox"],
+  "valorant.exe": ["video", "Valorant"], "valorant-win64-shipping.exe": ["video", "Valorant"], "fortniteclient-win64-shipping.exe": ["video", "Fortnite"],
+  "gta5.exe": ["video", "GTA V"], "leagueclient.exe": ["video", "League of Legends"], "primevideo.exe": ["video", "Prime Video"], "instagram.exe": ["social", "Instagram"],
 };
+// Games themselves (not their launchers, where you browse and buy): Mirror asks how long you want to play.
+const GAMES = new Set(["minecraft.exe", "javaw.exe", "robloxplayerbeta.exe", "valorant.exe", "valorant-win64-shipping.exe", "fortniteclient-win64-shipping.exe", "gta5.exe", "leagueclient.exe"]);
+// Chatting is not scrolling.
+const MESSAGE_APPS: Record<string, string> = {
+  "whatsapp.exe": "WhatsApp", "whatsapp.root.exe": "WhatsApp", "telegram.exe": "Telegram", "signal.exe": "Signal", "outlook.exe": "Outlook", "olk.exe": "Outlook",
+  "thunderbird.exe": "Thunderbird", "ms-teams.exe": "Teams", "teams.exe": "Teams", "slack.exe": "Slack", "zoom.exe": "Zoom",
+};
+// Video players: what is playing decides, by the file name in the title.
+const PLAYERS: Record<string, string> = { "vlc.exe": "VLC", "mpc-hc64.exe": "MPC", "potplayermini64.exe": "PotPlayer", "wmplayer.exe": "Media Player", "microsoft.media.player.exe": "Media Player" };
+const MUSIC_APPS = new Set(["spotify.exe", "applemusic.exe", "itunes.exe"]);
 
 // Sites and Store apps, recognised by name in the window title.
 const WASTE_TITLES: [RegExp, Activity["category"], string][] = [
@@ -49,16 +61,23 @@ export function desktopActivity(exe: string, title: string, chromeCovered: boole
   const browser = BROWSERS[app];
   const page = browser ? pageTitle(title) : title;
   if (STUDY_APPS[app]) return { category: "neutral", kind: "study", label: `Studying: ${STUDY_APPS[app]}` };
+  if (MESSAGE_APPS[app]) return { category: "neutral", kind: "other", label: `Messages: ${MESSAGE_APPS[app]}` };
+  if (MUSIC_APPS.has(app)) return { category: "neutral", kind: "other", label: "Music" };
+  if (PLAYERS[app]) {
+    const file = title.replace(/\s+[-—–]\s+[^-—–]*$/, "");
+    return judgeTitle(file) === "study" ? { category: "neutral", kind: "study", label: "Watching a lecture file" } : { category: "video", kind: "waste", label: `Watching a video in ${PLAYERS[app]}` };
+  }
   if (/\.pdf\b/i.test(page)) return { category: "neutral", kind: "study", label: "Reading a PDF" };
   if (/\bYouTube\b/.test(page)) {
     if (/#shorts\b|\bShorts\b/i.test(page)) return { category: "shortVideo", kind: "waste", label: "YouTube Shorts" };
-    const video = page.replace(/\s+[-—–]\s+YouTube\s*$/, "");
-    if (STUDY_WORDS.test(video)) return { category: "neutral", kind: "study", label: "Learning on YouTube" };
+    const video = page.replace(/^\(\d+\)\s*/, "").replace(/\s+[-—–]\s+YouTube\s*$/, "");
     // The YouTube home page title is just "YouTube".
-    return { category: "video", kind: "waste", label: video === "YouTube" ? "Browsing YouTube" : "Watching YouTube" };
+    if (video === "YouTube") return { category: "video", kind: "waste", label: "Browsing YouTube" };
+    // Only the title is visible here, so the same strict title rules as the phone.
+    return judgeVideo(video);
   }
   for (const [re, name] of STUDY_TITLES) if (re.test(page)) return { category: "neutral", kind: "study", label: `Studying: ${name}` };
-  if (WASTE_APPS[app]) { const [category, name] = WASTE_APPS[app]; return { category, kind: "waste", label: name }; }
+  if (WASTE_APPS[app]) { const [category, name] = WASTE_APPS[app]; return { category, kind: "waste", label: name, ...(GAMES.has(app) ? { game: true } : name === "Netflix" || name === "Prime Video" ? { streaming: true } : {}) }; }
   for (const [re, category, name] of WASTE_TITLES) if (re.test(page)) return { category, kind: "waste", label: browser ? `${name} in ${browser}` : name };
   return { category: "neutral", kind: "other", label: "" };
 }

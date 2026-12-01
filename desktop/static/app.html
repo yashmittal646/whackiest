@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'">
+<title>Mirror</title><link rel="stylesheet" href="eye.css"><link rel="stylesheet" href="desktop.css"></head>
+<body class="app">
+<nav class="side" aria-label="Mirror">
+  <b class="brand">Mirror</b>
+  <a href="#today" class="on">Today</a><a href="#devices">Your devices</a><a href="#nudges">Nudges</a><a href="#account">Account</a><a href="#privacy">Privacy</a>
+  <span class="grow"></span>
+  <button id="mini">Show small window</button>
+</nav>
+<main class="pages">
+  <section id="today" class="page-sec hero">
+    <div class="hero-top"><div id="eye"></div><div><span id="score">0</span><p class="unit">doom score right now</p><p id="doing"></p><p id="paused" hidden>Nudges paused</p></div></div>
+    <div class="stats big"><div><b id="doom">0</b>doom-scrolling min</div><div><b id="study">0</b>min studying</div><div><b id="waste">0</b>min on time-wasters</div><div><b id="screen">0</b>screen min</div></div>
+    <h2>Hour by hour</h2>
+    <div id="hours" class="hours" role="img" aria-label="Doom-scrolling minutes by hour today"></div>
+    <div class="ticks"><span>04:00</span><span>10:00</span><span>16:00</span><span>22:00</span><span>04:00</span></div>
+  </section>
+
+  <section id="devices" class="page-sec white"><h2>Your devices, right now</h2>
+    <ul id="others" class="list"></ul>
+    <p class="note">Each device you sign in shares what it's doing, encrypted, so the others can react: a lecture on the laptop then Instagram on the phone gets a nudge that says so.</p></section>
+
+  <section id="nudges" class="page-sec pink"><h2>Nudges</h2>
+    <label class="row"><span><b>Tough-love nudges</b><small>Blunt words when you're wasting time</small></span><input id="blunt" type="checkbox"></label>
+    <label class="row"><span><b>Switch alerts</b><small>A word 25 seconds after you open a time-waster</small></span><input id="alerts" type="checkbox"></label>
+    <label class="row"><span><b>Chrome has the Mirror extension</b><small>Leave Chrome to the extension, so nothing counts twice</small></span><input id="chrome" type="checkbox"></label>
+    <label class="row"><span><b>Start with Windows</b><small>Mirror starts quietly in the corner when you sign in</small></span><input id="login" type="checkbox"></label>
+    <label class="row"><span><b>Small window when closed</b><small>Show the corner window while this one is closed</small></span><input id="mini-on" type="checkbox"></label>
+    <div class="row two"><button id="pause">Pause nudges for 20 minutes</button><button id="test">Try a nudge</button></div></section>
+
+  <section id="account" class="page-sec butter"><h2>Account</h2>
+    <div id="acct"></div>
+    <form id="signin" hidden><p>Join the account your Chrome extension or phone uses, so this computer counts in your report.</p>
+      <input id="email" type="email" placeholder="Email" autocomplete="username" required><input id="password" type="password" placeholder="Password" autocomplete="current-password" required minlength="8"><input id="words" placeholder="Recovery words" autocomplete="off" required>
+      <button class="main">Sign in</button></form>
+    <p id="error" role="alert"></p></section>
+
+  <section id="privacy" class="page-sec blue"><h2>Privacy</h2>
+    <p>Once a second Mirror asks Windows which window is in front and how long since you last touched the keyboard or mouse. Window titles are sorted on this computer and thrown away. Only daily totals and settings are saved, and they're encrypted before they sync.</p>
+    <p class="note">Mirror keeps running in the tray when you close this window. To stop it, right-click the tray icon and choose Quit Mirror.</p></section>
+</main>
+<script src="app.js"></script></body></html>

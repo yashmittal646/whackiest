@@ -63,3 +63,22 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:800}#table,#nights{ov
 #live{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:14px clamp(14px,2.4vw,36px);background:var(--ink);color:#fff}
 #live h3{margin:0;font:900 15px Anybody,sans-serif;font-stretch:120%;text-transform:uppercase;color:var(--butter)}
 #live ul{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0;padding:0;list-style:none;font-weight:700}
+
+/* Devices and recovery words */
+#devices-box h3{margin:28px 0 6px;font:900 24px Anybody,sans-serif;font-stretch:80%;text-transform:uppercase}
+#devices{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px;max-width:720px}
+#devices li{display:flex;align-items:center;gap:14px;padding:10px 12px;background:rgba(255,255,255,.12)}#devices li span{flex:1}
+#devices li b{display:block}#devices li small{opacity:.8}#devices .btn{padding:10px 14px;font-size:15px}
+#orphans .btn,#change-box .btn{font-size:15px;padding:12px 16px}
+#change-box{margin-top:22px;max-width:720px}#change-box summary{font-weight:800;cursor:pointer}
+.change{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}.change label{display:grid;gap:4px;font-weight:700}
+.change input{font:600 17px Schibsted,sans-serif;padding:10px;border:3px solid #fff;background:transparent;color:#fff;min-width:260px}
+#new-phrase{font:900 30px/1.1 Anybody,sans-serif;font-stretch:70%;background:var(--butter);color:var(--ink);padding:12px 14px;user-select:all}
+
+/* This week (the same numbers as the phone's report) */
+#week h3{font:800 20px/1.1 Schibsted,sans-serif;margin:28px 0 10px}
+.week-split{display:grid;grid-template-columns:1fr 1fr;gap:0 5vw}@media(max-width:800px){.week-split{grid-template-columns:1fr}}
+.small-tiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:10px 0}.small-tiles b{font-size:clamp(40px,4.4vw,64px)}
+#split{display:flex;height:22px;border:3px solid var(--ink);margin:8px 0 4px}#split i{display:block;height:100%}#split .s{background:var(--cobalt)}#split .w{background:var(--tomato)}
+.split-key{display:flex;justify-content:space-between;font-weight:700;font-size:15px}
+.kinds{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}.kinds li{display:grid;gap:3px;font-weight:600;font-size:15px}.kinds li span{display:flex;justify-content:space-between}.kinds li i{display:block;height:10px;background:var(--ink)}

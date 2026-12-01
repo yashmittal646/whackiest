@@ -17,7 +17,7 @@ test("other browsers, including private windows, are judged by page title", () =
   assert.equal(k("msedge.exe", "Reddit - Dive into anything - Microsoft​ Edge"), "waste/social/Reddit in Edge");
   assert.equal(k("firefox.exe", "Home / X — Mozilla Firefox Private Browsing"), "waste/social/X in Firefox");
   assert.equal(k("msedge.exe", "Thermodynamics Lecture 3 | JEE Physics - YouTube - Microsoft​ Edge"), "study/neutral/Learning on YouTube");
-  assert.equal(k("firefox.exe", "Best fails 2026 - YouTube — Mozilla Firefox"), "waste/video/Watching YouTube");
+  assert.equal(k("firefox.exe", "Best fails 2026 - YouTube — Mozilla Firefox"), "waste/video/YouTube: entertainment");
   assert.equal(k("brave.exe", "YouTube - Brave"), "waste/video/Browsing YouTube");
   assert.equal(k("msedge.exe", "chapter3.pdf - Microsoft​ Edge"), "study/neutral/Reading a PDF");
   assert.equal(k("msedge.exe", "Untitled document - Google Docs - Microsoft​ Edge"), "study/neutral/Studying: Google Docs");
@@ -27,7 +27,7 @@ test("desktop apps", () => {
   assert.equal(k("WINWORD.EXE", "Essay.docx - Word"), "study/neutral/Studying: Word");
   assert.equal(k("Discord.exe", "#general | Friends - Discord"), "waste/social/Discord");
   assert.equal(k("ApplicationFrameHost.exe", "Instagram"), "waste/social/Instagram");
-  assert.equal(k("Spotify.exe", "Spotify Premium"), "other/neutral/");
+  assert.equal(k("Spotify.exe", "Spotify Premium"), "other/neutral/Music");
   assert.equal(k("explorer.exe", "Downloads"), "other/neutral/");
 });
 test("a word inside another word is not a site", () => {
@@ -36,4 +36,12 @@ test("a word inside another word is not a site", () => {
 });
 test("private windows in Edge are recognised too", () => {
   assert.equal(k("msedge.exe", "Instagram - [InPrivate] - Microsoft​ Edge"), "waste/social/Instagram in Edge");
+});
+test("messages, video players and games on Windows", () => {
+  assert.equal(k("WhatsApp.exe", "WhatsApp"), "other/neutral/Messages: WhatsApp");
+  assert.equal(k("vlc.exe", "Lecture 12 - Electrostatics.mp4 - VLC media player"), "study/neutral/Watching a lecture file");
+  assert.equal(k("vlc.exe", "Some.Movie.2024.1080p.mkv - VLC media player"), "waste/video/Watching a video in VLC");
+  assert.equal(k("RobloxPlayerBeta.exe", "Roblox"), "waste/video/Roblox");
+  assert.equal(k("msedge.exe", "iPhone 18 unboxing - YouTube - Personal - Microsoft Edge"), "waste/video/YouTube: entertainment");
+  assert.equal(k("msedge.exe", "How to get rich - YouTube - Personal - Microsoft Edge"), "waste/video/Watching YouTube");
 });

@@ -56,7 +56,10 @@ try {
     await upload(c, { session: b, key: vb.key }, "dev", [ps[0]]);
     return (await rest(`/rest/v1/records?user_id=eq.${b.userId}`, b.access, "PATCH", { user_id: a.userId })).status >= 400;
   })());
-  ok("vault cannot be overwritten", (await rest(`/rest/v1/vaults?${mine}`, a.access, "PATCH", { wrapped: "x" })).status >= 400);
+  // Owners may re-lock their own key with new words; nobody else may touch it.
+  const other = await rest(`/rest/v1/vaults?${mine}`, b.access, "PATCH", { wrapped: "x" }, "return=representation");
+  ok("B cannot change A's vault", other.status >= 400 || (Array.isArray(other.data) && other.data.length === 0));
+  ok("A's vault still opens after B's attempt", !!(await getVault(c, a)));
   ok("second vault is refused", await setUpVault(c, a).then(() => false, () => true));
   ok("oversized record is refused", (await rest("/rest/v1/records", a.access, "POST", { user_id: a.userId, id: "1".repeat(32), data: "x".repeat(9000) })).status >= 400);
   const after = await download(c, { session: a, key: va.key });

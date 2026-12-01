@@ -7,11 +7,14 @@ import Storage from "expo-sqlite/kv-store";
 import { SchibstedGrotesk_500Medium } from "@expo-google-fonts/schibsted-grotesk/500Medium";
 import { SchibstedGrotesk_800ExtraBold } from "@expo-google-fonts/schibsted-grotesk/800ExtraBold";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { buildReport, dayKey, deleteAccount, download, fresh, getVault, hourly, lastNight, MIN_NIGHTS, samplePackets, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
+import { buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, fresh, getVault, hourly, lastNight, MIN_NIGHTS, samplePackets, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
 import { deviceId, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
 import { Native } from "./native";
 import { SittingCheck } from "./Sitting";
 import { FaceCheck } from "./Face";
+import { DetailedReport } from "./Report";
+import { Setup } from "./Setup";
+import { Teach } from "./Teach";
 import { Band, Button, C, Copy, Count, Eye, F, Fine, Handoff, Line, Row, Small, Split, Tabs, Title, Toggle, Tunnel, Wobble, type Tab } from "./ui";
 
 export default function Main() { return <SafeAreaProvider><Mirror /></SafeAreaProvider>; }
@@ -19,7 +22,7 @@ export default function Main() { return <SafeAreaProvider><Mirror /></SafeAreaPr
 function Mirror() {
   const [fonts] = useFonts({ AnybodyWide: require("../assets/fonts/AnybodyWide.ttf"), AnybodyTall: require("../assets/fonts/AnybodyTall.ttf"), AnybodyBold: require("../assets/fonts/AnybodyBold.ttf"), SchibstedGrotesk_500Medium, SchibstedGrotesk_800ExtraBold });
   const inset = useSafeAreaInsets(), { width } = useWindowDimensions(), scroller = useRef<ScrollViewInstance>(null);
-  const [fixing, setFixing] = useState(false), [watchOn, setWatchOn] = useState(false), [tab, setTab] = useState<Tab>("tonight"), [inside, setInside] = useState(false), [live, setLive] = useState(false), [kinds, setKinds] = useState<{ study: number; waste: number } | null>(null), [perms, setPerms] = useState({ overlay: false, media: false, alerts: true }), [sleep, setSleep] = useState<Record<string, Sleep>>({}), [typed, setTyped] = useState(420), [sitting, setSitting] = useState<Sitting>({ base: null, log: [] });
+  const [fixing, setFixing] = useState(false), [watchOn, setWatchOn] = useState(false), [tab, setTab] = useState<Tab>("tonight"), [inside, setInside] = useState(false), [live, setLive] = useState(false), [kinds, setKinds] = useState<{ study: number; waste: number } | null>(null), [perms, setPerms] = useState({ overlay: false, media: false, alerts: true, blunt: true }), [sleep, setSleep] = useState<Record<string, Sleep>>({}), [typed, setTyped] = useState(420), [sitting, setSitting] = useState<Sitting>({ base: null, log: [] });
   const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [account, setAccount] = useState<Account | null>(null), [session, setSession] = useState<Session | null>(null), [vault, setVault] = useState<Vault | null>(null);
   const [made, setMade] = useState<{ phrase: string; key: string } | null>(null);
@@ -47,7 +50,7 @@ function Mirror() {
     setSleep(m.sleep);
     setWatchOn(await useWatch());
     setKinds(m.kinds);
-    setPerms({ overlay: Native.canOverlay(), media: Native.canSeeMedia(), alerts: Native.alertsOn() });
+    setPerms({ overlay: Native.canOverlay(), media: Native.canSeeMedia(), alerts: Native.alertsOn(), blunt: Native.bluntOn() });
     setSitting(await loadSitting());
     if (m.problem) setError(m.problem);
     return m.days;
@@ -71,6 +74,9 @@ function Mirror() {
       setReady(true);
       if (Native.watchOn() && Native.hasUsageAccess() && !(await watch())) await Native.stopWatch(false);
       if (a) await syncNow(a); else await remeasure();
+      // A background sync may be newer than any in this session.
+      const auto = Number(await Storage.getItemAsync("lastAutoSync"));
+      if (a && auto > Date.now() - 86400000) setLast((l) => l || new Date(auto).toLocaleTimeString());
     });
     const sub = AppState.addEventListener("change", (st) => {
       if (st === "active") void attempt(async () => { await remeasure(); });
@@ -109,13 +115,28 @@ function Mirror() {
   const demo = cloud.filter((p) => p.demo), taken = new Set(demo.map((p) => p.device + p.date));
   const packets = sample ? [...samplePackets(now).filter((p) => !taken.has(p.device + p.date)), ...demo] : real;
   const report = buildReport(packets, sample);
+  // What the phone's nudges may mention: your limit, today's doom-scrolling on all devices, last night's sleep.
+  const todayKey = dayKey(Date.now()), usedToday = wasted(dayRows(real).find((r) => r.date === todayKey)?.all), lastSleep = sleep[lastNight(Date.now())]?.min ?? 0;
+  const [goalMin, setGoalMin] = useState(60);
+  useEffect(() => { void Storage.getItemAsync("goal").then((g) => setGoalMin(Number(g) || 60)); }, [tab]);
+  const streak = goalStreak(dayRows(real).filter((r) => r.date < todayKey), goalMin).streak;
+  useEffect(() => {
+    Native.setNudgeFacts(JSON.stringify({ day: todayKey, goal: goalMin, ...(usedToday !== null ? { used: usedToday } : {}), sleepMin: lastSleep, streak, weekly: weeklyText(dayRows(real), todayKey) }));
+  }, [todayKey, usedToday, lastSleep, goalMin, streak, real.length]);
   const nights = report.nights.filter((n) => n.sleepMin !== null && n.laptopLateMin !== null && n.phoneLateMin !== null).length;
   const input = { minHeight: 60, borderWidth: 3, paddingHorizontal: 16, fontSize: 18, fontFamily: F.body, color: C.ink, borderColor: C.ink, backgroundColor: C.white };
   const go = (t: Tab) => { setTab(t); setError(""); scroller.current?.scrollTo({ y: 0, animated: false }); };
+  const [setupDone, setSetupDone] = useState(true);
+  const [teaching, setTeaching] = useState(false);
+  // People who used Mirror before this setup existed (usage access already on) skip it.
+  useEffect(() => { void Storage.getItemAsync("setupDone").then((v) => setSetupDone(v === "1" || Native.hasUsageAccess())); }, []);
   const come = (t: Tab) => { setInside(true); go(t); void Storage.setItemAsync("entered", "1"); };
   const glance = (x: number, y: number) => Animated.spring(look, { toValue: { x: (x / width) * 2 - 1, y: Math.max(-1, Math.min(1, (y - 300) / 300)) }, useNativeDriver: true, stiffness: 260, damping: 18 }).start();
 
   if (!ready || !fonts) return <View style={{ flex: 1, justifyContent: "center", backgroundColor: C.tomato }}><ActivityIndicator color={C.ink} /></View>;
+
+  // The guided setup, once, right after the welcome screen (and again from You, if asked).
+  if (inside && !setupDone) return <Setup inset={inset} onDone={() => { setSetupDone(true); setLive(Native.watchOn()); void Storage.setItemAsync("setupDone", "1"); void attempt(async () => { await remeasure(); }); }} />;
 
   if (!inside) return (
     <View style={{ flex: 1, backgroundColor: C.ink }}>
@@ -130,11 +151,12 @@ function Mirror() {
     </View>
   );
 
-  const todays = real.filter((p) => p.date === dayKey(now)), doom = today?.doomMin ?? 0;
-  const mood = !access ? C.pink : doom >= 45 ? C.tomato : doom >= 15 ? C.butter : C.mint;
+  // The one "wasted time" number: minutes on time-wasters today (doom-scrolling minutes only for older days).
+  const todays = real.filter((p) => p.date === dayKey(now)), doom = kinds?.waste ?? today?.wasteMin ?? today?.doomMin ?? 0;
+  const mood = !access ? C.pink : doom >= 90 ? C.tomato : doom >= 30 ? C.butter : C.mint;
   const bg = tab === "tonight" ? mood : tab === "report" ? C.butter : C.pink;
   const late = new Date(now).getHours(), nightKey = sleep[lastNight(now)] ? lastNight(now) : lastNight(now - 86400000), night = sleep[nightKey], span = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
-  const clock = (ms?: number) => (ms ? new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
+  const clock = (ms?: number) => (ms ? new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "");
   const keepSleep = (m: number | null) => void attempt(async () => { await typeSleep(m); await remeasure(); });
   return (
     <View style={{ flex: 1, backgroundColor: bg }} onTouchMove={(e) => glance(e.nativeEvent.pageX, e.nativeEvent.pageY)} onTouchStart={(e) => glance(e.nativeEvent.pageX, e.nativeEvent.pageY)}>
@@ -148,8 +170,8 @@ function Mirror() {
           <>
             <Band bg={mood} top={12} bottom={26}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-                <Wobble on={tab}><Eye label="Your day as an eye" size={Math.min(width * 0.36, 150)} lidColor={doom >= 15 ? "#f0a93c" : "#86d39d"} look={look} lid={doom < 15 ? (late >= 23 || late < 5 ? 0.55 : 0.25) : 0} wire={Math.max(0, Math.min(1, (doom - 15) / 60))} /></Wobble>
-                <View style={{ flex: 1 }} accessible accessibilityLabel={`${doom} minutes doom-scrolling today`}><Count value={doom} /><Text style={{ fontFamily: F.tall, fontSize: 30, lineHeight: 30, textTransform: "uppercase", color: C.ink }}>{"min doom-\nscrolling today"}</Text></View>
+                <Wobble on={tab}><Eye label="Your day as an eye" size={Math.min(width * 0.36, 150)} lidColor={doom >= 30 ? "#f0a93c" : "#86d39d"} look={look} lid={doom < 30 ? (late >= 23 || late < 5 ? 0.55 : 0.25) : 0} wire={Math.max(0, Math.min(1, (doom - 30) / 90))} /></Wobble>
+                <View style={{ flex: 1 }} accessible accessibilityLabel={`${doom} minutes on time-wasters today`}><Count value={doom} /><Text style={{ fontFamily: F.tall, fontSize: 30, lineHeight: 30, textTransform: "uppercase", color: C.ink }}>{"min on time-\nwasters today"}</Text></View>
               </View>
               <View style={{ flexDirection: "row", borderTopWidth: 3, borderColor: C.ink, paddingTop: 12 }}>
                 {([[today?.screenMin, "screen min"], [today?.lateNightMin, "after 23:00"], [today?.switches, "app switches"]] as const).map(([v, n]) => <View key={n} style={{ flex: 1 }}><Text style={{ fontFamily: F.tall, fontSize: 40, lineHeight: 42, color: C.ink }}>{v ?? 0}</Text><Fine>{n}</Fine></View>)}
@@ -188,20 +210,19 @@ function Mirror() {
         {tab === "report" ? (
           <>
             {sample ? <Text style={{ fontFamily: F.strong, color: C.white, backgroundColor: C.ink, fontSize: 15, paddingHorizontal: 20, paddingVertical: 10, marginTop: 10 }}>Sample data: these records are invented for demonstration</Text> : null}
-            <Band bg={C.butter} top={22}>
-              <Wobble on={tab + sample}><Title size={report.insights.length ? 40 : 52}>{report.insights[0]?.text.replaceAll("-", "\u2011") ?? (packets.length ? "No clear pattern yet." : "Nothing here yet.")}</Title></Wobble>
-              <Copy>{report.insights.length ? "An association, not proof of cause." : packets.length ? `${nights} of at least ${MIN_NIGHTS} nights have laptop, phone and sleep records.` : "Connect a device, or look at the sample."}</Copy>
-              {report.insights.slice(1, 3).map((i) => <View key={i.id} style={{ borderTopWidth: 3, borderColor: C.ink, paddingTop: 12 }}><Copy style={{ fontFamily: F.strong }}>{i.text}</Copy><Fine>An association, not proof of cause.</Fine></View>)}
+            {report.insights.length ? (
+              <Band bg={C.butter} top={22}>
+                <Wobble on={tab + sample}><Title size={40}>{report.insights[0]!.text.replaceAll("-", "\u2011")}</Title></Wobble>
+                <Copy>An association, not proof of cause.</Copy>
+                {report.insights.slice(1, 3).map((i) => <View key={i.id} style={{ borderTopWidth: 3, borderColor: C.ink, paddingTop: 12 }}><Copy style={{ fontFamily: F.strong }}>{i.text}</Copy><Fine>An association, not proof of cause.</Fine></View>)}
+              </Band>
+            ) : null}
+            <DetailedReport packets={packets} sleep={sleep} sample={sample} />
+            {/* Patterns need 10 nights with every device; until then, say how far along, quietly. */}
+            <Band bg={C.butter} top={18} bottom={22}>
+              {!report.insights.length ? <Fine>{packets.length ? `Patterns between your screens and your sleep appear after ${MIN_NIGHTS} full nights. ${nights} so far.` : "Connect a device, or look at the sample."}</Fine> : null}
               <Button title={sample ? "Show my data" : "Show sample data"} onPress={() => setSample(!sample)} />
             </Band>
-            {report.nights.length ? (
-              <Band bg={C.pink}><Title size={36}>Your nights</Title><Fine>Shut means eight hours of sleep. Wide open means five or less.</Fine>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 18 }}>
-                  {[...report.nights].reverse().map((n) => { const awake = n.sleepMin === null ? 0 : Math.max(0, Math.min(1, (480 - n.sleepMin) / 180)); return (
-                    <View key={n.date} accessible style={{ alignItems: "center", gap: 5, opacity: n.sleepMin === null ? 0.35 : 1 }}><Eye live={false} size={84} lidColor="#f0699f" lid={1 - awake} wire={Math.max(0, (awake - 0.45) * 1.8)} /><Copy style={{ fontFamily: F.strong, fontSize: 15 }}>{n.date.slice(8)}/{n.date.slice(5, 7)}</Copy><Copy style={{ fontSize: 14 }}>{n.sleepMin === null ? "no record" : `${Math.floor(n.sleepMin / 60)}h ${n.sleepMin % 60}m`}</Copy></View>); })}
-                </ScrollView></Band>
-            ) : null}
-            <Band bg={C.white}><Title size={36}>The hand-off</Title><Fine>{`Average doom-scrolling minutes per hour over ${report.dates.length} day${report.dates.length === 1 ? "" : "s"}. Tap a bar.`}</Fine><Handoff on={tab + sample} laptop={hourly(packets, "laptop", null)} phone={hourly(packets, "phone", null)} /></Band>
           </>
         ) : null}
 
@@ -211,13 +232,13 @@ function Mirror() {
               <Wobble on={tab}><View style={{ flexDirection: "row", gap: 10 }}><Eye size={70} lidColor="#f0699f" look={look} lid={account ? 0 : 1} /><Eye size={70} lidColor="#f0699f" look={look} lid={account ? 0 : 0.5} /></View></Wobble>
               <Title size={48}>{account ? "Both eyes open" : made ? "Keep these" : session ? "Say the words" : "Connect your screens"}</Title>
               {account ? (
-                <><View><Text style={{ fontFamily: F.strong, fontSize: 17, color: C.ink }}>{account.session.email}</Text><Fine>{last ? `Last synced ${last}` : "Not synced yet"}</Fine></View>
+                <><View><Text style={{ fontFamily: F.strong, fontSize: 17, color: C.ink }}>{account.session.email}</Text><Fine>{`${last ? `Last synced ${last}` : "Not synced yet"}. Syncs by itself every 15 minutes and when you put the phone down.`}</Fine></View>
                   <View style={{ flexDirection: "row", gap: 10 }}><View style={{ flex: 1 }}><Small filled title="Sync now" disabled={busy} onPress={() => void attempt(() => syncNow(account))} /></View><View style={{ flex: 1 }}><Small title="Sign out" disabled={busy} onPress={() => void attempt(async () => { const x = account.session; await leave(false); await signOut(CONFIG, x).catch(() => {}); })} /></View></View></>
               ) : made ? (
                 <><Copy>Your recovery words. You need them on your other devices, and nobody can reset them.</Copy><Text selectable style={{ fontFamily: F.tall, fontSize: 48, color: C.ink }}>{made.phrase}</Text>
                   <Button bg={C.ink} fg={C.white} title="I've written them down" disabled={busy} onPress={() => void attempt(() => link(made.key))} /></>
               ) : session && vault ? (
-                <><Copy>Enter your recovery words from the laptop.</Copy><TextInput style={input} value={words} onChangeText={setWords} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Recovery words" placeholder="two words" placeholderTextColor="#6d6273" />
+                <><Copy>Enter your recovery words from the laptop.</Copy><TextInput style={input} value={words} onChangeText={setWords} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Recovery words" placeholder="your recovery words" placeholderTextColor="#6d6273" />
                   <Button bg={C.ink} fg={C.white} title="Connect this phone" disabled={busy} onPress={() => void attempt(async () => link(await unlock(session, vault, words)))} />
                   <Button title="Use another account" disabled={busy} onPress={() => { setSession(null); setVault(null); setWords(""); }} /></>
               ) : (
@@ -235,6 +256,9 @@ function Mirror() {
                 <Row label="Live nudges" note={live ? "Checks every minute while the screen is on" : "Off: no nudges on this phone"}>
                   <Toggle label="Live nudges" on={live} disabled={busy} onChange={(on) => void attempt(async () => { if (on) { const ok = await watch(); setLive(ok); if (!ok) throw new Error("Allow notifications for Mirror in Android settings."); } else { await Native.stopWatch(false); setLive(false); } })} />
                 </Row>
+                <Row label="Tough-love nudges" note="Blunt words when you're wasting time">
+                  <Toggle label="Tough-love nudges" on={perms.blunt} disabled={!live} onChange={(on) => { Native.setBlunt(on); setPerms({ ...perms, blunt: on }); }} />
+                </Row>
                 <Row label="Switch alerts" note="A word 25 s after you open a time-waster">
                   <Toggle label="Switch alerts" on={perms.alerts} disabled={!live} onChange={(on) => { Native.setAlerts(on); setPerms({ ...perms, alerts: on }); }} />
                 </Row>
@@ -247,6 +271,13 @@ function Mirror() {
                 {Native.sleepSupported() ? <Row label="Use a watch's sleep" note={watchOn ? "From Health Connect, when a watch or ring recorded the night" : "Off: Mirror estimates sleep from your phone"}>
                   <Toggle label="Use a watch's sleep" on={watchOn} disabled={busy} onChange={(on) => void attempt(async () => { if (on && !Native.sleepAllowed() && (await askSleep()) !== "granted") throw new Error("Allow Mirror in Android's Health Connect settings."); await setUseWatch(on); setWatchOn(on); await remeasure(); })} />
                 </Row> : null}
+                <Row label="Teach Mirror" note="Correct how an app is counted: study, time-waster or neither">
+                  <Small title="Open" onPress={() => setTeaching(true)} />
+                </Row>
+                <Teach open={teaching} onClose={() => { setTeaching(false); void attempt(async () => { await remeasure(); }); }} bottom={inset.bottom} />
+                <Row label="Run setup again" note="Walk through the permissions one at a time">
+                  <Small title="Run" onPress={() => setSetupDone(false)} />
+                </Row>
                 <Row label="Try a nudge" note="Shows the card now, marked as a test" last>
                   <Small title="Try" onPress={() => Native.testNudge()} />
                 </Row>
@@ -254,7 +285,7 @@ function Mirror() {
             </Band>
 
             <Band bg={C.cobalt} top={26} bottom={30}><Title size={36} color={C.white}>No peeking</Title>
-              <Fine color={C.white}>Only daily totals are stored here. The server sees your email, IP address, sync times and how many records you have. Two recovery words are for the prototype, not strong protection.</Fine>
+              <Fine color={C.white}>Only daily totals are stored here. The server sees your email, IP address, sync times and how many records you have. Everything else is locked with a key only your six recovery words open.</Fine>
               <View style={{ gap: 10, marginTop: 6 }}>
                 <Small color={C.white} title="Wipe this phone" disabled={busy} onPress={() => confirm("Wipe this phone?", "Deletes Mirror's data here and signs out. Cloud records stay. If usage access stays on, the last few days can be counted again.", () => leave(true))} />
                 {account ? <Small color={C.white} title="Delete cloud data and account" disabled={busy} onPress={() => confirm("Delete your account?", "Deletes every record on the server. This cannot be undone.", async () => { await deleteAccount(CONFIG, await fresh(CONFIG, account.session)); await leave(false); })} /> : null}

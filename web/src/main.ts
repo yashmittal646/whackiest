@@ -1,4 +1,4 @@
-import { liveLines, readLive, buildReport, deleteAccount, download, fresh, getVault, hourly, MIN_NIGHTS, parsePacket, samplePackets, setUpVault, signIn, signOut, signUp, unlock, type CloudConfig, type DevicePacket, type Session, type Unlocked, type Vault } from "@mirror/shared";
+import { dayRows, desk, faceSummary, nudgeStats, phoneUse, wasteKinds, week as weekTotals, window as lastDays, changeWords, deleteOrphans, orphanRecords, readDevices, removeDevice, type Device, liveLines, readLive, buildReport, deleteAccount, download, fresh, getVault, hourly, MIN_NIGHTS, parsePacket, samplePackets, setUpVault, signIn, signOut, signUp, unlock, type CloudConfig, type DevicePacket, type Session, type Unlocked, type Vault } from "@mirror/shared";
 import { startLanding } from "./landing.ts";
 import { hours, nightEye } from "./moon.ts";
 import { drawHandoff, hourLabel, HOURS, minutes } from "./chart.ts";
@@ -34,8 +34,10 @@ function show(v: View): void {
   $("words").hidden = v !== "words";
   if (report || v === "start") door.close(); else if (!door.open) door.showModal();
   $("signin").hidden = !!me;
-  if (v === "start" && !started) { started = true; startLanding(); }
+  // Pages with their own landing (next.html) say so on <body data-landing>.
+  if (v === "start" && !started) { started = true; if (!document.body.dataset.landing) startLanding(); }
   $("out").hidden = !session && !me;
+  $("lock").hidden = !me;
   $("who").textContent = (me?.session ?? session)?.email ?? "";
   $("refresh").hidden = $("delete").hidden = !me;
   $("raw-box").hidden = !sampleRow;
@@ -73,11 +75,13 @@ async function refresh(): Promise<void> {
   remember();
   const d = await download(C, me!);
   lastDownload = Date.now();
+  $("refresh").title = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. The report updates by itself.`;
   cloud = d.packets;
   sampleRow = d.sample;
   if (d.unreadable) $("error").textContent = `${d.unreadable} record(s) could not be read and were skipped.`;
   render();
   startLive();
+  void showDevices().catch(() => {});
 }
 
 /** "Right now": what each of your devices is doing, refreshed while the report is open. */
@@ -97,6 +101,9 @@ async function showLive(): Promise<void> {
   } catch { /* the next refresh will try again */ }
   liveBusy = false;
 }
+// Comes back up to date by itself: when you return to the tab, and every 5 minutes while you look at it.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && me && Date.now() - lastDownload > 60000) void attempt(refresh); });
+setInterval(() => { if (!document.hidden && me && Date.now() - lastDownload > 5 * 60000) void attempt(refresh); }, 60000);
 function startLive(): void { clearInterval(livePoll); void showLive(); livePoll = window.setInterval(() => void showLive(), 30000); }
 
 function packets(): DevicePacket[] {
@@ -126,6 +133,38 @@ function card(text: string, note: string): HTMLElement {
   return d;
 }
 
+/** "This week": the same numbers as the phone's report, from shared/src/summary.ts. */
+function week(ps: DevicePacket[]): void {
+  const rows = dayRows(ps);
+  $("week").hidden = !rows.length;
+  if (!rows.length) return;
+  const end = rows.at(-1)!.date, now = lastDays(rows, end, 7), w = weekTotals(now);
+  const hm = (m: number | null | undefined) => (m == null ? null : m);
+  const big = (v: string | null, label: string) => { const d = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); b.textContent = v ?? "–"; s.textContent = label; d.append(b, s); return d; };
+  const h = (m: number | null | undefined) => (m == null ? null : m < 60 ? `${Math.round(m)}m` : `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m`);
+  const per = (m: number | null) => (m == null || !w.days ? null : m / w.days);
+  $("week-tiles").replaceChildren(big(h(per(w.doomMin)), "on time-wasters a day"), big(h(per(w.screenMin)), "on screens a day"), big(w.doomShare == null ? null : `${w.doomShare}%`, "of screen time on time-wasters"), big(h(hm(w.sleepAvg)), "sleep a night"));
+  const study = w.studyMin ?? 0, waste = w.wasteMin ?? 0, all = Math.max(1, study + waste);
+  const bar = document.createElement("div");
+  bar.id = "split";
+  const si = document.createElement("i"), wi = document.createElement("i");
+  si.className = "s"; wi.className = "w"; si.style.width = `${(100 * study) / all}%`; wi.style.width = `${(100 * waste) / all}%`;
+  bar.append(si, wi);
+  const key = document.createElement("p"); key.className = "split-key"; key.textContent = `Studying ${h(study)} · Time-wasters ${h(waste)}`;
+  $("split").replaceWith(bar); bar.after(key);
+  const kinds = wasteKinds(now), names: Record<string, string> = { shortVideo: "Short videos", social: "Social feeds", video: "Video and streaming", browse: "Shopping, scores, games", news: "News" };
+  const top = Math.max(1, ...Object.values(kinds ?? {}));
+  $("kinds").replaceChildren(...Object.entries(kinds ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => {
+    const li = document.createElement("li"), t = document.createElement("span"), i = document.createElement("i");
+    t.textContent = `${names[k] ?? k} — ${h(v)}`; i.style.width = `${(100 * v) / top}%`; li.append(t, i); return li;
+  }));
+  const use = phoneUse(now), n = nudgeStats(now), posture = now.reduce((a, r) => a + (r.all.postureNudges ?? 0), 0);
+  $("phone-tiles").replaceChildren(big(use.pickups == null ? null : String(use.pickups), "pickups a day"), big(n ? String(n.shown) : null, "scrolling nudges"), big(n?.shown ? `${Math.round((100 * n.worked) / n.shown)}%` : null, "sent you back to study"));
+  const dl = desk(now, "laptop"), dp = desk(now, "phone");
+  $("posture-tiles").replaceChildren(big(String(posture), "posture nudges"), big(dl?.slouchPct == null ? null : `${dl.slouchPct}%`, "slouching at the laptop"), big(dp?.slouchPct == null ? null : `${dp.slouchPct}%`, "slouching on the phone"));
+  const f = faceSummary(now);
+  $("face-tiles").replaceChildren(big(f ? `${f.focus}%` : null, "facing the screen"), big(f ? `${f.drowsyPct}%` : null, "of checks drowsy"), big(f?.smilingPct == null ? null : `${f.smilingPct}%`, "smiling"));
+}
 function render(): void {
   const ps = packets(), demo = source.value === "demo", r = buildReport(ps, demo), keep = night.value;
   night.replaceChildren(new Option("Average of all nights", ""), ...[...r.dates].reverse().map((d) => new Option(d, d)));
@@ -157,11 +196,51 @@ function render(): void {
   const mean = (f: (n: (typeof r.nights)[number]) => number | null | undefined) => { const v = r.nights.map(f).filter((x): x is number => x !== null && x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const tile = (v: number | null, unit: string, label: string) => { const d = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span"); b.textContent = v === null ? "–" : `${v}${unit}`; s.textContent = v === null ? `${label}: no camera checks yet` : label; d.append(b, s); return d; };
   const slouch = mean((n) => n.slouchPct), desk = mean((n) => n.deskMin), breaks = mean((n) => n.breaks), blink = mean((n) => n.blinkPerMin);
+  week(ps);
   $("desk").replaceChildren(tile(slouch === null ? null : Math.round(slouch), "%", "of desk time slouching"), tile(desk === null ? null : Math.round(desk / 6) / 10, "h", "at the desk a day"),
     tile(breaks === null ? null : Math.round(breaks * 10) / 10, "", "breaks a day"), tile(blink === null ? null : Math.round(blink), "", "blinks a minute"));
   $("desk-days").replaceChildren(table(["Day", "Slouching", "Desk min", "Breaks", "Blinks a minute"], [...r.nights].reverse().map((n) => [n.date, n.slouchPct === null || n.slouchPct === undefined ? "no record" : `${n.slouchPct}%`, m(n.deskMin), m(n.breaks), m(n.blinkPerMin)])));
   $("nights").replaceChildren(table(["Night", "Laptop late min", "Phone late min", "Doom min", "Sleep min"], [...r.nights].reverse().map((n) => [n.date, m(n.laptopLateMin), m(n.phoneLateMin), m(n.doomMin), m(n.sleepMin)])));
   show("report");
+}
+
+// ---- Lock: forget the key on this computer, keep the sign-in ------------------------------------------
+const LOCK_AFTER_MS = 15 * 60000;
+let lastActive = Date.now();
+for (const ev of ["pointerdown", "keydown", "scroll", "pointermove"]) addEventListener(ev, () => { lastActive = Date.now(); }, { passive: true });
+async function lock(): Promise<void> {
+  if (!me) return;
+  session = me.session; me = null; cloud = []; sampleRow = null; clearInterval(livePoll);
+  remember();
+  $("devices").replaceChildren(); $("new-words").hidden = true; $("new-phrase").textContent = "";
+  try { vault = await getVault(C, session); } catch { vault = null; }
+  if (vault) { show("unlock"); $("door-error").textContent = "Locked. Enter your recovery words to see your report again."; } else reset();
+}
+// Locks itself after 15 idle minutes, or 15 minutes after the tab was left in the background.
+setInterval(() => { if (me && Date.now() - lastActive > LOCK_AFTER_MS) void lock(); }, 30000);
+
+// ---- Your devices -------------------------------------------------------------------------------------------
+const KIND: Record<Device["kind"], string> = { browser: "Chrome extension", desktop: "Windows app", phone: "Phone app" };
+async function showDevices(): Promise<void> {
+  if (!me) return;
+  const list = (await readDevices(C, me)).filter((d) => !d.removed).sort((a, b) => b.last - a.last);
+  $("devices-box").hidden = $("change-box").hidden = false;
+  $("devices").replaceChildren(...(list.length ? list.map((d) => {
+    const li = document.createElement("li"), text = document.createElement("span"), name = document.createElement("b"), when = document.createElement("small"), rm = document.createElement("button");
+    name.textContent = `${d.name} · ${KIND[d.kind]}`;
+    const days = Math.floor((Date.now() - d.last) / 86400000);
+    when.textContent = `Last synced ${days < 1 ? "today" : days === 1 ? "yesterday" : `${days} days ago`} · first seen ${new Date(d.first).toLocaleDateString()}`;
+    text.append(name, when);
+    rm.className = "btn danger"; rm.textContent = "Remove";
+    rm.onclick = () => { if (confirm(`Remove "${d.name}"? Everything it uploaded is deleted, and it signs itself out next time it syncs.`)) void attempt(async () => { me!.session = await fresh(C, me!.session); await removeDevice(C, me!, d.id); await refresh(); }); };
+    li.append(text, rm);
+    return li;
+  }) : [Object.assign(document.createElement("li"), { textContent: "No devices have synced since device lists were added. Each one appears after its next sync." })]));
+  // Records from installs before device ids were kept (they made days count twice).
+  const orphans = list.length ? await orphanRecords(C, me) : [];
+  $("orphans").hidden = !orphans.length;
+  $("orphans-text").textContent = `${orphans.length} record${orphans.length === 1 ? "" : "s"} belong to no listed device: left over from old installs, and they can make days count twice. Only delete them once every device you still use is listed above.`;
+  $("clean").onclick = () => { if (confirm(`Delete ${orphans.length} leftover record(s)?`)) void attempt(async () => { me!.session = await fresh(C, me!.session); await deleteOrphans(C, me!, orphans); await refresh(); }); };
 }
 
 function reset(): void {
@@ -191,6 +270,17 @@ $<HTMLDialogElement>("door").onclose = () => {
   if (!me && session) { session = null; vault = null; pendingKey = ""; $("phrase").textContent = ""; show($("report").hidden ? "start" : "report"); }
 };
 $("refresh").onclick = () => void attempt(refresh);
+$("lock").onclick = () => void attempt(lock);
+$<HTMLFormElement>("change-form").onsubmit = (e) => {
+  e.preventDefault();
+  void attempt(async () => {
+    me!.session = await fresh(C, me!.session);
+    const phrase = await changeWords(C, me!.session, val("old-words"));
+    $<HTMLInputElement>("old-words").value = "";
+    $("new-phrase").textContent = phrase;
+    $("new-words").hidden = false;
+  });
+};
 source.onchange = night.onchange = render;
 $("out").onclick = () => void attempt(async () => {
   const s = me?.session ?? session;
@@ -227,6 +317,16 @@ $("delete").onclick = () => {
 
 $("login").hidden = !C.url;
 $("off").hidden = !!C.url;
+// Back from the link in the confirmation email. Supabase puts a session in the address; Mirror doesn't use it
+// (signing in also needs your recovery words), so it is cleared from the address bar straight away.
+const back = new URLSearchParams(location.hash.slice(1));
+if (back.has("access_token") || back.has("error_description")) {
+  history.replaceState(null, "", location.pathname + location.search);
+  queueMicrotask(() => {
+    $<HTMLDialogElement>("door").showModal();
+    $("door-error").textContent = back.get("error_description")?.replace(/\+/g, " ") ?? "Email confirmed. Sign in to finish setting up.";
+  });
+}
 me = recall();
 if (me) void attempt(refresh).then(() => { if ($("report").hidden) reset(); });
 else show("start");

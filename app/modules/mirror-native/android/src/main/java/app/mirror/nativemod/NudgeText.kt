@@ -1,0 +1,57 @@
+package app.mirror.nativemod
+
+import org.json.JSONObject
+
+/**
+ * The phone's copy of shared/src/nudgetext.ts: picks the strongest nudge line your data supports, from the same
+ * shared/nudge-lines.json, and fills it in. Checked against shared/nudge-vectors.json so both say the same thing.
+ */
+class NudgeText(private val lines: JSONObject) {
+  class Facts(
+    val app: String, val hour: Int, val minute: Int,
+    val minutesHere: Int? = null, val wasteToday: Int? = null,
+    val studyLabel: String? = null, val studyMin: Int? = null, val studyAgoMin: Int? = null,
+    val limit: Int? = null, val usedToday: Int? = null, val sleepMin: Int? = null,
+    val elsewhere: String? = null, val nudgesToday: Int? = null, val blunt: Boolean = false,
+    /** Per line id: times shown, times it sent you back to study. */
+    val stats: Map<String, Pair<Int, Int>>? = null,
+  )
+  data class Text(val id: String, val title: String, val text: String)
+
+  private fun hm(m: Int) = if (m < 60) "$m min" else "${m / 60}h ${(m % 60).toString().padStart(2, '0')}m"
+
+  /** Same values as nudgeFields() in TypeScript: numbers stay numbers (for `needs`), the rest is text. */
+  fun fields(f: Facts): Map<String, Any?> {
+    val late = f.hour >= 23 || f.hour < 4
+    val left = if (f.limit != null && f.usedToday != null && f.usedToday <= f.limit && f.limit - f.usedToday <= 15) f.limit - f.usedToday else null
+    val over = if (f.limit != null && f.usedToday != null && f.usedToday > f.limit) f.usedToday - f.limit else null
+    val ago = f.studyAgoMin?.let { if (it < 2) "a moment ago" else "$it minutes ago" }
+    val study = !f.studyLabel.isNullOrEmpty()
+    return mapOf(
+      "app" to f.app.ifEmpty { "this" }, "minutesHere" to f.minutesHere, "wasteToday" to f.wasteToday,
+      "studyLabel" to (if (study) f.studyLabel else null), "studyMin" to (if (study) f.studyMin else null), "studyAgo" to (if (study) ago else null),
+      "limit" to f.limit, "usedToday" to f.usedToday, "left" to left, "over" to over,
+      "late" to (if (late) 1 else null), "clock" to "${f.hour.toString().padStart(2, '0')}:${f.minute.toString().padStart(2, '0')}",
+      "sleepMin" to f.sleepMin, "sleep" to f.sleepMin?.let { hm(it) },
+      "elsewhere" to f.elsewhere?.ifEmpty { null },
+      "lectures" to f.wasteToday?.let { if (it >= 75) "as long as ${Math.round(it / 45.0)} lectures" else "as long as a lecture" },
+    )
+  }
+
+  fun pick(f: Facts): Text {
+    val v = fields(f)
+    val all = lines.getJSONArray("lines")
+    val fits = (0 until all.length()).map { all.getJSONObject(it) }.filter { l -> (l.optString("tone") != "blunt" || f.blunt) &&
+      l.getJSONObject("needs").let { needs -> needs.keys().asSequence().all { k -> val x = v[k]; x != null && (x !is Number || x.toDouble() >= needs.getDouble(k)) } }
+    }
+    // Lines that have worked for you rank higher; each starts as an even bet. Same as nudgetext.ts.
+    val ranked = if (f.stats == null) fits else fits.mapIndexed { i, l ->
+      val (shown, worked) = f.stats[l.getString("id")] ?: Pair(0, 0)
+      l to (worked + 1.0) / (shown + 2.0) + 0.05 * (fits.size - i) / fits.size
+    }.sortedByDescending { it.second }.map { it.first }
+    val line = ranked[(f.nudgesToday ?: 0) % minOf(3, ranked.size)]
+    fun fill(s: String) = Regex("\\{(\\w+)\\}").replace(s) { (v[it.groupValues[1]] ?: "").toString() }
+      .replace(Regex("(^|[.?!] )([a-z])")) { it.groupValues[1] + it.groupValues[2].uppercase() }
+    return Text(line.getString("id"), fill(line.getString("title")), fill(line.getString("text")))
+  }
+}

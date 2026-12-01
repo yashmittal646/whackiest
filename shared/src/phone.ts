@@ -1,7 +1,7 @@
 import type { DevicePacket } from "./packet.ts";
 import type { Category } from "./score.ts";
 import type { Activity } from "./activity.ts";
-import { STUDY_WORDS } from "./activity.ts";
+import { judgeVideo } from "./activity.ts";
 import PHONE from "../phone-apps.json" with { type: "json" };
 export { PHONE };
 import { dayKey, dayStart } from "./time.ts";
@@ -16,6 +16,11 @@ export const APPS: Record<string, Category> = {
   "com.facebook.katana": "social", "com.facebook.lite": "social", "com.instagram.barcelona": "social", "com.snapchat.android": "social",
   "com.pinterest": "social", "com.tumblr": "social", "xyz.blueskyweb.app": "social",
   "com.netflix.mediaclient": "video", "com.amazon.avod.thirdpartyclient": "video", "in.startv.hotstar": "video", "tv.twitch.android.app": "video",
+  "com.flipkart.android": "browse", "in.amazon.mShop.android.shopping": "browse", "com.myntra.android": "browse", "com.meesho.supply": "browse",
+  "com.ril.ajio": "browse", "com.fsn.nykaa": "browse", "com.cricbuzz.android": "browse", "com.july.cricinfo": "browse",
+  "com.dts.freefireth": "video", "com.dts.freefiremax": "video", "com.pubg.imobile": "video", "com.supercell.clashofclans": "video", "com.mojang.minecraftpe": "video",
+  "com.roblox.client": "video", "com.activision.callofduty.shooter": "video",
+  "com.jio.media.ondemand": "video", "com.graymatrix.did": "video", "com.sonyliv": "video", "com.crunchyroll.crunchyroid": "video",
   "com.google.android.apps.magazines": "news", "com.cnn.mobile.android.phone": "news", "com.ndtv.india": "news", "com.toi.reader.activities": "news",
 };
 export const classifyApp = (pkg: string): Category => APPS[pkg] ?? "neutral";
@@ -25,11 +30,15 @@ const study = PHONE.study as Record<string, string>, names = PHONE.names as Reco
  * What kind of thing an app is. YouTube needs the playing video's title, which Android shares only
  * with notification access; without it YouTube counts as "other", so a lecture never triggers an alert.
  */
-export function phoneActivity(pkg: string, title: string | null = null): Activity {
+/** Your corrections on this phone: package → what it is. They win over the built-in lists. Never uploaded. */
+export type AppRules = Record<string, "study" | "waste" | "other">;
+export function phoneActivity(pkg: string, title: string | null = null, rules: AppRules = {}): Activity {
+  const r = rules[pkg];
+  if (r) return { category: r === "waste" ? "browse" : "neutral", kind: r, label: `${names[pkg] ?? study[pkg] ?? "This app"} (your rule)` };
   if (study[pkg]) return { category: "neutral", kind: "study", label: `Studying: ${study[pkg]}` };
   if (pkg === PHONE.videoApp) {
     if (title === null) return { category: "neutral", kind: "other", label: "YouTube" };
-    return STUDY_WORDS.test(title) ? { category: "neutral", kind: "study", label: "Learning on YouTube" } : { category: "video", kind: "waste", label: "Watching YouTube" };
+    return judgeVideo(title);
   }
   const category = classifyApp(pkg);
   if (category === "neutral") return { category, kind: "other", label: "" };
@@ -37,17 +46,17 @@ export function phoneActivity(pkg: string, title: string | null = null): Activit
 }
 
 /** Minutes studying and on time-wasters between two times. App names are not kept. */
-export function kindMinutes(spans: Span[], from: number, to: number): { study: number; waste: number } {
+export function kindMinutes(spans: Span[], from: number, to: number, rules: AppRules = {}): { study: number; waste: number } {
   const out = { study: 0, waste: 0 };
   for (const s of spans) {
-    const ms = Math.min(s.end, to) - Math.max(s.start, from), k = phoneActivity(s.pkg).kind;
+    const ms = Math.min(s.end, to) - Math.max(s.start, from), k = phoneActivity(s.pkg, null, rules).kind;
     if (ms > 0 && (k === "study" || k === "waste")) out[k] += ms;
   }
   return { study: Math.round(out.study / 60000), waste: Math.round(out.waste / 60000) };
 }
 
 /** Runs the same scoring as the laptop, minute by minute, over recorded foreground spans. */
-export function trackPhone(spans: Span[], from: number, to: number): Track {
+export function trackPhone(spans: Span[], from: number, to: number, rules: AppRules = {}): Track {
   let track = newTrack(), last = "", i = 0;
   const sorted = [...spans].sort((a, b) => a.start - b.start);
   for (let t = from; t + 60000 <= to; t += 60000) {
@@ -62,7 +71,8 @@ export function trackPhone(spans: Span[], from: number, to: number): Track {
     }
     const total = [...time.values()].reduce((a, b) => a + b, 0);
     const main = [...time].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
-    track = step(track, { now: t, active: total >= 30000, category: classifyApp(main), switches, slouching: null }).track;
+    const act = phoneActivity(main, null, rules);
+    track = step(track, { now: t, active: total >= 30000, category: act.category, switches, slouching: null, kind: act.kind }).track;
   }
   return track;
 }

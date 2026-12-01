@@ -1,5 +1,7 @@
 package app.mirror.nativemod
 
+import org.json.JSONObject
+
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -56,6 +58,7 @@ class MirrorNativeModule : Module() {
     }
 
     /** Foreground spans between two times. Returned to JS, used in memory, never stored. */
+    AsyncFunction("unlocks") { from: Double, to: Double -> Usage.unlocks(context, from.toLong(), to.toLong()).map { it.toDouble() } }
     AsyncFunction("screen") { from: Double, to: Double ->
       Usage.screen(context, from.toLong(), to.toLong()).map { mapOf("start" to it.first.toDouble(), "end" to it.second.toDouble()) }
     }
@@ -89,8 +92,29 @@ class MirrorNativeModule : Module() {
     Function("setCloud") { json: String -> if (Build.VERSION.SDK_INT >= 26) Cloud.set(context, json) }
     Function("clearCloud") { Cloud.clear(context) }
     Function("cloudSession") { Cloud.session(context) }
+    Function("nudgeLog") { WatchService.nudgeLog(context) }
+    Function("cameraEvery") { WatchService.cameraEvery(context) }
+    Function("setCameraEvery") { min: Int -> WatchService.prefs(context).edit().putInt("cameraEvery", min).apply() }
+    Function("cameraPaused") { WatchService.prefs(context).getBoolean("cameraPaused", false) }
+    Function("followCamera") { until: Double -> WatchService.prefs(context).edit().putLong("followUntil", until.toLong()).apply() }
+    Function("bluntOn") { WatchService.prefs(context).getBoolean("blunt", true) }
+    Function("setBlunt") { on: Boolean -> WatchService.prefs(context).edit().putBoolean("blunt", on).apply() }
+    Function("appNames") { json: String ->
+      val pkgs = org.json.JSONArray(json)
+      val out = JSONObject()
+      for (i in 0 until pkgs.length()) { val p = pkgs.getString(i); try { out.put(p, context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(p, 0)).toString()) } catch (e: Exception) { } }
+      out.toString()
+    }
+    Function("batteryFree") { context.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName) }
+    Function("openBatterySettings") {
+      val ask = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      try { context.startActivity(ask) } catch (e: Exception) { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    Function("setNudgeFacts") { json: String -> WatchService.prefs(context).edit().putString("facts", json).apply(); MirrorWidget.refresh(context, force = true) }
+    Function("takeLook") { val j = SyncTask.pendingLook; SyncTask.pendingLook = null; j }
+    Function("card") { kind: String, title: String, text: String -> WatchService.card(context, kind, title, text) }
     Function("watchOn") { WatchService.prefs(context).getBoolean("on", false) }
-    Function("testNudge") { WatchService.nudge(context, true, "Still what you came for?", "Instagram for 25 seconds. You were in Google Drive a moment ago.") }
+    Function("testNudge") { WatchService.testNudge(context) }
     Function("canOverlay") { Card.allowed(context) }
     Function("openOverlaySettings") {
       context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

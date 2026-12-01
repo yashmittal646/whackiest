@@ -65,4 +65,17 @@ object Usage {
     close(end)
     return out
   }
+
+  /** When the phone was unlocked (the lock screen dismissed): pickups, not every time a notification lit the screen. */
+  fun unlocks(context: Context, start: Long, end: Long): List<Long> {
+    val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+    val events = manager.queryEvents(start, end)
+    val out = mutableListOf<Long>()
+    val e = UsageEvents.Event()
+    while (events != null && events.hasNextEvent()) {
+      events.getNextEvent(e)
+      if (e.eventType == UsageEvents.Event.KEYGUARD_HIDDEN) out.add(e.timeStamp)
+    }
+    return out
+  }
 }

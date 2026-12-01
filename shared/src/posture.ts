@@ -9,12 +9,17 @@ export interface Point { x: number; y: number; visibility?: number }
  * rise, width, tilt: from the shoulders, null when they are out of view.
  */
 export interface Pose { gap: number; earY: number; bend?: number | null; rise: number | null; width: number | null; tilt: number | null }
-export interface Reading { present: boolean; slouching: boolean | null }
+/**
+ * One camera check. `slouching` is null when Mirror isn't at least 80% sure either way. `sure` is the share of clear
+ * frames that agreed (0-1) and `why` what was wrong in most slouched frames, when it said slouching.
+ */
+export interface Reading { present: boolean; slouching: boolean | null; sure?: number; why?: string[] }
 export type Strictness = "gentle" | "normal" | "strict";
 /** How far each measure has moved from your good posture. 0 = the same. */
 export interface Shift { lower: number; closer: number; bend: number | null; hunch: number | null; tilt: number | null }
 
-export const BURST_MIN = 5, BREAK_SAMPLES = 5;
+/** A camera check every minute (the user's choice, 2026-11-29). A break is 5 checks in a row away. Slouch nudges: see postureStep. */
+export const BURST_MIN = 1, BREAK_SAMPLES = 5, SLOUCH_RUN = 5;
 // Starting points, not medical limits. Each is compared with your own good posture.
 // lower and bend: in ear-gaps; closer and hunch: fractions; tilt: degrees.
 const LIMIT = { lower: 0.35, closer: 0.15, bend: 0.4, hunch: 0.15, tilt: 12 };
@@ -79,11 +84,48 @@ export function reasons(p: Pose, base: Pose, strict: Strictness = "normal"): str
 export const slouched = (p: Pose, base: Pose, strict: Strictness = "normal"): boolean => reasons(p, base, strict).length > 0;
 
 /** One burst: null entries are looks in which nobody was found. */
+/** How sure a check must be before it counts as slouching, or as sitting well. */
+export const SURE = 0.8;
 export function judge(looks: { seen: boolean; pose: Pose | null }[], base: Pose, strict: Strictness = "normal"): Reading {
   const poses = looks.flatMap((l) => (l.pose ? [l.pose] : []));
-  // Most looks decide, so one glance down at the keyboard does not.
-  const bad = poses.filter((p) => slouched(p, base, strict)).length;
-  return { present: looks.length > 0 && looks.filter((l) => l.seen).length * 2 >= looks.length, slouching: poses.length * 2 >= looks.length ? bad * 2 > poses.length : null };
+  const present = looks.length > 0 && looks.filter((l) => l.seen).length * 2 >= looks.length;
+  // Too few clear frames to say anything.
+  if (poses.length < 5 || poses.length * 2 < looks.length) return { present, slouching: null };
+  const bad = poses.map((p) => reasons(p, base, strict)).filter((r) => r.length > 0);
+  const share = bad.length / poses.length, sure = Math.max(share, 1 - share);
+  // At least 80% of clear frames must agree, so a glance down at the keyboard or a stretch doesn't decide.
+  if (sure < SURE) return { present, slouching: null, sure: Math.round(sure * 100) / 100 };
+  const count = new Map<string, number>();
+  for (const r of bad) for (const w of r) count.set(w, (count.get(w) ?? 0) + 1);
+  const why = [...count].filter(([, n]) => n * 2 >= bad.length).sort((a, b) => b[1] - a[1]).map(([w]) => w);
+  return { present, slouching: share >= SURE, sure: Math.round(sure * 100) / 100, ...(share >= SURE ? { why } : {}) };
+}
+
+/**
+ * The follow-up after a sure slouch: instead of nudging at once, check every 30 seconds for up to 3 minutes, and
+ * nudge only when slouching is confirmed 3 times. A sure "sitting well" cancels it; unsure checks change nothing.
+ */
+export interface Follow { since: number; hits: number; until: number; sure: number[]; why: string[] }
+export const FOLLOW = { everyMs: 30000, forMs: 3 * 60000, hits: 3 };
+export function postureStep(f: Follow | null | undefined, r: Reading, now: number): { follow: Follow | null; nudge: Follow | null } {
+  const live = f && now <= f.until ? f : null;
+  if (r.slouching === false) return { follow: null, nudge: null };
+  if (r.slouching !== true) return { follow: live, nudge: null };
+  const next: Follow = live
+    ? { ...live, hits: live.hits + 1, sure: [...live.sure, r.sure ?? SURE], why: [...new Set([...live.why, ...(r.why ?? [])])] }
+    : { since: now, hits: 1, until: now + FOLLOW.forMs, sure: [r.sure ?? SURE], why: r.why ?? [] };
+  return next.hits >= FOLLOW.hits ? { follow: null, nudge: next } : { follow: next, nudge: null };
+}
+/** One posture nudge, kept on the device that gave it, for the report. */
+export interface PostureNudge { at: number; device: "laptop" | "phone"; why: string[]; checks: number; sure: number; overSec: number }
+export const nudgeDetail = (f: Follow, now: number, device: PostureNudge["device"]): PostureNudge =>
+  ({ at: now, device, why: f.why, checks: f.hits, sure: Math.round((100 * f.sure.reduce((a, b) => a + b, 0)) / f.sure.length), overSec: Math.round((now - f.since) / 1000) });
+/** Words for the nudge: what was wrong, in plain language. */
+export function postureText(why: string[]): string {
+  const fix: Record<string, string> = { "head lower": "your head has dropped", "leaning in": "you're leaning in towards the screen", "head bent down": "your head is bent down", "shoulders hunched": "your shoulders are hunched", tilted: "you're tilted to one side" };
+  const said = why.map((w) => fix[w] ?? w);
+  const list = said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said.at(-1)}` : said[0] ?? "you're slouching";
+  return `Checked a few times to be sure: ${list}. Sit back, shoulders down, head over your shoulders.`;
 }
 
 /** Shares of a longer session spent slouching or leaning in. Null without enough clear looks. */
@@ -94,7 +136,7 @@ export function session(poses: (Pose | null)[], base: Pose, strict: Strictness =
   return { slouch: pct((p) => slouched(p, base, strict)), lean: pct((p) => reasons(p, base, strict).includes("leaning in")) };
 }
 
-/** Adds one burst to the day. Each stands for the five minutes around it, so totals are estimates. */
+/** Adds one burst to the day. Each stands for the minute around it, so totals are estimates. */
 export function addReading(prev: Track, now: number, r: Reading): Track {
   const s = JSON.parse(JSON.stringify(prev)) as Track, d = (s.days[dayKey(now)] ??= newDay());
   // After a gap, such as a closed lid, nobody knows whether you stayed sitting.

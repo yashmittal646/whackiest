@@ -1,6 +1,8 @@
 {
   "comment": "Phone apps Mirror recognises. Read by shared/src/phone.ts and, through the app, by the Android watcher. App names are used in memory only.",
-  "studyWords": "\\b(lecture|lesson|tutorial|course|class \\d|chapter|explained|how to|crash course|full course|syllabus|exam|revision|derivation|theorem|problem set|jee|neet|gate|upsc|cbse|nptel|mit opencourseware|leetcode|interview prep|dsa|algorithm|programming|physics|chemistry|biology|maths?|calculus|economics)\\b",
+  "studyWords": "\\b(lectures?|lessons?|tutorials?|course|class \\d+|chapter|syllabus|one shot|revision|derivations?|theorems?|problem sets?|pyqs?|previous year|mock test|exam prep|nptel|opencourseware|crash course|full course|interview prep|dsa|leetcode|solved examples?|ncert|jee|neet|gate|upsc|cbse|icse|board exams?|semester|study with me|lab session)\\b",
+  "topicWords": "\\b(physics|chemistry|biology|maths?|mathematics|calculus|algebra|geometry|trigonometry|probability|statistics|economics|accounting|programming|algorithms?|data structures?|python|java|javascript|c\\+\\+|sql|machine learning|deep learning|neural networks?|thermodynamics|electrostatics|organic|integration|differentiation|matrices|history|geography|polity|grammar|explained|introduction to|basics of|concepts?|notes|how to solve)\\b",
+  "wasteWords": "\\b(prank|reacts?|reaction|vlogs?|funny|comedy|memes?|roast(ed|ing)?|unboxing|tier list|compilation|highlights|trailer|teaser|gameplay|let'?s play|walkthrough|speedrun|asmr|challenge|gossip|drama|mukbang|try not to laugh|fails|bloopers|full movie|movie|web series|status video|minecraft|gta|bgmi|free fire|valorant|fortnite|ipl|#shorts|podcast clips?|celebrity|bigg boss)\\b",
   "study": {
     "com.google.android.apps.docs": "Google Drive",
     "com.google.android.apps.docs.editors.docs": "Google Docs",
@@ -29,8 +31,13 @@
     "com.twitter.android": "X", "com.reddit.frontpage": "Reddit", "com.facebook.katana": "Facebook", "com.facebook.lite": "Facebook",
     "com.snapchat.android": "Snapchat", "com.pinterest": "Pinterest", "com.tumblr": "Tumblr", "xyz.blueskyweb.app": "Bluesky",
     "com.netflix.mediaclient": "Netflix", "com.amazon.avod.thirdpartyclient": "Prime Video", "in.startv.hotstar": "Hotstar", "tv.twitch.android.app": "Twitch",
+    "com.flipkart.android": "Shopping", "in.amazon.mShop.android.shopping": "Shopping", "com.myntra.android": "Shopping", "com.meesho.supply": "Shopping",
+    "com.ril.ajio": "Shopping", "com.fsn.nykaa": "Shopping", "com.cricbuzz.android": "Sports scores", "com.july.cricinfo": "Sports scores",
+    "com.dts.freefireth": "Free Fire", "com.dts.freefiremax": "Free Fire", "com.pubg.imobile": "BGMI", "com.supercell.clashofclans": "Clash of Clans",
+    "com.mojang.minecraftpe": "Minecraft", "com.roblox.client": "Roblox", "com.activision.callofduty.shooter": "Call of Duty",
+    "com.jio.media.ondemand": "JioCinema", "com.graymatrix.did": "ZEE5", "com.sonyliv": "SonyLIV", "com.crunchyroll.crunchyroid": "Crunchyroll",
     "com.google.android.youtube": "YouTube"
   },
-  "streaming": ["com.netflix.mediaclient", "com.amazon.avod.thirdpartyclient", "in.startv.hotstar", "tv.twitch.android.app"],
+  "streaming": ["com.netflix.mediaclient", "com.amazon.avod.thirdpartyclient", "in.startv.hotstar", "tv.twitch.android.app", "com.jio.media.ondemand", "com.graymatrix.did", "com.sonyliv", "com.crunchyroll.crunchyroid"],
   "videoApp": "com.google.android.youtube"
 }

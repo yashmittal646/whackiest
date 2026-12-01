@@ -19,8 +19,10 @@ alter table public.vaults enable row level security;
 alter table public.records enable row level security;
 
 revoke all on public.vaults, public.records from anon, authenticated;
--- No update or delete on vaults: replacing the key would make every record unreadable.
+-- No delete on vaults. Update only re-locks the same key with new recovery words (the app checks the old words
+-- first and verifies the new lock before showing it), so records stay readable.
 grant select, insert on public.vaults to authenticated;
+grant update (salt, iterations, wrapped) on public.vaults to authenticated;
 grant select, insert, update, delete on public.records to authenticated;
 
 drop policy if exists "own vault read" on public.vaults;
@@ -28,6 +30,8 @@ drop policy if exists "own vault create" on public.vaults;
 drop policy if exists "own records" on public.records;
 create policy "own vault read" on public.vaults for select to authenticated using ((select auth.uid()) = user_id);
 create policy "own vault create" on public.vaults for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "own vault change words" on public.vaults;
+create policy "own vault change words" on public.vaults for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "own records" on public.records for all to authenticated
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 

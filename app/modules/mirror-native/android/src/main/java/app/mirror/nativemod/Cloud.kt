@@ -84,6 +84,7 @@ object Cloud {
     prefs(c).edit().putString("account", j.toString()).putString("key", lock(key)).apply()
   }
   fun clear(c: Context) = prefs(c).edit().clear().apply()
+  fun signedIn(c: Context) = prefs(c).contains("account")
   /** The session as the background last left it, so the app can pick up a token refreshed here. */
   fun session(c: Context): String? = prefs(c).getString("account", null)?.let { JSONObject(it).optJSONObject("session")?.toString() }
 

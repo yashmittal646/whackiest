@@ -1,0 +1,26 @@
+{
+  "comment": "Video titles and how every device must judge them from the title alone (phone and Windows app see only titles). Checked by shared/test/activity.test.ts and the Kotlin AppsTest.",
+  "titles": [
+    ["Rotational Motion | Lecture 4 | JEE Physics", "study"],
+    ["Thermodynamics Lecture 3 | JEE", "study"],
+    ["Chapter 5 Organic Chemistry One Shot", "study"],
+    ["Python data structures explained", "study"],
+    ["Calculus and probability for machine learning", "study"],
+    ["Funny physics teacher prank gone wrong", "waste"],
+    ["JEE topper reacts to funny memes", "study"],
+    ["How to get rich in 2026", "unsure"],
+    ["Physics", "unsure"],
+    ["iPhone 18 unboxing and review", "waste"],
+    ["Minecraft but every block is random", "waste"],
+    ["Best fails 2026", "waste"],
+    ["Daily vlog: a day in my life", "waste"],
+    ["Lofi beats to relax", "unsure"],
+    ["Mock test 12 full solutions", "study"]
+  ],
+  "phone": [
+    ["Thermodynamics Lecture 3 | JEE", "study", "Learning on YouTube"],
+    ["Best fails 2026", "waste", "YouTube: entertainment"],
+    ["How to get rich in 2026", "waste", "Watching YouTube"],
+    ["Python data structures explained", "study", "Learning on YouTube"]
+  ]
+}

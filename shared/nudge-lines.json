@@ -1,0 +1,137 @@
+{
+  "comment": "Nudge lines, shared by the Chrome extension, the Windows app and the phone (Kotlin NudgeText.kt reads this file too). A line is used only when every field in `needs` is known and at least the number given. Earlier lines are stronger; the engine rotates among the strongest few so the words don't repeat. Facts only, never shaming. Lines with \"tone\": \"blunt\" are tough love, used only when the tough-love setting is on (default on).",
+  "lines": [
+    {
+      "id": "lecture",
+      "needs": {
+        "studyMin": 5
+      },
+      "title": "Back to {studyLabel}?",
+      "text": "You were {studyMin} minutes into {studyLabel}. A few minutes of {app} usually turns into twenty."
+    },
+    {
+      "id": "bluntStudy",
+      "tone": "blunt",
+      "needs": {
+        "studyMin": 5
+      },
+      "title": "You left {studyLabel} for this?",
+      "text": "{studyMin} minutes of real work, traded for {app}. That's a bad deal, and you know it."
+    },
+    {
+      "id": "studyAgo",
+      "needs": {
+        "studyMin": 1
+      },
+      "title": "You were studying {studyAgo}",
+      "text": "{studyLabel} is still open where you left it. {app} will still be here later."
+    },
+    {
+      "id": "limitOver",
+      "needs": {
+        "over": 1
+      },
+      "title": "Past your limit",
+      "text": "{usedToday} minutes on time-wasters today, {over} over the {limit} you set for yourself. Stop here and tomorrow starts clean."
+    },
+    {
+      "id": "bluntOver",
+      "tone": "blunt",
+      "needs": {
+        "over": 1
+      },
+      "title": "{over} minutes over. Again.",
+      "text": "You set that limit yourself. It was the one promise you made to yourself today, and {app} is winning."
+    },
+    {
+      "id": "limitClose",
+      "needs": {
+        "left": 0,
+        "usedToday": 1
+      },
+      "title": "{left} minutes left today",
+      "text": "You've used {usedToday} of your {limit}-minute daily limit. {app} can take the rest in one go."
+    },
+    {
+      "id": "lateSleep",
+      "needs": {
+        "late": 1,
+        "sleepMin": 1
+      },
+      "title": "It's {clock}",
+      "text": "Last night you slept {sleep}. Every minute of {app} now comes out of tonight."
+    },
+    {
+      "id": "bluntLate",
+      "tone": "blunt",
+      "needs": {
+        "late": 1
+      },
+      "title": "It's {clock}. Really?",
+      "text": "Tomorrow you'll be tired and wondering where the night went. It went to {app}."
+    },
+    {
+      "id": "late",
+      "needs": {
+        "late": 1
+      },
+      "title": "It's {clock}",
+      "text": "Nothing on {app} will matter tomorrow. Sleep will."
+    },
+    {
+      "id": "elsewhere",
+      "needs": {
+        "elsewhere": 0
+      },
+      "title": "Still what you came for?",
+      "text": "{elsewhere} Pick that back up while it's fresh."
+    },
+    {
+      "id": "wasteDay",
+      "needs": {
+        "wasteToday": 30
+      },
+      "title": "{wasteToday} minutes today",
+      "text": "That's how long time-wasters have had you today, {lectures}. Close {app} and keep the rest of the day."
+    },
+    {
+      "id": "bluntWaste",
+      "tone": "blunt",
+      "needs": {
+        "wasteToday": 60
+      },
+      "title": "{wasteToday} minutes. Gone.",
+      "text": "You won't remember a single thing from {app} today. You will remember the work you didn't do."
+    },
+    {
+      "id": "here",
+      "needs": {
+        "minutesHere": 10
+      },
+      "title": "{minutesHere} minutes on {app}",
+      "text": "Was it worth {minutesHere} minutes? If not, the next ten won't be either."
+    },
+    {
+      "id": "bluntHere",
+      "tone": "blunt",
+      "needs": {
+        "minutesHere": 15
+      },
+      "title": "Still scrolling?",
+      "text": "{minutesHere} minutes on {app}. Nobody on there is thinking about you. Close it."
+    },
+    {
+      "id": "small",
+      "needs": {},
+      "title": "Still what you came for?",
+      "text": "Close {app} for ten minutes. If you still want it after, it'll still be there."
+    },
+    {
+      "id": "bluntAny",
+      "tone": "blunt",
+      "needs": {},
+      "title": "{app} again?",
+      "text": "This is exactly the habit you installed Mirror to break. Close it."
+    }
+  ]
+}

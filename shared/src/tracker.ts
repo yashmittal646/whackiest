@@ -1,8 +1,8 @@
-import type { DevicePacket } from "./packet.ts";
+import { WASTE_KINDS, type DevicePacket, type WasteKinds } from "./packet.ts";
 import { doomScore, isLateNight, scoreParts, spec, type Category, type ScoreInput, type ScoreParts } from "./score.ts";
 import { dayKey } from "./time.ts";
 
-export interface Day { screenMin: number; doomMin: number; lateNightMin: number; lateDoomMin: number; hourlyDoom: number[]; switches: number; nudges: number; slouchMin?: number; presenceMin?: number; breaks?: number; blinkSum?: number; blinkChecks?: number; faceChecks?: number; focusSum?: number; drowsyChecks?: number }
+export interface Day { screenMin: number; doomMin: number; lateNightMin: number; lateDoomMin: number; hourlyDoom: number[]; switches: number; nudges: number; slouchMin?: number; presenceMin?: number; breaks?: number; blinkSum?: number; blinkChecks?: number; faceChecks?: number; focusSum?: number; drowsyChecks?: number; restlessChecks?: number; smileChecks?: number; frownChecks?: number; exprChecks?: number; studyMin?: number; wasteMin?: number; wasteKinds?: WasteKinds; nudgeBack?: number; postureNudges?: number }
 export interface Track {
   days: Record<string, Day>;
   /** Switch counts for the last few minutes. No sites are kept. */
@@ -19,7 +19,8 @@ export interface Track {
   seat?: number;
   seen?: number;
 }
-export interface Tick { now: number; active: boolean; category: Category; switches: number; slouching: boolean | null }
+/** `kind`: what Mirror sorted this minute as (study, waste...), when the device knows it. */
+export interface Tick { now: number; active: boolean; category: Category; switches: number; slouching: boolean | null; kind?: "study" | "waste" | "news" | "other" }
 
 const KEEP_DAYS = 60;
 export const newDay = (): Day => ({ screenMin: 0, doomMin: 0, lateNightMin: 0, lateDoomMin: 0, hourlyDoom: new Array<number>(24).fill(0), switches: 0, nudges: 0 });
@@ -46,6 +47,12 @@ export function step(prev: Track, t: Tick): { track: Track; nudge: "doom" | "com
   const d = (s.days[key] ??= newDay());
   d.screenMin++;
   d.switches += t.switches;
+  if (t.kind === "study") d.studyMin = (d.studyMin ?? 0) + 1;
+  if (t.kind === "waste") {
+    d.wasteMin = (d.wasteMin ?? 0) + 1;
+    const k = t.category as keyof WasteKinds;
+    if ((WASTE_KINDS as readonly string[]).includes(k)) { d.wasteKinds ??= { shortVideo: 0, social: 0, video: 0, browse: 0, news: 0 }; d.wasteKinds[k]++; }
+  }
   if (late) d.lateNightMin++;
   if (doom) { d.doomMin++; d.hourlyDoom[hour]!++; if (late) d.lateDoomMin++; }
   for (const old of Object.keys(s.days).sort().slice(0, -KEEP_DAYS)) delete s.days[old];
@@ -60,6 +67,12 @@ export function step(prev: Track, t: Tick): { track: Track; nudge: "doom" | "com
 
 export function toPacket(date: string, d: Day, demo: boolean, generatedAt: number, device: DevicePacket["device"] = "laptop"): DevicePacket {
   // Face results stay on this laptop: they are not part of the shared packet.
-  const { nudges: _, blinkSum: _s, blinkChecks: _c, faceChecks: _f, focusSum: _o, drowsyChecks: _d, ...rest } = d;
-  return { v: 1, device, date, generatedAt, demo, ...rest, slouchMin: d.slouchMin ?? null, presenceMin: d.presenceMin ?? null, breaks: d.breaks ?? null, blinkPerMin: d.blinkChecks ? Math.round((d.blinkSum! / d.blinkChecks) * 10) / 10 : null, sleepMin: null };
+  const { screenMin, doomMin, lateNightMin, lateDoomMin, hourlyDoom, switches } = d;
+  const f = d.faceChecks ? { checks: d.faceChecks, drowsy: d.drowsyChecks ?? 0, restless: d.restlessChecks ?? 0, focus: Math.round(((d.focusSum ?? 0) / d.faceChecks) * 100),
+    smiling: d.exprChecks ? d.smileChecks ?? 0 : null, frowning: d.exprChecks ? d.frownChecks ?? 0 : null } : null;
+  return {
+    v: 1, device, date, generatedAt, demo, screenMin, doomMin, lateNightMin, lateDoomMin, hourlyDoom, switches,
+    slouchMin: d.slouchMin ?? null, presenceMin: d.presenceMin ?? null, breaks: d.breaks ?? null, blinkPerMin: d.blinkChecks ? Math.round((d.blinkSum! / d.blinkChecks) * 10) / 10 : null, sleepMin: null,
+    studyMin: d.studyMin ?? null, wasteMin: d.wasteMin ?? null, wasteKinds: d.wasteKinds ?? null, nudges: d.nudges, nudgeBack: Math.min(d.nudgeBack ?? 0, d.nudges), face: f, postureNudges: d.postureNudges ?? null,
+  };
 }

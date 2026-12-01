@@ -24,10 +24,34 @@ interface Native {
   sleepAllowed(): boolean;
   sleep(from: number, to: number): Promise<Asleep[]>;
   screen(from: number, to: number): Promise<ScreenOn[]>;
+  /** Times the phone was unlocked. */
+  unlocks(from: number, to: number): Promise<number[]>;
   setCloud(json: string): void;
   clearCloud(): void;
   cloudSession(): string | null;
   usage(from: number, to: number): Promise<Span[]>;
+  /** Per day: [scrolling nudges, nudges followed by a study app within 3 minutes]. */
+  nudgeLog(): string;
+  /** Minutes between automatic camera checks (0 = off, -1 = not chosen yet), and whether they wait for Mirror to be opened. */
+  cameraEvery(): number;
+  setCameraEvery(min: number): void;
+  cameraPaused(): boolean;
+  /** The latest automatic camera check as JSON {looks, faces, seconds}, once. */
+  takeLook(): string | null;
+  /** A nudge about you (posture, eyes, drowsiness): "Done" and "Not for an hour", which mutes that kind. */
+  card(kind: "posture" | "eyes" | "drowsy", title: string, text: string): boolean;
+  /** Quicker camera checks (every 30 s) until this time, while a slouch is being confirmed; 0 ends them. */
+  followCamera(until: number): void;
+  /** What nudges may mention: your daily limit, today's doom-scrolling (all devices) and last night's sleep. */
+  setNudgeFacts(json: string): void;
+  /** Whether Android lets Mirror keep running (no battery optimisation), and the screen to allow it. */
+  /** App names for packages (JSON list in, JSON map out), for the Teach Mirror screen only. */
+  appNames(pkgs: string): string;
+  batteryFree(): boolean;
+  openBatterySettings(): void;
+  /** Tough-love nudges: blunt words when wasting time. On unless switched off. */
+  bluntOn(): boolean;
+  setBlunt(on: boolean): void;
 }
 export const Native = requireNativeModule<Native>("MirrorNative");
 export interface Look { aspect: number; people: number; points: Point[] }

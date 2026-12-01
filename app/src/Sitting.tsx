@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PermissionsAndroid, Text, View } from "react-native";
 import Svg, { Circle, Line as SvgLine } from "react-native-svg";
 import { pose, reasons, smooth, usable, type Point, type Pose } from "@mirror/shared";
-import { saveSitting, type Sitting } from "./data";
+import { saveSitting, setAutoCamera, type Sitting } from "./data";
+import { lastAuto, type AutoResult } from "./autolook";
+import { Native } from "./native";
 import { PostureCamera, type Look } from "./native";
-import { Band, Button, C, Copy, F, Fine, Title } from "./ui";
+import { Band, Button, C, Copy, F, Fine, Row, Title, Toggle } from "./ui";
 
 type Job = { kind: "base" | "check"; looks: (Pose | null)[]; need: number };
 const BASE_LOOKS = 15, CHECK_LOOKS = 25; // about 6 and 10 seconds
@@ -13,9 +15,14 @@ const BASE_LOOKS = 15, CHECK_LOOKS = 25; // about 6 and 10 seconds
 export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; onSaved: (s: Sitting) => void; width: number }) {
   const [open, setOpen] = useState(false), [look, setLook] = useState<Look | null>(null), [error, setError] = useState(""), [left, setLeft] = useState(0);
   const job = useRef<Job | null>(null), recent = useRef<Pose[]>([]);
+  const [auto, setAuto] = useState(Math.max(0, Native.cameraEvery())), [autoLast, setAutoLast] = useState<AutoResult | null>(null);
+  useEffect(() => { void lastAuto().then(setAutoLast); const t = setInterval(() => void lastAuto().then(setAutoLast), 30000); return () => clearInterval(t); }, []);
+  const turnAuto = async (min: number) => { if (await setAutoCamera(min)) setAuto(min); else setError("Allow the camera and notifications for Mirror to check automatically."); };
   const base = usable(sitting.base) ? sitting.base : null, last = sitting.log.at(-1);
   const now = look && pose(look.points, look.aspect) ? smooth(recent.current) : null, why = now && base ? reasons(now, base) : [];
 
+  // A good posture saved before automatic checks existed: start them once, without asking again. Off stays off.
+  useEffect(() => { if (base && Native.cameraEvery() < 0) void turnAuto(1); }, [base !== null]);
   const start = async () => {
     setError("");
     if ((await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA!)) !== "granted") return setError("Allow the camera for Mirror in Android settings.");
@@ -32,7 +39,11 @@ export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; on
     setLeft(Math.ceil(((j.need - j.looks.length) * 0.4)));
     if (j.looks.length < j.need) return;
     job.current = null;
-    void saveSitting(j.kind, j.looks).then(onSaved, (e: Error) => setError(e.message));
+    void saveSitting(j.kind, j.looks).then((s) => {
+      onSaved(s);
+      // Your good posture is set once; from then on the phone checks by itself, like the laptop.
+      if (j.kind === "base" && Native.cameraEvery() <= 0) { void turnAuto(1); setOpen(false); setLook(null); }
+    }, (e: Error) => setError(e.message));
   };
 
   const h = look ? width / look.aspect : width * (4 / 3);
@@ -57,7 +68,7 @@ export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; on
             </Svg> : null}
           </View>
           <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.tall, fontSize: 34, lineHeight: 36, textTransform: "uppercase", color: why.length ? C.danger : C.ink }}>{status}</Text>
-          {!base ? <Copy>Back against the chair, shoulders relaxed, head straight above your shoulders. Keep the phone where it is for later checks.</Copy> : null}
+          {!base ? <Copy>Sit well: back against the chair, shoulders relaxed, head straight above your shoulders. Hold the phone the way you usually do, so later automatic checks compare like with like. You only do this once.</Copy> : null}
           <Button bg={C.ink} fg={C.white} title={base ? "Check for 10 seconds" : "This is my good posture"} disabled={busy || !now} onPress={() => run(base ? "check" : "base")} />
           {base ? <Button title="Set my good posture again" disabled={busy || !now} onPress={() => run("base")} /> : null}
           <Button title="Close the camera" onPress={() => { job.current = null; setOpen(false); setLook(null); }} />
@@ -65,12 +76,19 @@ export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; on
       ) : (
         <>
           {sitting.log.length > 1 ? <View accessible accessibilityLabel={`Slouching in recent checks: ${sitting.log.slice(-7).map((l) => `${l.slouch} percent`).join(", ")}`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, height: 126 }}>{sitting.log.slice(-7).map((l) => <View key={l.at} style={{ flex: 1, maxWidth: 44, justifyContent: "flex-end" }}><Copy style={{ fontSize: 13, textAlign: "center" }}>{`${l.slouch}%`}</Copy><View style={{ height: Math.max(3, l.slouch * 0.8), backgroundColor: C.ink }} /><Copy style={{ fontSize: 12, lineHeight: 18, textAlign: "center" }}>{`${new Date(l.at).getDate()}/${new Date(l.at).getMonth() + 1}`}</Copy></View>)}</View> : null}
-          {!last ? <Copy>Prop the phone up so it sees your head and shoulders.</Copy> : null}
-          <Button bg={C.ink} fg={C.white} title="Open the camera" onPress={() => void start()} />
+          {/* Say plainly whether a good posture is saved: without one, automatic checks can't judge posture. */}
+          {base ? <Copy>Good posture saved. Mirror compares every check with it.</Copy>
+            : <Copy style={{ fontFamily: F.strong }}>Set your good posture once: sit well, hold the phone the way you usually do, and Mirror compares every check with it.</Copy>}
+          <Button bg={C.ink} fg={C.white} title={base ? "Check it live" : "Set my good posture"} onPress={() => void start()} />
         </>
       )}
+      <Row last label="Check automatically" note={`${auto ? `About 8 seconds every ${auto === 1 ? "minute" : `${auto} minutes`} while the screen is on (20 seconds every 20 minutes, to count blinks). The green camera dot shows each time.` : "Off. Only when you open the camera here."}${base ? "" : " Until you set your good posture, it checks eyes and face only."}`}>
+        <Toggle label="Check automatically" on={auto > 0} onChange={(v) => void turnAuto(v ? 1 : 0)} />
+      </Row>
+      {auto > 0 && Native.cameraPaused() ? <Copy style={{ fontFamily: F.strong }}>Automatic checks restart the next time you open Mirror (Android only allows the camera to start from here).</Copy> : null}
+      {auto > 0 && autoLast ? <Fine>{`Last automatic check ${new Date(autoLast.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}: ${!autoLast.present ? "nobody in view" : autoLast.slouching === null ? "couldn't see your shoulders" : autoLast.slouching ? "slouching" : "sitting well"}${autoLast.drowsy ? ", looked drowsy" : ""}${autoLast.blinks !== null ? `, ${Math.round(autoLast.blinks)} blinks a minute` : ""}.`}</Fine> : null}
       {error ? <Copy style={{ fontFamily: F.strong, color: C.danger }}>{error}</Copy> : null}
-      <Fine>Camera only while open here. No pictures saved or sent. Not medical advice.</Fine>
+      <Fine>{auto > 0 ? "No pictures saved or sent: each check keeps only the results. Not medical advice." : "Camera only while open here. No pictures saved or sent. Not medical advice."}</Fine>
     </Band>
   );
 }

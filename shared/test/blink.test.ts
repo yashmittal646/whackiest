@@ -29,12 +29,12 @@ test("daily average is a valid packet", () => {
 });
 test("sitting time builds up, and a break or a gap clears it", () => {
   let t = newTrack(), n = now;
-  const go = (present: boolean, mins = 5) => { n += mins * 60000; t = addReading(t, n, { present, slouching: null }); };
-  for (let i = 0; i < 18; i++) go(true);
+  const go = (present: boolean, mins = 1) => { n += mins * 60000; t = addReading(t, n, { present, slouching: null }); };
+  for (let i = 0; i < 90; i++) go(true);
   assert.equal(t.seat, 90);
   go(false); assert.equal(t.seat, 90);
   go(false); assert.equal(t.seat, 0);
-  go(true); go(true, 40); assert.equal(t.seat, 5);
+  go(true); go(true, 40); assert.equal(t.seat, 1);
 });
 
 test("blinking much more than usual is noticed, and only when it lasts", () => {

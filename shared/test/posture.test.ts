@@ -32,9 +32,31 @@ test("shoulders out of view still judge the head", () => {
   assert.equal(judge(looks(body({ shoulders: false, down: 0.1 })), base).slouching, true);
   assert.equal(judge(looks(body({ shoulders: false })), base).slouching, false);
 });
-test("one glance down does not decide a burst", () => {
-  const mixed = [...looks(body(), 9), ...looks(body({ down: 0.1 }), 3)];
-  assert.equal(judge(mixed, base).slouching, false);
+test("one glance down does not decide a check; under 80% sure is unsure, not counted", () => {
+  // 10 of 12 frames fine (83%): sitting well. 9 of 12 (75%): not sure either way.
+  assert.equal(judge([...looks(body(), 10), ...looks(body({ down: 0.1 }), 2)], base).slouching, false);
+  assert.equal(judge([...looks(body(), 9), ...looks(body({ down: 0.1 }), 3)], base).slouching, null);
+  const bad = judge([...looks(body({ down: 0.1 }), 11), ...looks(body(), 1)], base);
+  assert.equal(bad.slouching, true);
+  assert.ok(bad.sure! >= 0.8 && bad.why!.length > 0);
+});
+test("a sure slouch starts a follow-up; the nudge needs three confirmations within three minutes", async () => {
+  const { postureStep, FOLLOW, nudgeDetail, postureText } = await import("@mirror/shared");
+  const slouch = { present: true, slouching: true, sure: 0.9, why: ["head lower"] }, fine = { present: true, slouching: false, sure: 0.95 }, unsure = { present: true, slouching: null };
+  let s = postureStep(null, slouch, 0);
+  assert.equal(s.nudge, null); assert.equal(s.follow!.hits, 1);
+  s = postureStep(s.follow, unsure, 30000);
+  assert.equal(s.follow!.hits, 1, "unsure changes nothing");
+  s = postureStep(s.follow, slouch, 60000);
+  assert.equal(s.nudge, null);
+  s = postureStep(s.follow, { ...slouch, why: ["leaning in"] }, 90000);
+  assert.ok(s.nudge && s.follow === null);
+  assert.deepEqual(nudgeDetail(s.nudge!, 90000, "phone"), { at: 90000, device: "phone", why: ["head lower", "leaning in"], checks: 3, sure: 90, overSec: 90 });
+  assert.match(postureText(s.nudge!.why), /head has dropped and you're leaning in/);
+  // Sitting well cancels; a follow-up that runs out without three confirmations ends quietly.
+  assert.equal(postureStep(postureStep(null, slouch, 0).follow, fine, 30000).follow, null);
+  const late = postureStep(postureStep(null, slouch, 0).follow, slouch, FOLLOW.forMs + 1);
+  assert.equal(late.nudge, null); assert.equal(late.follow!.hits, 1, "an expired follow-up starts again");
 });
 test("no face is unknown, not upright; old baselines are refused", () => {
   assert.deepEqual(judge(Array.from({ length: 12 }, () => ({ seen: true, pose: null })), base), { present: true, slouching: null });
@@ -50,7 +72,7 @@ test("posture totals: null until measured, breaks need five empty checks after p
   t = addReading(t, now, { present: true, slouching: true });
   for (let i = 0; i < 9; i++) t = addReading(t, now, { present: false, slouching: null });
   const p = day(t);
-  assert.deepEqual([p.slouchMin, p.presenceMin, p.breaks], [5, 5, 1]);
+  assert.deepEqual([p.slouchMin, p.presenceMin, p.breaks], [1, 1, 1]);
   assert.equal(validatePacket(p).ok, true);
 });
 test("bending the head down counts; a steady, level baseline is required", async () => {

@@ -69,6 +69,21 @@ export function samplePackets(now: number, count = 21): DevicePacket[] {
     laptop.blinkPerMin = Math.round((17 - laptop.doomMin / 25 + rnd() * 3) * 10) / 10;
     const phone = make("phone", { 8: 6, 13: 8, 18: 8, 21: 4, 22: 6, 23: 12 + 8 * heavy, 0: 14 + 34 * heavy, 1: 4 + 26 * heavy }, null);
     phone.sleepMin = 480 - Math.round(0.5 * (laptop.lateNightMin + phone.lateNightMin)) + pick(-22, 22);
+    // The newer counts, from their own generator so the older sample numbers stay exactly as they were.
+    let s2 = 7919 * (i + 1);
+    const r2 = () => { s2 = (Math.imul(s2, 1664525) + 1013904223) >>> 0; return s2 / 4294967296; };
+    const p2 = (a: number, b: number) => Math.round(a + r2() * (b - a));
+    for (const p of [laptop, phone]) {
+      const waste = Math.min(p.screenMin, p.doomMin + p2(10, 40)), study = Math.min(p.screenMin - waste, p.device === "laptop" ? p2(60, 180) : p2(5, 30));
+      const short = Math.round(waste * (p.device === "phone" ? 0.5 : 0.2)), social = Math.round(waste * 0.3), video = Math.round(waste * (p.device === "phone" ? 0.1 : 0.35)), browse = Math.round(waste * 0.05);
+      p.studyMin = study; p.wasteMin = waste;
+      p.wasteKinds = { shortVideo: short, social, video, browse, news: Math.max(0, waste - short - social - video - browse) };
+      p.nudges = p2(1, 6); p.nudgeBack = p2(0, p.nudges);
+      const checks = p.device === "laptop" ? p2(8, 20) : p2(20, 60);
+      p.face = { checks, drowsy: p2(0, Math.round(checks * (0.1 + 0.3 * heavy))), restless: p2(0, Math.round(checks * 0.3)), focus: p2(55, 90), smiling: p2(0, Math.round(checks * 0.3)), frowning: p2(0, Math.round(checks * 0.15)) };
+    }
+    phone.pickups = p2(45, 110); phone.firstUse = p2(180, 260); phone.lastUse = Math.min(1439, 1140 + Math.round(phone.lateNightMin * 1.5) + p2(0, 40));
+    phone.presenceMin = p2(60, 140); phone.slouchMin = Math.round(phone.presenceMin * (0.2 + 0.4 * heavy)); phone.breaks = 0;
     return [laptop, phone];
   }).flat();
 }

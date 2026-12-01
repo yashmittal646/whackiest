@@ -61,7 +61,7 @@ onState(async () => {
   if (!a) { if ($("linked").hidden === false || !views.some((v) => !$(v).hidden)) show(CONFIG.url ? "login" : "off"); return; }
   show("linked");
   $("who").textContent = a.session.email;
-  $("when").textContent = a.lastSync ? `Last synced ${new Date(a.lastSync).toLocaleTimeString()}` : "Not synced yet";
+  $("when").textContent = `${a.lastSync ? `Last synced ${new Date(a.lastSync).toLocaleTimeString()}` : "Not synced yet"}. Syncs by itself every 5 minutes and when you step away.`;
   $("problem").textContent = a.error;
   $("report").hidden = !REPORT_URL;
 });

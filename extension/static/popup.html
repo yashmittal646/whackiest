@@ -2,9 +2,12 @@
 <body class="popup"><p id="banner" hidden><b>Demo mode</b> <span id="demo-left"></span><br>Fast clock: 1 minute every 2 seconds. These aren't your real numbers. <button id="demo-stop" class="link">Stop demo</button></p>
 <header><h1>Mirror</h1><span id="time"></span></header>
 <div class="face"><div id="eye"></div><span id="score">0</span></div>
-<p id="status"></p><p id="doing"></p><p id="others" hidden></p><ul id="why"></ul>
+<p id="status"></p><p id="doing"></p>
+<div id="teach" hidden><span id="teach-q"></span><div class="teach-row"><button data-k="study">Study</button><button data-k="waste">Time-waster</button><button data-k="other">Neither</button></div><button id="teach-undo" class="link" hidden>Remove my rule</button></div><p id="others" hidden></p><ul id="why"></ul>
 <div class="stats"><div><b id="screen">0</b>screen min</div><div><b id="doom">0</b>doom min</div><div><b id="late">0</b>late min</div></div>
 <div class="buttons"><button id="share" class="primary">Connect devices and report</button><button id="intent">I'm here on purpose</button></div>
 <label class="alerts"><input id="alerts" type="checkbox"> Alert me 25 seconds after I switch to a time-waster</label>
+<label class="alerts"><input id="blunt" type="checkbox"> Tough-love nudges: blunt words when I'm wasting time</label>
+<label class="alerts"><input id="describe" type="checkbox"> On sites Mirror doesn't know, read the page's own description to sort it (never stored)</label>
 <footer><button id="privacy" class="link">Privacy and data</button><button id="posture" class="link">Posture</button><button id="demo" class="link">Start demo</button></footer>
 <script type="module" src="popup.js"></script></body></html>

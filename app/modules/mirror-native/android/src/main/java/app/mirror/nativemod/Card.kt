@@ -6,13 +6,14 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -30,27 +31,55 @@ object Card {
 
   fun allowed(c: Context) = Settings.canDrawOverlays(c)
 
-  private fun media(c: Context, code: Int) {
-    val audio = c.getSystemService(AudioManager::class.java)
-    audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-    audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+  /**
+   * While the card is up Mirror holds audio focus briefly, like a phone call does: whatever is actually playing
+   * pauses, and resumes by itself when the card goes. It used to send play/pause keys, but Android gives those
+   * to the last app with a media session, not the one on screen: Reels audio has none, so "on purpose" started
+   * Spotify instead.
+   */
+  private var focus: AudioFocusRequest? = null
+  private fun quiet(c: Context) {
+    if (focus != null) return
+    val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+      .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+      .setOnAudioFocusChangeListener { }
+      .build()
+    if (c.getSystemService(AudioManager::class.java).requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = req
+  }
+  private fun unquiet(c: Context) {
+    focus?.let { c.getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
+    focus = null
   }
 
   /** `back` is the study app to return to, if there was one. `onPurpose` pauses nudges. Returns false if not allowed. */
-  fun show(c: Context, title: String, text: String, back: String?, backName: String?, test: Boolean, onPurpose: () -> Unit): Boolean {
+  /** `care`: a nudge about you (posture, eyes); it gets "Done" and "Not for an hour" (which calls `care`). */
+  /** A button on a card with its own choices (asking how long you'll play, or time's up). */
+  class Choice(val label: String, val main: Boolean, val leaves: Boolean, val act: () -> Unit)
+
+  /** Each kind of nudge looks different, so you know what it's about before reading it. */
+  private class Look(val bg: String, val edge: String, val tag: String)
+  private val LOOKS = mapOf(
+    "scroll" to Look("#FFD447", "#FF4A26", "SCROLLING"),
+    "posture" to Look("#BFECCB", "#1E7A4A", "POSTURE"),
+    "eyes" to Look("#D6DCFF", "#2536E8", "EYES"),
+    "game" to Look("#E6D9FF", "#6B2FD9", "GAME TIME"),
+    "timeup" to Look("#FFC4B5", "#B81F05", "TIME'S UP"),
+  )
+
+  fun show(c: Context, title: String, text: String, back: String?, backName: String?, test: Boolean, care: (() -> Unit)? = null, choices: List<Choice>? = null, look: String = "scroll", onPurpose: () -> Unit): Boolean {
     if (!allowed(c)) return false
     main.post {
       hide(c)
       val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), c.resources.displayMetrics).toInt() }
       val ink = Color.parseColor("#17101F")
-      val playing = c.getSystemService(AudioManager::class.java).isMusicActive
-      if (playing) media(c, KeyEvent.KEYCODE_MEDIA_PAUSE)
+      val style = LOOKS[look] ?: LOOKS["scroll"]!!
+      quiet(c)
       val wm = c.getSystemService(WindowManager::class.java)
       val dim = FrameLayout(c).apply { setBackgroundColor(Color.parseColor("#C717101F")) }
       val card = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(24), dp(24), dp(24), dp(22))
-        background = GradientDrawable().apply { setColor(Color.parseColor("#FFD447")); setStroke(dp(4), Color.parseColor("#FF4A26")) }
+        background = GradientDrawable().apply { setColor(Color.parseColor(style.bg)); setStroke(dp(4), Color.parseColor(style.edge)) }
         elevation = dp(12).toFloat()
       }
       fun text(s: String, size: Float, bold: Boolean, bottom: Int) = TextView(c).apply {
@@ -58,21 +87,30 @@ object Card {
         typeface = if (bold) Typeface.create("sans-serif-black", Typeface.BOLD) else Typeface.DEFAULT
         setPadding(0, 0, 0, dp(bottom))
       }
-      card.addView(text(if (test) "MIRROR (TEST)" else "MIRROR", 12f, true, 10).apply { letterSpacing = 0.15f })
+      card.addView(text("MIRROR · ${style.tag}${if (test) " (TEST)" else ""}", 12f, true, 10).apply { letterSpacing = 0.15f })
       card.addView(text(title.uppercase(), 34f, true, 10).apply { setLineSpacing(0f, 0.9f) })
       card.addView(text(text, 17f, false, 20))
-      fun button(label: String, filled: Boolean, act: () -> Unit) = Button(c).apply {
+      // Leaving the app: give the sound back only once it is off screen, so its audio doesn't blip.
+      fun button(label: String, filled: Boolean, leaves: Boolean = true, act: () -> Unit) = Button(c).apply {
         this.text = label; isAllCaps = false; setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f); typeface = Typeface.DEFAULT_BOLD
         setTextColor(if (filled) Color.WHITE else ink)
         background = GradientDrawable().apply { setColor(if (filled) ink else Color.TRANSPARENT); setStroke(dp(3), ink) }
-        setOnClickListener { hide(c); act() }
+        setOnClickListener { if (leaves) { act(); hide(c, 1200) } else { hide(c); act() } }
         card.addView(this, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(10) })
       }
       val home = { c.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-      val open = back?.let { c.packageManager.getLaunchIntentForPackage(it) }
-      if (open != null) button("Back to ${backName ?: "studying"}", true) { c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-      button("Close this app", open == null) { home() }
-      button("I'm here on purpose", false) { onPurpose(); if (playing) media(c, KeyEvent.KEYCODE_MEDIA_PLAY) }
+      if (choices != null) {
+        for (ch in choices) button(ch.label, ch.main, leaves = ch.leaves) { ch.act() }
+      } else if (care != null) {
+        button("Done", true, leaves = false) { }
+        button("Not for an hour", false, leaves = false) { care() }
+      } else {
+        // Brings the study app back the way its icon does: to where you left it, not a fresh start.
+        val open = back?.let { c.packageManager.getLaunchIntentForPackage(it) }
+        if (open != null) button("Back to ${backName ?: "studying"}", true) { c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
+        button("Close this app", open == null) { home() }
+        button("I'm here on purpose", false, leaves = false) { onPurpose() }
+      }
       dim.addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { setMargins(dp(20), 0, dp(20), 0) })
       card.scaleX = 0.7f; card.scaleY = 0.7f; card.alpha = 0f
       card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320).start()
@@ -85,7 +123,10 @@ object Card {
     return true
   }
 
-  fun hide(c: Context) {
+  fun goHome(c: Context) = c.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+  fun hide(c: Context, soundAfterMs: Long = 0) {
+    if (soundAfterMs > 0) main.postDelayed({ if (shown == null) unquiet(c) }, soundAfterMs) else unquiet(c)
     shown?.let { v -> try { c.getSystemService(WindowManager::class.java).removeView(v) } catch (_: Exception) {} }
     shown = null
   }

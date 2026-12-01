@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { PermissionsAndroid, Text, View } from "react-native";
 import Storage from "expo-sqlite/kv-store";
 import { BLINK_SEC, blinkRate, blinkTrend, describe, faceFrame, faceState, type EyeFrame, type FaceFrame, type FaceState, type Point } from "@mirror/shared";
+import { recordFace } from "./data";
 import { PostureCamera, type FaceLook } from "./native";
 import { Band, Button, C, Copy, F, Fine, Row, Title, Toggle } from "./ui";
 
@@ -35,6 +36,7 @@ export function FaceCheck({ width }: { width: number }) {
       setResult(r);
       void Storage.setItemAsync("blinks", JSON.stringify(history));
       void Storage.setItemAsync("face", JSON.stringify(r));
+      void recordFace(state, blinks);
     });
   };
   const look = (l: FaceLook) => {

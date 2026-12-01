@@ -4,10 +4,10 @@ import { wordlist } from "@scure/bip39/wordlists/english.js";
  * A random 256-bit data key encrypts every record. The recovery phrase only wraps that key,
  * so the phrase can be changed or lengthened later without re-encrypting records.
  *
- * SECURITY: each word adds 11 bits. 2 words (22 bits) can be guessed offline by whoever holds
- * the database. Use 6 before real users, and do not claim "we can't read it" until then.
+ * SECURITY: each word adds 11 bits. Six words (66 bits) are far beyond guessing even for whoever holds
+ * the database. Accounts made with the old two-word phrases can switch with "Change your recovery words".
  */
-export const PHRASE_WORDS = 2;
+export const PHRASE_WORDS = 6;
 const ITERATIONS = 600_000;
 
 export interface Vault { salt: string; iterations: number; wrapped: string }
@@ -53,6 +53,14 @@ export async function createVault(userId: string, phrase: string): Promise<{ vau
   const wrapped = await seal(await wrapKey(phrase, params), raw, `vault:${userId}`);
   return { vault: { ...params, wrapped }, key: toB64(raw) };
 }
+
+/** Locks the same data key with new recovery words, so every record stays readable. */
+export async function rewrapVault(userId: string, key: string, phrase: string): Promise<Vault> {
+  const params = { salt: toB64(random(16)), iterations: ITERATIONS };
+  return { ...params, wrapped: await seal(await wrapKey(phrase, params), fromB64(key), `vault:${userId}`) };
+}
+/** Changed recovery words are always six words. */
+export const STRONG_WORDS = 6;
 
 /** Throws if the phrase is wrong. */
 export async function openVault(userId: string, vault: Vault, phrase: string): Promise<string> {

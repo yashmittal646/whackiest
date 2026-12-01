@@ -25,7 +25,7 @@ test("a missing device is unknown, not zero", () => {
   // Sleep insights need the phone; the laptop-only slouch insight may remain.
   assert.deepEqual(r.insights.map((i) => i.id).filter((id) => id !== "slouch-doom"), []);
 });
-test("phrase shape", () => assert.match(newPhrase(), /^[a-z]+-[a-z]+$/));
+test("phrase shape: six words by default", () => assert.match(newPhrase(), /^[a-z]+(-[a-z]+){5}$/));
 
 test("records are bound to user and id", async () => {
   const key = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));

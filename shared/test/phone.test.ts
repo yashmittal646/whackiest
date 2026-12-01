@@ -33,8 +33,15 @@ test("phone apps: study, time-wasters, and YouTube only by the playing title", a
   assert.equal(k("com.netflix.mediaclient"), "waste/Netflix");
   assert.equal(k("com.google.android.youtube"), "other/YouTube");
   assert.equal(k("com.google.android.youtube", "Thermodynamics Lecture 3 | JEE"), "study/Learning on YouTube");
-  assert.equal(k("com.google.android.youtube", "Best fails 2026"), "waste/Watching YouTube");
+  assert.equal(k("com.google.android.youtube", "Best fails 2026"), "waste/YouTube: entertainment");
   assert.equal(k("com.android.chrome"), "other/");
   const m = 60000;
   assert.deepEqual(kindMinutes([{ pkg: "com.adobe.reader", start: 0, end: 30 * m }, { pkg: "com.snapchat.android", start: 30 * m, end: 45 * m }, { pkg: "x", start: 45 * m, end: 50 * m }], 0, 40 * m), { study: 30, waste: 10 });
+});
+
+test("your corrections win on the phone", async () => {
+  const { phoneActivity } = await import("@mirror/shared");
+  assert.equal(phoneActivity("com.instagram.android", null, { "com.instagram.android": "study" }).kind, "study");
+  assert.equal(phoneActivity("com.example.notes", null, { "com.example.notes": "waste" }).kind, "waste");
+  assert.equal(phoneActivity("com.instagram.android").kind, "waste");
 });

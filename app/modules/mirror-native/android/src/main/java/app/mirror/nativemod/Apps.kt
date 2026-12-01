@@ -5,17 +5,34 @@ import org.json.JSONObject
 data class Act(val kind: String, val label: String)
 
 /** The same sorting as phoneActivity in shared/src/phone.ts, from shared/phone-apps.json. */
-class Apps(private val phone: JSONObject, private val categories: JSONObject) {
+class Apps(private val phone: JSONObject, private val categories: JSONObject, private val rules: JSONObject = JSONObject()) {
   private val study = phone.getJSONObject("study")
   private val names = phone.getJSONObject("names")
-  private val words = Regex(phone.getString("studyWords"), RegexOption.IGNORE_CASE)
+  private val studyWords = Regex(phone.getString("studyWords"), RegexOption.IGNORE_CASE)
+  private val topicWords = Regex(phone.getString("topicWords"), RegexOption.IGNORE_CASE)
+  private val wasteWords = Regex(phone.getString("wasteWords"), RegexOption.IGNORE_CASE)
   val videoApp: String = phone.getString("videoApp")
 
+  /** Same as judgeTitle in shared/src/activity.ts: "study", "waste" or "unsure". */
+  fun judge(title: String, boost: Boolean = false): String {
+    if (studyWords.containsMatchIn(title)) return "study"
+    if (wasteWords.containsMatchIn(title)) return "waste"
+    val topics = topicWords.findAll(title).map { it.value.lowercase() }.toSet().size
+    return if (topics >= 2 || (topics == 1 && boost)) "study" else "unsure"
+  }
+
   fun kind(pkg: String, title: String?): Act {
+    // Your corrections win (made in the app's Teach Mirror screen).
+    if (rules.has(pkg)) return Act(rules.getString(pkg), "${names.optString(pkg).ifEmpty { study.optString(pkg).ifEmpty { "This app" } }} (your rule)")
     if (study.has(pkg)) return Act("study", "Studying: ${study.getString(pkg)}")
     if (pkg == videoApp) {
       if (title == null) return Act("other", "YouTube")
-      return if (words.containsMatchIn(title)) Act("study", "Learning on YouTube") else Act("waste", "Watching YouTube")
+      // Only the title is visible on the phone, and unsure is not study.
+      return when (judge(title)) {
+        "study" -> Act("study", "Learning on YouTube")
+        "waste" -> Act("waste", "YouTube: entertainment")
+        else -> Act("waste", "Watching YouTube")
+      }
     }
     val category = categories.optString(pkg, "neutral")
     if (category == "neutral") return Act("other", "")

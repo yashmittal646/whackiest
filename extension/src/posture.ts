@@ -2,7 +2,8 @@ import { reasons, shift, smooth, typical, unsteady, type Point, type Pose, type 
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { explain, look, openCamera, poseModel } from "./camera.ts";
 import { $, onState } from "./dom.ts";
-import { loadPosture, send } from "./store.ts";
+import { clock, current, load, loadPosture, send } from "./store.ts";
+import { dayKey, type PostureNudge } from "@mirror/shared";
 
 const video = $<HTMLVideoElement>("v"), canvas = $<HTMLCanvasElement>("dots"), start = $<HTMLButtonElement>("start"), save = $<HTMLButtonElement>("save");
 const strict = $<HTMLSelectElement>("strict");
@@ -40,8 +41,9 @@ function tick(): void {
   }
 }
 
+let redoing = false;
 function stop(): void {
-  recent = [];
+  recent = []; redoing = false; $("redo").hidden = true;
   clearInterval(timer); close?.(); close = null; model?.close(); model = null; saving = null;
   $("cam").hidden = $("how").hidden = save.hidden = $("hide").hidden = true;
   start.hidden = false;
@@ -53,7 +55,9 @@ start.onclick = async () => {
   try {
     close = await openCamera(video);
     model = await poseModel();
-    $("cam").hidden = $("how").hidden = save.hidden = $("hide").hidden = false;
+    $("cam").hidden = $("how").hidden = $("hide").hidden = false;
+    save.hidden = !!base && !redoing;
+    $("redo").hidden = !base;
     start.hidden = true;
     timer = setInterval(tick, 400) as unknown as number;
   } catch (e) { $("error").textContent = explain(e); stop(); }
@@ -69,11 +73,12 @@ save.onclick = async () => {
   saving = null;
   const problem = unsteady(got), b = problem ? null : typical(got);
   if (!b) $("error").textContent = problem!;
-  else { await send({ cmd: "posture-on", base: b }); base = b; }
+  else { await send({ cmd: "posture-on", base: b }); base = b; redoing = false; save.hidden = true; }
   save.disabled = false;
   save.textContent = "This is my good posture";
 };
 $("hide").onclick = stop;
+$("redo").onclick = () => { redoing = true; save.hidden = false; $("redo").hidden = true; };
 $("stop").onclick = () => void send({ cmd: "posture-off" });
 strict.onchange = () => void send({ cmd: strict.value as Strictness });
 const blink = $<HTMLInputElement>("blink");
@@ -89,7 +94,10 @@ onState(async () => {
   base = p.base;
   strict.value = p.strict ?? "normal";
   $("stop").hidden = !p.base;
-  start.textContent = p.base ? "Check it live" : "Turn on the camera";
+  // Already set up: the live view is for looking, not for setting the posture again (that's a separate link).
+  start.textContent = p.base ? "See what the camera sees" : "Turn on the camera";
+  if (p.base && !redoing) save.hidden = true;
+  $("redo").hidden = !p.base || $("cam").hidden || redoing;
   $("eyes").hidden = !p.base;
   blink.checked = !!p.blink;
   expr.checked = !!p.expressions;
@@ -98,4 +106,18 @@ onState(async () => {
   $("state").textContent = p.old ? "Mirror now measures posture differently. Please set your good posture again."
     : !p.base ? "Posture is off." : p.error ? p.error : !r ? "Posture is on. The first check happens within a minute."
     : `Last check ${new Date(r.at).toLocaleTimeString()}: ${!r.present ? "nobody at the desk" : r.slouching === null ? "couldn't see your face clearly" : r.slouching ? "slouching" : "sitting well"}.`;
+});
+
+// Posture nudges: today's count, and the details of recent ones (kept in this browser only).
+onState(async () => {
+  const p = await loadPosture(), s = await load(), today = current(s).days[dayKey(clock(s))];
+  const log = (((await chrome.storage.local.get("postureLog")).postureLog as PostureNudge[] | undefined) ?? []).slice(-10).reverse();
+  $("nudged").hidden = !p.base;
+  const n = today?.postureNudges ?? 0;
+  $("pn-count").textContent = `${n} posture nudge${n === 1 ? "" : "s"} today.${p.follow && Date.now() <= p.follow.until ? ` Checking again every 30 seconds: slouching seen ${p.follow.hits} of 3 times.` : ""}`;
+  $("pn-log").replaceChildren(...log.map((x) => {
+    const li = document.createElement("li");
+    li.textContent = `${new Date(x.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}: ${x.why.join(", ") || "slouching"}. Confirmed by ${x.checks} checks over ${Math.round(x.overSec / 6) / 10} min, ${x.sure}% sure.`;
+    return li;
+  }));
 });

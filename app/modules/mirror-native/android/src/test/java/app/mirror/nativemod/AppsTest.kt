@@ -21,7 +21,16 @@ class AppsTest {
     assertEquals(Act("news", "A feed"), a.kind("com.ndtv.india", null))
     assertEquals(Act("other", "YouTube"), a.kind("com.google.android.youtube", null))
     assertEquals(Act("study", "Learning on YouTube"), a.kind("com.google.android.youtube", "Thermodynamics Lecture 3 | JEE"))
-    assertEquals(Act("waste", "Watching YouTube"), a.kind("com.google.android.youtube", "Best fails 2026"))
+    assertEquals(Act("waste", "YouTube: entertainment"), a.kind("com.google.android.youtube", "Best fails 2026"))
     assertEquals(Act("other", ""), a.kind("com.android.chrome", null))
+  }
+
+  /** The same examples the TypeScript rules are tested on, from shared/judge-vectors.json. */
+  @Test fun judgesLikeTheLaptop() {
+    val v = JSONObject(shared("judge-vectors.json"))
+    val titles = v.getJSONArray("titles")
+    for (i in 0 until titles.length()) { val t = titles.getJSONArray(i); assertEquals(t.getString(0), t.getString(1), a.judge(t.getString(0))) }
+    val phone = v.getJSONArray("phone")
+    for (i in 0 until phone.length()) { val t = phone.getJSONArray(i); assertEquals(t.getString(0), Act(t.getString(1), t.getString(2)), a.kind("com.google.android.youtube", t.getString(0))) }
   }
 }

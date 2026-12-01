@@ -49,6 +49,9 @@ onState(async () => {
   $("time").textContent = new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 });
 
+// Tough love: on unless switched off.
+void chrome.storage.local.get("blunt").then(({ blunt }) => { $<HTMLInputElement>("blunt").checked = blunt !== false; });
+$<HTMLInputElement>("blunt").onchange = (e) => void chrome.storage.local.set({ blunt: (e.target as HTMLInputElement).checked });
 $<HTMLInputElement>("alerts").onchange = (e) => void send({ cmd: (e.target as HTMLInputElement).checked ? "alerts-on" : "alerts-off" });
 $("demo-stop").onclick = () => void send({ cmd: "demo-off" });
 void chrome.storage.local.get("account").then(({ account }) => { const a = account as { lastSync: number } | undefined; if (a && Date.now() - a.lastSync > 2 * 60000) void send({ cmd: "sync" }); });
@@ -63,3 +66,33 @@ $("demo").onclick = async () => { await send({ cmd: (await load()).demo ? "demo-
 $("share").onclick = () => void chrome.tabs.create({ url: "account.html" });
 $("posture").onclick = () => void chrome.tabs.create({ url: "posture.html" });
 $("privacy").onclick = () => void chrome.tabs.create({ url: "privacy.html" });
+// Shown once after this browser was removed from the account on the website.
+void chrome.storage.local.get("removedNotice").then(({ removedNotice }) => {
+  if (typeof removedNotice !== "string") return;
+  const p = Object.assign(document.createElement("p"), { textContent: removedNotice, className: "removed" });
+  p.setAttribute("role", "alert");
+  document.body.prepend(p);
+  void chrome.storage.local.remove("removedNotice");
+});
+
+// "Mirror got this wrong": your own rule for this site or YouTube channel, kept in this browser only.
+async function teach(): Promise<void> {
+  const r = (await chrome.runtime.sendMessage({ cmd: "rule-target" })) as { target: { type: "site" | "channel"; key: string } | null; kind: string | null } | undefined;
+  $("teach").hidden = !r?.target;
+  if (!r?.target) return;
+  const what = r.target.type === "channel" ? "this YouTube channel" : r.target.key;
+  $("teach-q").textContent = r.kind ? `Your rule for ${what}:` : `Wrong? Tell Mirror what ${what} is:`;
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#teach button[data-k]")) {
+    b.setAttribute("aria-pressed", String(b.dataset.k === r.kind));
+    b.onclick = () => void chrome.runtime.sendMessage({ cmd: "rule", kind: b.dataset.k }).then(teach);
+  }
+  $("teach-undo").hidden = !r.kind;
+  $("teach-undo").onclick = () => void chrome.runtime.sendMessage({ cmd: "rule", kind: null }).then(teach);
+}
+void teach();
+
+// Reading unknown pages' descriptions needs Chrome's permission for all sites, asked for only when you switch it on.
+const ANY_SITE = { origins: ["https://*/*", "http://*/*"] };
+const describe_ = $<HTMLInputElement>("describe");
+void chrome.permissions.contains(ANY_SITE).then((on) => { describe_.checked = on; });
+describe_.onchange = () => void (describe_.checked ? chrome.permissions.request(ANY_SITE) : chrome.permissions.remove(ANY_SITE).then(() => false)).then((on) => { describe_.checked = on; });

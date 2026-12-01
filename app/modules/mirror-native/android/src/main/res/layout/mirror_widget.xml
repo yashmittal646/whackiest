@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mirror's home-screen widget: today's minutes on time-wasters, and studying. Filled in by MirrorWidget.kt. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="14dp" android:background="@drawable/mirror_widget_bg">
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MIRROR · TODAY"
+      android:textColor="#17101F" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12" />
+  <TextView android:id="@+id/widget_waste" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="–"
+      android:textColor="#17101F" android:textSize="40sp" android:textStyle="bold" android:includeFontPadding="false" />
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="min on time-wasters"
+      android:textColor="#17101F" android:textSize="13sp" android:textStyle="bold" />
+  <TextView android:id="@+id/widget_study" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text=""
+      android:textColor="#17101F" android:textSize="12sp" android:layout_marginTop="4dp" />
+</LinearLayout>

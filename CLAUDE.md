@@ -43,6 +43,36 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   (shared/src/phonesleep.ts), not from Samsung Health ("not all phones are Samsung"). Health Connect is an
   opt-in "use a watch's sleep" setting; typed corrections win. Caveat to keep stating: it measures time
   away from the phone, and late phone use shortens it mechanically.
+- 2026-11-29, user asked for stricter study/waste rules: shared/src/activity.ts judges titles with study words
+  (enough alone), topic words (two needed, or one plus Education/long video) and entertainment words; unsure = not study.
+  Word lists live in shared/phone-apps.json; Kotlin Apps.kt must match shared/judge-vectors.json. Study counts only with
+  input in the last 90 s (videos excepted). Exception to "sites are never stored": the user's own corrections (site
+  hostname or YouTube channel id) are kept locally in the extension, never uploaded; "Forget my corrections" and wipe clear them.
+- 2026-11-29, user's request: on sites the lists don't know, the extension may read the page's meta description,
+  og:type and JSON-LD @type (judgePage in activity.ts). Opt-in popup switch = optional host permission https://*/*.
+  In memory per tab only. Nudge cards stay limited to the manifest's fixed host list (cardSite), whatever is granted.
+- 2026-11-29, auto sync everywhere: 5-minute interval (syncplan.ts) plus moments (Chrome start, screen lock; PC
+  lock/sleep/resume; website refreshes on tab return and every 5 min). Phone: WatchService starts SyncTask.kt
+  (HeadlessJsTaskService running app/src/background.ts) every 15 min while in use and on screen off; Restart.kt
+  restarts the watcher after reboot/update.
+- 2026-11-30, user's choices: camera checks every 1 minute on laptop (posture; eyes/face stay every 20 min) and on the
+  phone (WatchService + CameraCheck.kt, camera foreground-service type, ~8 s per check, 20 s every 20 min for blinks,
+  judged in JS by app/src/autolook.ts). Replaces "phone camera is session-only". Good posture is set once per device.
+  Face results (states AND expressions) now sync as daily counts in the packet's optional `face` field; this replaces
+  "face results stay on the laptop". Packets gained optional fields (study/waste, waste kinds, pickups, first/last use,
+  nudges, face); report numbers live in shared/src/summary.ts.
+- 2026-12-01, user's rules for posture nudges (shared/src/posture.ts judge + postureStep): a check counts only when
+  >=80% of clear frames agree (else "unsure", not counted); a sure slouch triggers checks every 30 s for up to 3 min and
+  the nudge needs 3 confirmations (a sure "sitting well" cancels). Nudges counted per day (packet `postureNudges`);
+  details (time, reasons, checks, % sure) stay on the device. Posture/eyes/drowsy cards: "Done" / "Not for an hour".
+- 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
+  "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
+  "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";
+  reopening within 30 min says time's up again. Streaming apps: "I'm here on purpose" lasts 60 min instead of 20.
+- 2026-12-01, user's request: scrolling nudges are worded from the user's own data (shared/nudge-lines.json +
+  nudgetext.ts; phone copy NudgeText.kt, parity via nudge-vectors.json): previous study run, minutes on this app, waste
+  today, daily limit, late hour + last night's sleep, other devices. Strongest fitting line first, rotating among the top
+  three by nudges today. Facts only, never shaming.
 - Phone usage: UsageStats + foreground service instead of AccessibilityService.
 - Package names cannot identify YouTube Shorts; do not claim it.
 - Blink bursts at ~30 fps, not 12. Use expo-camera, not expo-barcode-scanner.
@@ -50,8 +80,8 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
 ## Sync decisions (2026-11-24)
 - Supabase + a report website (`web/`). Records are end-to-end encrypted in `shared/src/vault.ts`.
 - Network code only in `shared/src/cloud.ts`; `dev/config.mjs` fails the build otherwise.
-- Recovery phrase is 2 words at the user's request "as of now". Too weak for real users: raise
-  `PHRASE_WORDS` to 6 first, and do not claim "even we can't read it" until then.
+- Recovery phrase: 6 words for new accounts since 2026-11-29 (was 2 "as of now"). Old accounts switch via
+  "Change your recovery words" on the website (needs the vault update policy in supabase/schema.sql).
 - Phone joins by QR pairing from the laptop (key transfer), words as recovery. Not built yet.
 - QR/file packet transfer stays as a hidden backup. Android app is to be started now.
 - Laptop stores daily totals only; sites are never stored. Days run 04:00 to 04:00.

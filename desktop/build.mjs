@@ -12,7 +12,7 @@ await mkdir(here("dist"), { recursive: true });
 const node = { bundle: true, platform: "node", format: "cjs", target: "node22", external: ["electron"], legalComments: "none", define: c.define };
 await build({ ...node, entryPoints: [here("src/main.ts")], outfile: here("dist/main.cjs") });
 await build({ ...node, entryPoints: [here("src/preload.ts")], outfile: here("dist/preload.cjs") });
-await build({ entryPoints: [here("src/widget.ts"), here("src/card.ts")], outdir: here("dist"), bundle: true, format: "iife", target: "chrome130", legalComments: "none" });
+await build({ entryPoints: [here("src/widget.ts"), here("src/app.ts"), here("src/card.ts")], outdir: here("dist"), bundle: true, format: "iife", target: "chrome130", legalComments: "none" });
 await cp(here("static"), here("dist"), { recursive: true });
 await cp(here("src/watch.ps1"), here("dist/watch.ps1"));
 await cp(here("build-res/tray.png"), here("dist/icon.png"));

@@ -1,6 +1,8 @@
 // Drawn into a time-wasting page by the background, with chrome.scripting. It must not use anything from
 // outside this function: it is copied into the page on its own. It reads nothing from the page.
-export interface Card { title: string; text: string; back: boolean; demo: boolean }
+/** `care`: a nudge about you (posture, eyes, drowsiness), named so "Not for an hour" mutes that kind. */
+/** `look`: scroll, posture, eyes, game or timeup, each with its own colours and label. */
+export interface Card { title: string; text: string; back: boolean; demo: boolean; care?: string; look?: string; buttons?: { label: string; action: string; main?: boolean; resume?: boolean }[] }
 
 export function showCard(card: Card): void {
   document.getElementById("mirror-nudge-card")?.remove();
@@ -27,7 +29,11 @@ export function showCard(card: Card): void {
   <div class="back" role="alertdialog" aria-modal="true" aria-labelledby="t" aria-describedby="d">
     <div class="card"><p class="tag"></p><h1 id="t"></h1><p class="text" id="d"></p><div class="buttons"></div></div>
   </div>`;
-  root.querySelector(".tag")!.textContent = card.demo ? "Mirror (demo)" : "Mirror";
+  const looks: Record<string, [string, string, string]> = { scroll: ["#ffd447", "#ff4a26", "Scrolling"], posture: ["#bfeccb", "#1e7a4a", "Posture"], eyes: ["#d6dcff", "#2536e8", "Eyes"], game: ["#e6d9ff", "#6b2fd9", "Game time"], timeup: ["#ffc4b5", "#b81f05", "Time's up"] };
+  const [bg, edge, tag] = looks[card.look ?? (card.care ? (card.care === "posture" || card.care === "stand" ? "posture" : "eyes") : "scroll")] ?? looks.scroll!;
+  const box = root.querySelector<HTMLElement>(".card")!;
+  box.style.background = bg; box.style.boxShadow = `12px 12px 0 ${edge}`;
+  root.querySelector(".tag")!.textContent = `Mirror · ${tag}${card.demo ? " (demo)" : ""}`;
   root.querySelector("h1")!.textContent = card.title;
   root.querySelector(".text")!.textContent = card.text;
   const done = (action: string, resume: boolean) => {
@@ -43,6 +49,21 @@ export function showCard(card: Card): void {
     root.querySelector(".buttons")!.append(b);
     return b;
   };
+  // Posture, eyes and drowsiness are about you, not the page: no "close this tab" or "on purpose" for those.
+  // Asking how long you'll play, or saying time's up: the buttons come with the card.
+  if (card.buttons) {
+    const made = card.buttons.map((b) => add(b.label, b.action, !!b.main, !!b.resume));
+    document.documentElement.append(host);
+    (made.find((_, i) => card.buttons![i]!.main) ?? made[0])?.focus();
+    return;
+  }
+  if (card.care) {
+    const ok = add("Done", "done", true, true);
+    add("Not for an hour", `mute:${card.care}`, false, true);
+    document.documentElement.append(host);
+    ok.focus();
+    return;
+  }
   const first = card.back ? add("Back to studying", "back", true) : add("Close this tab", "close", true);
   if (card.back) add("Close this tab", "close");
   add("I'm here on purpose", "purpose", false, true);
