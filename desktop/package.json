@@ -1,6 +1,6 @@
 {
   "name": "@mirror/desktop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Mirror for the whole Windows desktop: every app and browser, not just Chrome.",
   "main": "dist/main.cjs",

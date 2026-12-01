@@ -64,8 +64,7 @@ const hm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m
 const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString([], { weekday: "long" });
 function week(s: State): void {
   const w = s.week;
-  $("week").hidden = !w;
-  if (!w) return;
+  if (!w) { $("week-sub").textContent = "Your week appears here after a day of using this computer with Mirror running."; $("week-tiles").replaceChildren(); $("week-days").textContent = ""; return; }
   $("week-sub").textContent = `${w.all ? "All your devices" : "This computer"}, last ${w.days} day${w.days === 1 ? "" : "s"}.${w.all ? "" : " Sign in to include your phone and laptop."}`;
   const tile = (v: string, label: string) => { const d = document.createElement("div"), b = document.createElement("b"); b.textContent = v; d.append(b, label); return d; };
   $("week-tiles").replaceChildren(tile(hm(w.wastePerDay), "on time-wasters a day"), tile(hm(w.studyPerDay), "studying a day"), tile(hm(w.screenPerDay), "on screens a day"), tile(`${w.under}/${w.days}`, "days within your limit"));
@@ -109,10 +108,20 @@ $<HTMLFormElement>("signin").onsubmit = (e) => {
     $<HTMLInputElement>("words").value = "";
   });
 };
-// The side menu marks the section you're looking at.
+// One page at a time: the side menu opens a page instead of scrolling to it.
 const links = [...document.querySelectorAll<HTMLAnchorElement>(".side a")];
-const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) for (const a of links) a.classList.toggle("on", a.hash === `#${e.target.id}`); }, { root: document.querySelector(".pages"), rootMargin: "-30% 0px -65% 0px" });
-for (const s of document.querySelectorAll(".page-sec")) io.observe(s);
-// The last section can't scroll up to the marker line, so the bottom of the page marks it.
 const pages = document.querySelector<HTMLElement>(".pages")!;
-pages.addEventListener("scroll", () => { if (pages.scrollTop + pages.clientHeight >= pages.scrollHeight - 4) for (const a of links) a.classList.toggle("on", a === links[links.length - 1]); }, { passive: true });
+function openPage(id: string): void {
+  if (!document.getElementById(id)?.classList.contains("page-sec")) id = "today";
+  for (const sec of document.querySelectorAll<HTMLElement>(".page-sec")) sec.classList.toggle("off", sec.id !== id);
+  for (const a of links) { a.classList.toggle("on", a.hash === `#${id}`); if (a.hash === `#${id}`) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
+  pages.scrollTop = 0;
+}
+// Every in-window link (the menu, "Sign in below"…) opens its page.
+document.addEventListener("click", (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#"]');
+  if (!a) return;
+  e.preventDefault();
+  openPage(a.hash.slice(1));
+});
+openPage("today");

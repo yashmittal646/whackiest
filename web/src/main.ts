@@ -330,3 +330,12 @@ if (back.has("access_token") || back.has("error_description")) {
 me = recall();
 if (me) void attempt(refresh).then(() => { if ($("report").hidden) reset(); });
 else show("start");
+
+// The download section is its own page: "Download" (#get) shows only it; anything else shows the normal site.
+function downloadPage(): void {
+  const on = location.hash === "#get";
+  if (on !== document.body.classList.contains("dl-page")) window.scrollTo({ top: 0, behavior: "instant" });
+  document.body.classList.toggle("dl-page", on);
+}
+addEventListener("hashchange", downloadPage);
+downloadPage();

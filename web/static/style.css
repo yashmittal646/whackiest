@@ -82,3 +82,7 @@ details{margin-top:18px}summary{cursor:pointer;font-weight:800}#table,#nights{ov
 #split{display:flex;height:22px;border:3px solid var(--ink);margin:8px 0 4px}#split i{display:block;height:100%}#split .s{background:var(--cobalt)}#split .w{background:var(--tomato)}
 .split-key{display:flex;justify-content:space-between;font-weight:700;font-size:15px}
 .kinds{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}.kinds li{display:grid;gap:3px;font-weight:600;font-size:15px}.kinds li span{display:flex;justify-content:space-between}.kinds li i{display:block;height:10px;background:var(--ink)}
+/* Download page: only the download cards; elsewhere the download section is not shown */
+body:not(.dl-page) #get{display:none}
+body.dl-page #start{display:block!important}body.dl-page #start>:not(#get),body.dl-page #report{display:none!important}
+body.dl-page #get{min-height:100vh;padding-top:90px}
