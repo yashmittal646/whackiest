@@ -66,7 +66,7 @@ object Card {
     "timeup" to Look("#FFC4B5", "#B81F05", "TIME'S UP"),
   )
 
-  fun show(c: Context, title: String, text: String, back: String?, backName: String?, test: Boolean, care: (() -> Unit)? = null, choices: List<Choice>? = null, look: String = "scroll", onPurpose: () -> Unit): Boolean {
+  fun show(c: Context, title: String, text: String, back: String?, backName: String?, test: Boolean, care: (() -> Unit)? = null, choices: List<Choice>? = null, look: String = "scroll", fine: (() -> Unit)? = null, study: (() -> Unit)? = null, onPurpose: () -> Unit): Boolean {
     if (!allowed(c)) return false
     main.post {
       hide(c)
@@ -103,6 +103,8 @@ object Card {
         for (ch in choices) button(ch.label, ch.main, leaves = ch.leaves) { ch.act() }
       } else if (care != null) {
         button("Done", true, leaves = false) { }
+        // A wrong posture nudge: save the pose from that check as another good posture.
+        if (fine != null) button("I'm sitting fine", false, leaves = false) { fine() }
         button("Not for an hour", false, leaves = false) { care() }
       } else {
         // Brings the study app back the way its icon does: to where you left it, not a fresh start.
@@ -110,6 +112,8 @@ object Card {
         if (open != null) button("Back to ${backName ?: "studying"}", true) { c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
         button("Close this app", open == null) { home() }
         button("I'm here on purpose", false, leaves = false) { onPurpose() }
+        // Mirror got it wrong: a rule for this app (its minutes are recounted as study).
+        if (study != null) button("This is study", false, leaves = false) { study() }
       }
       dim.addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { setMargins(dp(20), 0, dp(20), 0) })
       card.scaleX = 0.7f; card.scaleY = 0.7f; card.alpha = 0f

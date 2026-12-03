@@ -1,4 +1,4 @@
-import { judgeTitle, judgeVideo, type Activity } from "./activity.ts";
+import { judgeTitle, judgeVideo, showTitle, type Activity } from "./activity.ts";
 
 /**
  * Sorts the active Windows window for the desktop companion. Only the program name and window title are
@@ -7,6 +7,7 @@ import { judgeTitle, judgeVideo, type Activity } from "./activity.ts";
  */
 export const BROWSERS: Record<string, string> = {
   "chrome.exe": "Chrome", "msedge.exe": "Edge", "firefox.exe": "Firefox", "brave.exe": "Brave", "opera.exe": "Opera", "vivaldi.exe": "Vivaldi", "arc.exe": "Arc",
+  "comet.exe": "Comet", "zen.exe": "Zen", "floorp.exe": "Floorp", "librewolf.exe": "LibreWolf", "waterfox.exe": "Waterfox", "chromium.exe": "Chromium", "thorium.exe": "Thorium", "browser.exe": "Yandex",
 };
 
 const STUDY_APPS: Record<string, string> = {
@@ -37,6 +38,7 @@ const WASTE_TITLES: [RegExp, Activity["category"], string][] = [
   [/\bInstagram\b/, "social", "Instagram"], [/\bTikTok\b/, "shortVideo", "TikTok"], [/\bReddit\b/, "social", "Reddit"], [/\bFacebook\b/, "social", "Facebook"],
   [/(^|[\s/] )X$|\bTwitter\b|\/ X$/, "social", "X"], [/\bThreads\b/, "social", "Threads"], [/\bPinterest\b/, "social", "Pinterest"], [/\b9GAG\b/i, "social", "9GAG"],
   [/\bNetflix\b/, "video", "Netflix"], [/\bPrime Video\b/, "video", "Prime Video"], [/\bHotstar\b/i, "video", "Hotstar"], [/\bTwitch\b/, "video", "Twitch"],
+  [/\bJioCinema\b/i, "video", "JioCinema"], [/\bSony ?LIV\b/i, "video", "SonyLIV"], [/\bZEE5\b/i, "video", "ZEE5"], [/\bCrunchyroll\b/, "video", "Crunchyroll"], [/\bMX Player\b/i, "video", "MX Player"], [/\bDisney\+/, "video", "Disney+"],
 ];
 const STUDY_TITLES: [RegExp, string][] = [
   [/\bGoogle Docs\b/, "Google Docs"], [/\bGoogle Drive\b/, "Google Drive"], [/\bGoogle Slides\b/, "Google Slides"], [/\bGoogle Sheets\b/, "Google Sheets"],
@@ -48,7 +50,7 @@ const STUDY_TITLES: [RegExp, string][] = [
 /** Takes the browser's own name off the end: "Cats - YouTube - Google Chrome" becomes "Cats - YouTube". */
 export function pageTitle(title: string): string {
   const edge = String.raw`(?:(?:Personal|Work|School|Guest|Default|Profile \d+|\[InPrivate\])\s[-—–]\s)?Microsoft Edge`;
-  return title.replace(/[\u200b\u200e]/g, "").replace(new RegExp(String.raw`\s+[-—–]\s+(Google Chrome|Mozilla Firefox|Firefox|Brave|Opera|Vivaldi|Arc|${edge})(\sPrivate Browsing)?\s*$`, "i"), "").trim();
+  return title.replace(/[\u200b\u200e]/g, "").replace(new RegExp(String.raw`\s+[-—–]\s+(Google Chrome|Mozilla Firefox|Firefox|Brave|Opera|Vivaldi|Arc|Comet|Zen Browser|Floorp|LibreWolf|Waterfox|Chromium|Thorium|Yandex|${edge})(\sPrivate Browsing)?\s*$`, "i"), "").trim();
 }
 
 /**
@@ -68,6 +70,9 @@ export function desktopActivity(exe: string, title: string, chromeCovered: boole
   const page = browser ? pageTitle(title) : title;
   if (STUDY_APPS[app]) return { category: "neutral", kind: "study", label: `Studying: ${STUDY_APPS[app]}` };
   if (MESSAGE_APPS[app]) return { category: "neutral", kind: "other", label: `Messages: ${MESSAGE_APPS[app]}` };
+  // Store apps (WhatsApp, Telegram) can show up under a host program: the window title still names them.
+  const chat = /^(WhatsApp|Telegram|Signal|Messenger)\b/.exec(page)?.[1];
+  if (chat) return { category: "neutral", kind: "other", label: `Messages: ${chat}` };
   if (MUSIC_APPS.has(app)) return { category: "neutral", kind: "other", label: "Music" };
   if (PLAYERS[app]) {
     const file = title.replace(/\s+[-—–]\s+[^-—–]*$/, "");
@@ -84,6 +89,10 @@ export function desktopActivity(exe: string, title: string, chromeCovered: boole
   }
   for (const [re, name] of STUDY_TITLES) if (re.test(page)) return { category: "neutral", kind: "study", label: `Studying: ${name}` };
   if (WASTE_APPS[app]) { const [category, name] = WASTE_APPS[app]; return { category, kind: "waste", label: name, ...(GAMES.has(app) ? { game: true } : name === "Netflix" || name === "Prime Video" ? { streaming: true } : {}) }; }
-  for (const [re, category, name] of WASTE_TITLES) if (re.test(page)) return { category, kind: "waste", label: browser ? `${name} in ${browser}` : name };
+  const STREAM = new Set(["Netflix", "Prime Video", "Hotstar", "JioCinema", "SonyLIV", "ZEE5", "Crunchyroll", "MX Player", "Disney+"]);
+  for (const [re, category, name] of WASTE_TITLES) if (re.test(page)) return { category, kind: "waste", label: browser ? `${name} in ${browser}` : name, ...(STREAM.has(name) ? { streaming: true } : {}) };
+  // A film or series on a site the lists don't know.
+  const show = browser ? showTitle(page) : null;
+  if (show) return show.kind === "waste" ? { ...show, label: `A film or show in ${browser}`, streaming: true } : show;
   return { category: "neutral", kind: "other", label: "" };
 }

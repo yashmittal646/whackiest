@@ -94,3 +94,19 @@ test("unknown pages: judged from their own description, and unsure is not study"
   assert.equal(unknownPage("https://www.instagram.com/", { category: "social", kind: "waste", label: "Instagram" }), false);
   assert.equal(unknownPage("chrome://settings", { category: "neutral", kind: "other", label: "" }), false);
 });
+
+test("a series on a site the lists don't know counts as a show", async () => {
+  const { activity } = await import("@mirror/shared");
+  assert.equal(activity("https://example-stream.to/watch/123", "Watch Money Heist S01E03 online free").kind, "waste");
+  assert.equal(activity("https://example.org/a", "A quiet article").kind, "other");
+});
+
+test("the next episode of the same show is noticed; other changes are not", async () => {
+  const { nextEpisode, episode } = await import("@mirror/shared");
+  assert.deepEqual(episode("Panchayat S03E02 - Prime Video"), { show: "panchayat", n: 3002 });
+  assert.match(nextEpisode("Panchayat S03E02 - Prime Video", "Panchayat S03E03 - Prime Video")!.text, /episode 2\./);
+  assert.ok(nextEpisode("Watch Mirzapur Season 2 Episode 4 online", "Watch Mirzapur Season 2 Episode 5 online"));
+  assert.equal(nextEpisode("Panchayat S03E02", "Panchayat S03E02"), null, "same episode");
+  assert.equal(nextEpisode("Panchayat S03E02", "Mirzapur S01E01"), null, "another show");
+  assert.equal(nextEpisode("Cats - YouTube", "Panchayat S03E02"), null);
+});

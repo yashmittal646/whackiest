@@ -65,6 +65,24 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   >=80% of clear frames agree (else "unsure", not counted); a sure slouch triggers checks every 30 s for up to 3 min and
   the nudge needs 3 confirmations (a sure "sitting well" cancels). Nudges counted per day (packet `postureNudges`);
   details (time, reasons, checks, % sure) stay on the device. Posture/eyes/drowsy cards: "Done" / "Not for an hour".
+- 2026-12-03, user reported missed posture nudges: a check is judged on the burst's median pose; slouching needs 2/3 of
+  clear frames to agree (sitting well still 80%), and during a follow-up the limits are 80% as wide (hold, no flip-flop).
+  Up to 5 good postures per device (base + `more`); each check uses the nearest. Nudge cards are drawn only while Chrome
+  is the focused window; otherwise a notification (cards in a hidden tab were never seen).
+- 2026-12-03, user's choice: the Windows app checks posture itself (desktop/src/camera.ts, the second allowed camera file;
+  look.html hidden window per check, model served via mirror://vision/), so posture works in every program and without
+  the extension. Its live note carries `posture: 1`; the extension then skips posture checks (needs both signed in).
+- 2026-12-03, user-reported misjudgements fixed: Windows helper reports whether sound is playing (speaker level only);
+  sound + a waste/study window counts as present (watching = no typing). Films/series recognised by title on unknown
+  sites (showTitle). More browsers (Comet, Zen…). Scroll nudges on Windows and phone fire only if a time-waster is in
+  front now (minutes are judged whole, so a just-ended scroll used to nudge you on WhatsApp/study).
+- 2026-12-03, user's chosen rules (all devices unless noted): posture cards get "I'm sitting fine" (saves that check's
+  median pose as another good posture); postureCoach: "can't see you" after 10 unclear checks, "camera moved?" after 30 sure
+  slouches with no sitting well (posture nudges paused until then), one "still slouching" 5 min after a nudge. Scroll
+  nudges get "This is study" (rule + reclaim() moves the stretch's minutes to study; phone recounts from usage with rules).
+  No double nudges: live notes carry nudgedAt, others hold back 2 min. "Another episode?" when the next episode of a
+  show starts (laptop/Windows only: the phone has no titles). Daily limit card once a day across devices (live wasteToday
+  + limitDay). Extension limit defaults to 60 (no UI yet). Versions: Windows 0.1.3, phone 0.2.0 (code 2), extension 0.3.0.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

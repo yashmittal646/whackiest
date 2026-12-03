@@ -25,3 +25,16 @@ test("status lines, and anything odd is refused", () => {
   assert.equal(validLive({ ...note({}), label: "x".repeat(200) }), null);
   assert.equal(validLive(note({ score: 140 }))!.score, 100);
 });
+
+test("nudges are shared across devices, and the daily limit is said once, on all devices together", async () => {
+  const { nudgedElsewhere, limitReached, validLive } = await import("@mirror/shared");
+  const now = new Date(2026, 11, 3, 15).getTime(), day = "2026-12-03";
+  const phone = validLive({ live: 1, device: "phone", kind: "waste", label: "Instagram", score: 0, wasteToday: 40, at: now - 60000, nudgedAt: now - 60000 })!;
+  assert.equal(nudgedElsewhere("desktop", [phone], now), true);
+  assert.equal(nudgedElsewhere("desktop", [phone], now + 3 * 60000), false);
+  assert.equal(nudgedElsewhere("phone", [phone], now), false, "your own nudge doesn't count");
+  assert.equal(limitReached("desktop", [phone], 10, 60, day, undefined), null, "50 of 60");
+  assert.match(limitReached("desktop", [phone], 25, 60, day, undefined)!.text, /1 h 05 min on time-wasters today/);
+  assert.equal(limitReached("desktop", [phone], 25, 60, day, day), null, "said today already");
+  assert.equal(limitReached("desktop", [{ ...phone, limitDay: day }], 25, 60, day, undefined), null, "another device said it");
+});

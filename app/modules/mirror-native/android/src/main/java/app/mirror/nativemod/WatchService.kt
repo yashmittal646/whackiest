@@ -23,6 +23,7 @@ class WatchService : Service() {
     private const val WATCH = 1
     private const val NUDGE = 2
     private const val INTENT = "app.mirror.INTENT"
+    private const val STUDY = "app.mirror.STUDY"
     private const val LOOK_BACK = 90 * 60_000L
 
     fun prefs(c: Context) = c.getSharedPreferences("watch", MODE_PRIVATE)
@@ -36,7 +37,8 @@ class WatchService : Service() {
       val p = prefs(c)
       if (System.currentTimeMillis() < p.getLong("mute_$kind", 0) || Games.quiet(c) || !budget(c)) return false
       val muteHour = { p.edit().putLong("mute_$kind", System.currentTimeMillis() + 60 * 60_000L).apply() }
-      if (!Card.show(c, title, text, null, null, false, care = muteHour, look = if (kind == "posture") "posture" else "eyes") { }) channels(c).notify(NUDGE + 1, Notification.Builder(c, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle(title).setContentText(text).setContentIntent(open(c)).setAutoCancel(true).build())
+      val fine = if (kind == "posture") ({ p.edit().putLong("postureFine", System.currentTimeMillis()).apply(); Unit }) else null
+      if (!Card.show(c, title, text, null, null, false, care = muteHour, look = if (kind == "posture") "posture" else "eyes", fine = fine) { }) channels(c).notify(NUDGE + 1, Notification.Builder(c, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle(title).setContentText(text).setContentIntent(open(c)).setAutoCancel(true).build())
       return true
     }
     fun start(c: Context) = c.startForegroundService(Intent(c, WatchService::class.java))
@@ -180,11 +182,28 @@ class WatchService : Service() {
     }
 
     /** The card over the current app when allowed, otherwise a pop-up notification. */
+    /** Another device (laptop, computer) nudged you in the last 2 minutes: one nudge is enough. */
+    private fun nudgedElsewhere(c: Context): Boolean =
+      Build.VERSION.SDK_INT >= 26 && Cloud.linked(c) && try { Live.nudgedElsewhere(Cloud.read(c), System.currentTimeMillis()) } catch (e: Exception) { false }
+    /** "This is study": a rule for this app, kept here for nudges and handed to the app, which recounts its minutes. */
+    fun markStudy(c: Context, pkg: String) {
+      val p = prefs(c)
+      val config = p.getString("config", null)?.let { JSONObject(it) } ?: return
+      val rules = config.optJSONObject("rules") ?: JSONObject()
+      rules.put(pkg, "study"); config.put("rules", rules)
+      val added = JSONObject(p.getString("newRules", "{}")!!).put(pkg, "study")
+      p.edit().putString("config", config.toString()).putString("newRules", added.toString()).remove("wasteSince").apply()
+    }
+    private fun front(c: Context): String? = if (Usage.allowed(c)) Usage.spans(c, System.currentTimeMillis() - 60_000, System.currentTimeMillis()).lastOrNull()?.pkg else null
+
     fun nudge(c: Context, test: Boolean, title: String = "Still what you came for?", text: String = "You've been scrolling for a while.", back: String? = null, backName: String? = null, line: String? = null) {
       if (!test && (Games.quiet(c) || !budget(c))) return
+      if (!test && nudgedElsewhere(c)) return
+      if (!test) prefs(c).edit().putLong("liveNudgedAt", System.currentTimeMillis()).apply()
+      val here = if (test) null else front(c)
       if (!test) logNudge(c, back = false)
       if (!test && line != null) noteLine(c, line, worked = false)
-      if (Card.show(c, title, text, back, backName, test) { if (!test) setIntent(c, streaming(c)) }) return
+      if (Card.show(c, title, text, back, backName, test, study = here?.let { { markStudy(c, it) } }) { if (!test) setIntent(c, streaming(c)) }) return
       val b = Notification.Builder(c, "nudge").setSmallIcon(R.drawable.mirror_eye)
         .setContentTitle(if (test) "Mirror (test)" else "Mirror")
         .setContentText("$text $title")
@@ -192,6 +211,10 @@ class WatchService : Service() {
       if (!test) {
         val on = PendingIntent.getService(c, 1, Intent(c, WatchService::class.java).setAction(INTENT), PendingIntent.FLAG_IMMUTABLE)
         b.addAction(Notification.Action.Builder(null, "I'm here on purpose", on).build())
+        if (here != null) {
+          val st = PendingIntent.getService(c, 2, Intent(c, WatchService::class.java).setAction(STUDY).putExtra("pkg", here), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+          b.addAction(Notification.Action.Builder(null, "This is study", st).build())
+        }
       }
       channels(c).notify(NUDGE, b.build())
     }
@@ -202,6 +225,7 @@ class WatchService : Service() {
   private val tick = object : Runnable {
     override fun run() {
       try { check() } catch (e: Exception) { Log.e("Mirror", "Check failed", e) }
+      try { limitCheck() } catch (e: Exception) { Log.w("Mirror", "Limit check failed", e) }
       // Auto sync while the phone is in use (SyncTask decides whether one is due).
       if (getSystemService(android.os.PowerManager::class.java).isInteractive) SyncTask.kick(this@WatchService)
       try { cameraCheck() } catch (e: Exception) { Log.w("Mirror", "Camera check failed", e) }
@@ -252,6 +276,10 @@ class WatchService : Service() {
     if (!prefs(this).getBoolean("on", false)) { stopSelf(); return START_NOT_STICKY }
     if (intent?.action == INTENT) {
       setIntent(this, streaming(this))
+      getSystemService(NotificationManager::class.java).cancel(NUDGE)
+    }
+    if (intent?.action == STUDY) {
+      intent.getStringExtra("pkg")?.let { markStudy(this, it) }
       getSystemService(NotificationManager::class.java).cancel(NUDGE)
     }
     handler.removeCallbacks(tick)
@@ -306,19 +334,50 @@ class WatchService : Service() {
     if (now < p.getLong("intentUntil", 0) || now - p.getLong("lastNudge", 0) < s.cooldownMs) return
     val to = now / 60_000 * 60_000
     if (s.doomMinutes(Usage.spans(this, to - LOOK_BACK, to), to - LOOK_BACK, to) < s.sustain) return
-    p.edit().putLong("lastNudge", now).apply()
     // Offer the way back to whatever you were studying, if that was recent.
     val recent = Usage.spans(this, now - 30 * 60_000, now)
     val here = recent.lastOrNull()?.pkg
+    // Minutes are judged whole, so a scroll that just ended still counts: nudge only if a time-waster is in front now.
+    val a = apps()
+    if (here == null || (a != null && a.kind(here, null).kind != "waste")) return
+    p.edit().putLong("lastNudge", now).apply()
     val study = recentStudy(now, here)
     // When this stretch on the app began, joining brief interruptions.
     var since = recent.lastOrNull()?.start
     if (since != null) for (sp in recent.dropLast(1).reversed()) { if (sp.pkg == here && since!! - sp.end < 3_000) since = sp.start else break }
-    val a = apps()
-    val m = if (a != null && here != null) message(this, a.kind(here, null).label.ifEmpty { "this app" }, since, a, null) else null
+    val m = if (a != null) message(this, a.kind(here, null).label.ifEmpty { "this app" }, since, a, null) else null
     nudge(this, false, m?.title ?: "Still what you came for?", m?.text ?: "You've been scrolling for a while.${study?.let { " ${it.said}" } ?: ""}", study?.pkg, study?.name, m?.id)
   }
 
+
+  /**
+   * Daily limit (shared/src/live.ts limitReached): once a day, when time-wasting today on this phone plus what your
+   * other devices reported reaches your limit, and no device has said so today. Looked at every 5 minutes.
+   */
+  private var limitLooked = 0L
+  private fun limitCheck() {
+    val now = System.currentTimeMillis()
+    if (now - limitLooked < 5 * 60_000 || Build.VERSION.SDK_INT < 26 || !Usage.allowed(this)) return
+    limitLooked = now
+    val p = prefs(this)
+    val goal = JSONObject(p.getString("facts", "{}")!!).optInt("goal")
+    val today = dayKey(now)
+    if (goal <= 0 || p.getString("limitDay", null) == today) return
+    val a = apps() ?: return
+    val start = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(today)!!.time + 4 * 3_600_000L
+    val mine = Usage.spans(this, start, now).filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
+    val notes = if (Cloud.linked(this)) try { Cloud.read(this) } catch (e: Exception) { emptyList() } else emptyList()
+    val others = notes.filter { it.optString("device") != "phone" }
+    if (others.any { it.optString("limitDay") == today }) return
+    val total = mine + others.filter { dayKey(it.optLong("at")) == today }.sumOf { it.optLong("wasteToday") }
+    if (total < goal) return
+    p.edit().putString("limitDay", today).apply()
+    liveSig = ""
+    val h = { m: Long -> if (m < 60) "$m minutes" else "${m / 60} h ${String.format(java.util.Locale.ROOT, "%02d", m % 60)} min" }
+    val text = "${h(total)} on time-wasters today across your devices: that's your daily limit of ${h(goal.toLong())}. Anything more is over it."
+    if (!Card.show(this, "Daily limit reached", text, null, null, false, choices = listOf(Card.Choice("OK", true, false) {}), look = "timeup") {})
+      channels(this).notify(NUDGE + 2, Notification.Builder(this, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle("Daily limit reached").setContentText(text).setContentIntent(open(this)).setAutoCancel(true).build())
+  }
 
   private class Study(val pkg: String, val name: String, val said: String)
   /** The study app you were last really in, if it was in the last 15 minutes and isn't the app in front now. */
@@ -399,7 +458,8 @@ class WatchService : Service() {
     val cur = spans.lastOrNull()?.takeIf { it.end >= now - 2_000 && it.pkg != packageName }
     val act = if (!on) Act("away", "") else cur?.let { a.kind(it.pkg, if (it.pkg == a.videoApp) MediaWatch.title(this, it.pkg) else null) } ?: Act("other", "")
     val sig = "${act.kind}|${act.label}"
-    if (sig == liveSig && (act.kind == "away" || now - liveAt < Live.HEARTBEAT_MS)) return
+    val nudgedAt = prefs(this).getLong("liveNudgedAt", 0)
+    if (sig == liveSig && nudgedAt <= liveAt && (act.kind == "away" || now - liveAt < Live.HEARTBEAT_MS)) return
     liveSig = sig; liveAt = now
     // Minutes on time-wasters since 04:00, so the laptop can say how long you were away.
     val day = java.util.Calendar.getInstance().apply {
@@ -407,6 +467,7 @@ class WatchService : Service() {
       set(java.util.Calendar.HOUR_OF_DAY, 4); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
     }.timeInMillis
     val waste = Usage.spans(this, day, now).filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
-    Cloud.publish(this, org.json.JSONObject().put("live", 1).put("device", "phone").put("kind", act.kind).put("label", act.label).put("score", 0).put("wasteToday", waste).put("at", now))
+    Cloud.publish(this, org.json.JSONObject().put("live", 1).put("device", "phone").put("kind", act.kind).put("label", act.label).put("score", 0).put("wasteToday", waste).put("at", now)
+      .apply { if (nudgedAt > 0) put("nudgedAt", nudgedAt); prefs(this@WatchService).getString("limitDay", null)?.let { put("limitDay", it) } })
   }
 }

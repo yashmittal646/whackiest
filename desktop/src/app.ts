@@ -1,13 +1,14 @@
 // The main Mirror window: today, your devices, nudge settings, account and privacy.
 import { eye, setEye, watch } from "../../ui/eye.ts";
 import { $, mirror } from "./bridge.ts";
+import "./posture.ts";
 import type { State } from "./state.ts";
 
 const face = eye({ lid: "#86d39d", label: "Mirror is watching your screen" });
 $("eye").append(face);
 watch([face]);
 
-const attempt = async (fn: () => Promise<void>) => {
+const attempt = async (fn: () => Promise<unknown>) => {
   $("error").textContent = "";
   try { await fn(); } catch (e) { $("error").textContent = (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method 'cmd': (Error: )?/, ""); }
 };
@@ -124,4 +125,5 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   openPage(a.hash.slice(1));
 });
-openPage("today");
+openPage(location.hash.slice(1) || "today");
+addEventListener("hashchange", () => openPage(location.hash.slice(1)));

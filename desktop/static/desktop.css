@@ -82,3 +82,7 @@ form input{font:600 13px Schibsted,sans-serif;border:2.5px solid var(--ink);padd
 #limit{min-width:70px;text-align:center}#limit-line{font-weight:800;margin:4px 0}
 .stats:empty{display:none}
 .page-sec.blue button{color:#fff;box-shadow:inset 0 0 0 2.5px #fff;background:transparent}.page-sec.blue button:hover{background:rgba(255,255,255,.12)}
+
+/* Posture: the camera with what Mirror sees on top (mirrored, like a mirror) */
+.p-cam{position:relative;max-width:480px;margin:12px 0;transform:scaleX(-1)}.p-cam video,.p-cam canvas{width:100%;display:block}.p-cam canvas{position:absolute;inset:0;height:100%}
+.p-live{font-weight:800;font-size:20px;min-height:1.4em}.error{color:#b81f05;font-weight:700}

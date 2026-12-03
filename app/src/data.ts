@@ -78,14 +78,26 @@ async function readSleep(now: number): Promise<{ sleep: Record<string, Sleep>; p
 export const askSleep = () => PermissionsAndroid.request("android.permission.health.READ_SLEEP" as Parameters<typeof PermissionsAndroid.request>[0]);
 
 /** Kept on this phone only. */
-export interface Sitting { base: Pose | null; log: { at: number; slouch: number; lean: number }[] }
+/** more: extra good postures (up to 4); checks use whichever fits best. */
+export interface Sitting { base: Pose | null; more?: Pose[]; log: { at: number; slouch: number; lean: number }[] }
 export const loadSitting = () => read<Sitting>("sitting", { base: null, log: [] });
+/** "I'm sitting fine": the pose from a nudged check joins your good postures (up to 5). */
+export async function saveMorePose(p: Pose): Promise<void> {
+  const s = await loadSitting();
+  if (!s.base || !usable(p)) return;
+  s.more = [...(s.more ?? []), p].slice(-4);
+  await Storage.setItemAsync("sitting", JSON.stringify(s));
+}
 /** Saves a good-posture baseline, or a check against it. */
-export async function saveSitting(kind: "base" | "check", poses: (Pose | null)[]): Promise<Sitting> {
+export async function saveSitting(kind: "base" | "add" | "check", poses: (Pose | null)[]): Promise<Sitting> {
   const s = await loadSitting(), ok = poses.flatMap((p) => (p ? [p] : [])), unclear = new Error("Mirror couldn't see both ears clearly. Face the phone, with more light.");
-  if (kind === "base") { const problem = unsteady(ok); if (problem) throw new Error(problem.replace("the screen", "the phone")); s.base = typical(ok); }
+  if (kind !== "check") {
+    const problem = unsteady(ok); if (problem) throw new Error(problem.replace("the screen", "the phone"));
+    if (kind === "add" && s.base) s.more = [...(s.more ?? []), typical(ok)!].slice(-4); else { s.base = typical(ok); s.more = []; }
+    await Storage.removeItem("coach");
+  }
   else {
-    const r = s.base && usable(s.base) ? session(poses, s.base) : null;
+    const r = s.base && usable(s.base) ? session(poses, [s.base, ...(s.more ?? [])]) : null;
     if (!r) throw unclear;
     s.log = [...s.log, { at: Date.now(), ...r }].slice(-30);
   }
@@ -175,7 +187,16 @@ export async function setAutoCamera(min: number): Promise<boolean> {
 }
 
 /** Your corrections ("this app is study"), on this phone only. */
-export const loadRules = () => read<AppRules>("appRules", {});
+export async function loadRules(): Promise<AppRules> {
+  const r = await read<AppRules>("appRules", {});
+  // "This is study" pressed on a nudge: the watcher kept it; it joins your rules, and the minutes are recounted as study.
+  let added: AppRules = {};
+  try { added = JSON.parse(Native.takeRules() || "{}") as AppRules; } catch { /* none */ }
+  if (!Object.keys(added).length) return r;
+  Object.assign(r, added);
+  await Storage.setItemAsync("appRules", JSON.stringify(r));
+  return r;
+}
 export async function saveRule(pkg: string, kind: AppRules[string] | null): Promise<void> {
   const r = await loadRules();
   if (kind) r[pkg] = kind; else delete r[pkg];

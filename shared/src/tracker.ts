@@ -26,6 +26,21 @@ const KEEP_DAYS = 60;
 export const newDay = (): Day => ({ screenMin: 0, doomMin: 0, lateNightMin: 0, lateDoomMin: 0, hourlyDoom: new Array<number>(24).fill(0), switches: 0, nudges: 0 });
 export const newTrack = (): Track => ({ days: {}, recentSwitches: [], feedMin: 0, aboveMin: 0, lastNudge: 0, intentUntil: 0, score: 0, parts: null });
 
+/**
+ * "This is study": the last `min` minutes counted as time-wasting move to study, so a mistake costs nothing.
+ * Doom minutes come off the most recent hours first.
+ */
+export function reclaim(d: Day, min: number, category: Category, hour: number): Day {
+  const n = JSON.parse(JSON.stringify(d)) as Day, m = Math.max(0, Math.min(Math.round(min), n.wasteMin ?? 0));
+  n.wasteMin = (n.wasteMin ?? 0) - m;
+  n.studyMin = (n.studyMin ?? 0) + m;
+  const k = category as keyof WasteKinds;
+  if (n.wasteKinds && k in n.wasteKinds) n.wasteKinds[k] = Math.max(0, n.wasteKinds[k] - m);
+  let left = Math.min(m, n.doomMin);
+  n.doomMin -= left;
+  for (let h = hour; left > 0 && h >= 0; h--) { const take = Math.min(left, n.hourlyDoom[h] ?? 0); n.hourlyDoom[h]! -= take; left -= take; }
+  return n;
+}
 /** Advance one minute. Pure, so the same code runs on the real and demo clocks. */
 export function step(prev: Track, t: Tick): { track: Track; nudge: "doom" | "combined" | null } {
   const s = JSON.parse(JSON.stringify(prev)) as Track;

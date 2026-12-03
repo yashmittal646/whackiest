@@ -67,6 +67,8 @@ export function showCard(card: Card): void {
   const first = card.back ? add("Back to studying", "back", true) : add("Close this tab", "close", true);
   if (card.back) add("Close this tab", "close");
   add("I'm here on purpose", "purpose", false, true);
+  // Mirror got it wrong: this is study. Makes the rule and takes back the minutes.
+  add("This is study", "study", false, true);
   document.documentElement.append(host);
   first.focus();
 }

@@ -12,6 +12,10 @@ object Live {
 
   private fun ago(now: Long, at: Long): String { val m = max(0L, ((now - at) / 60_000.0).roundToLong()); return if (m < 1) "just now" else "$m min ago" }
 
+  /** Same as nudgedElsewhere() in shared/src/live.ts: another device nudged you in the last 2 minutes. */
+  fun nudgedElsewhere(notes: List<JSONObject>, now: Long): Boolean =
+    notes.any { it.optString("device") != "phone" && it.has("nudgedAt") && now - it.optLong("nudgedAt") < 2 * 60_000L }
+
   /** What to add when you arrive at a time-waster on this phone, from what your other devices were doing. */
   fun cross(notes: List<JSONObject>, now: Long): String? {
     val others = notes.filter { it.optString("device") != "phone" && now - it.optLong("at") < FRESH_MS }

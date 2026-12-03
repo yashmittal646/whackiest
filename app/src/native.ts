@@ -42,6 +42,10 @@ interface Native {
   card(kind: "posture" | "eyes" | "drowsy", title: string, text: string): boolean;
   /** Quicker camera checks (every 30 s) until this time, while a slouch is being confirmed; 0 ends them. */
   followCamera(until: number): void;
+  /** When "I'm sitting fine" was pressed on a posture card (0 if not), once. */
+  takePostureFine(): number;
+  /** "This is study" rules made from nudge cards, as JSON {package: "study"}, once. */
+  takeRules(): string;
   /** What nudges may mention: your daily limit, today's doom-scrolling (all devices) and last night's sleep. */
   setNudgeFacts(json: string): void;
   /** Whether Android lets Mirror keep running (no battery optimisation), and the screen to allow it. */

@@ -1,6 +1,6 @@
 import Storage from "expo-sqlite/kv-store";
-import { addFace, addReading, BLINK_SEC, blinkRate, blinkTrend, dayKey, faceFrame, faceState, FOLLOW, judge, newDay, newTrack, nudgeDetail, pose, postureStep, postureText, usable, type EyeFrame, type Follow, type Point, type PostureNudge, type Reading, type Track } from "@mirror/shared";
-import { loadSitting } from "./data";
+import { postureCoach, postureQuiet, type Coach, type Pose, addFace, addReading, BLINK_SEC, blinkRate, blinkTrend, dayKey, faceFrame, faceState, FOLLOW, judge, newDay, newTrack, nudgeDetail, pose, postureStep, postureText, usable, type EyeFrame, type Follow, type Point, type PostureNudge, type Reading, type Track } from "@mirror/shared";
+import { loadSitting, saveMorePose } from "./data";
 import { Native, type FaceLook, type Look } from "./native";
 
 const read = async <T,>(key: string, empty: T): Promise<T> => { try { return JSON.parse((await Storage.getItemAsync(key)) ?? "") as T; } catch { return empty; } };
@@ -14,14 +14,18 @@ export const postureLog = () => read<PostureNudge[]>("postureLog", []);
 
 /**
  * Judges one automatic camera check (WatchService → CameraCheck → here) with the same code as the manual checks:
- * posture against your saved good posture, and eyes and face. A posture check counts only when it is at least 80%
- * sure; a sure slouch makes the phone look again every 30 seconds, and the nudge comes only after 3 confirmations. Only these results are kept; the points are dropped here.
+ * posture against your saved good posture, and eyes and face. A posture check says slouching when 2/3 of frames agree
+ * (sitting well needs 80%); a sure slouch makes the phone look again every 30 seconds, and the nudge comes only after 3 confirmations. Only these results are kept; the points are dropped here.
  */
 export async function judgeLook(r: { looks: Look[]; faces: FaceLook[]; seconds: number }, now = Date.now()): Promise<AutoResult> {
+  // "I'm sitting fine" on the last posture card: that check's pose becomes another good posture.
+  const fine = Native.takePostureFine(), nudgePose = await read<Pose | null>("nudgePose", null);
+  if (fine > 0 && nudgePose) { await saveMorePose(nudgePose); await Storage.removeItem("nudgePose"); await Storage.removeItem("coach"); }
   const sitting = await loadSitting();
   const poses = r.looks.map((l) => pose(l.points, l.aspect));
   const present = r.looks.some((l) => l.people >= 1) || r.faces.some((f) => f.faces >= 1);
-  const reading: Reading = sitting.base && usable(sitting.base) ? judge(r.looks.map((l, i) => ({ seen: l.people >= 1, pose: poses[i] ?? null })), sitting.base) : { present, slouching: null };
+  const follow = await read<Follow | null>("follow", null), following = !!follow && now <= follow.until;
+  const reading: Reading = sitting.base && usable(sitting.base) ? judge(r.looks.map((l, i) => ({ seen: l.people >= 1, pose: poses[i] ?? null })), [sitting.base, ...(sitting.more ?? [])], "normal", following) : { present, slouching: null };
   const slouching = reading.slouching;
 
   const eyes: EyeFrame[] = [], frames = r.faces.map((l) => {
@@ -39,11 +43,18 @@ export async function judgeLook(r: { looks: Look[]; faces: FaceLook[]; seconds: 
   let t = await read<Track>("faceTrack", newTrack());
   t = addReading(t, now, { present, slouching });
   // Not at once: follow a sure slouch up with quicker checks, and nudge after three confirmations.
-  const step = postureStep(await read<Follow | null>("follow", null), reading, now);
+  const step = postureStep(follow, reading, now);
   await Storage.setItemAsync("follow", JSON.stringify(step.follow));
   Native.followCamera(step.follow ? step.follow.until : 0);
-  if (step.nudge && now - Number((await Storage.getItemAsync("postureAt")) ?? 0) >= POSTURE_GAP_MS && Native.card("posture", "Sit up", postureText(step.nudge.why))) {
+  const coach = await read<Coach | null>("coach", null);
+  const nudging = !!step.nudge && !postureQuiet(coach) && now - Number((await Storage.getItemAsync("postureAt")) ?? 0) >= POSTURE_GAP_MS;
+  // Unclear checks, a camera that moved, and one reminder after an ignored nudge.
+  const coached = postureCoach(coach, reading, now, nudging);
+  await Storage.setItemAsync("coach", JSON.stringify(coached.coach));
+  if (coached.say) Native.card("posture", coached.say.title, coached.say.kind === "moved" ? `${coached.say.text} Open Mirror → How are you sitting → Set my good posture again, or press "I'm sitting fine".` : coached.say.text);
+  if (step.nudge && nudging && Native.card("posture", "Sit up", postureText(step.nudge.why))) {
     await Storage.setItemAsync("postureAt", String(now));
+    if (reading.pose) await Storage.setItemAsync("nudgePose", JSON.stringify(reading.pose));
     const d = (t.days[dayKey(now)] ??= newDay());
     d.postureNudges = (d.postureNudges ?? 0) + 1;
     await Storage.setItemAsync("postureLog", JSON.stringify([...(await postureLog()), nudgeDetail(step.nudge, now, "phone")].slice(-50)));

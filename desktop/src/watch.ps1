@@ -1,5 +1,5 @@
 # Mirror desktop helper. Once a second it reports the active window's program, title and how long since
-# the last key press or mouse move, as one line of JSON. It reads nothing else and keeps nothing.
+# the last key press or mouse move, and whether sound is playing, as one line of JSON. It reads nothing else and keeps nothing.
 # Commands on standard input: "focus <window>" brings a window forward, "min <window>" minimises it,
 # "close <window>" asks it to close the normal way (a game can still ask to save first).
 # It exits when Mirror closes its input.
@@ -27,6 +27,22 @@ public static class MirrorWin {
   public static void Focus(long h) { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); var w = new IntPtr(h); if (IsIconic(w)) ShowWindow(w, 9); SetForegroundWindow(w); }
   public static void Minimise(long h) { ShowWindow(new IntPtr(h), 6); }
   public static void Close(long h) { PostMessage(new IntPtr(h), 0x0010, IntPtr.Zero, IntPtr.Zero); }
+  // How loud the speakers are right now (0-1): watching a video means no typing, so sound counts as being here.
+  // Only the level is read, never the sound itself.
+  [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerator {}
+  [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IEnumerator { int EnumAudioEndpoints(); [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice device); }
+  [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IDevice { [PreserveSig] int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+  [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IMeter { [PreserveSig] int GetPeakValue(out float peak); }
+  public static bool Sound() {
+    try {
+      IDevice d; if (((IEnumerator)new Enumerator()).GetDefaultAudioEndpoint(0, 1, out d) != 0) return false;
+      Guid iid = typeof(IMeter).GUID; object o; d.Activate(ref iid, 23, IntPtr.Zero, out o);
+      float p; ((IMeter)o).GetPeakValue(out p); return p > 0.001f;
+    } catch { return false; }
+  }
 }
 "@
 $names = @{}
@@ -54,7 +70,7 @@ while ($true) {
     }
     $exe = $names[$procId]
   }
-  $out = @{ window = $h; exe = $exe; title = $(if ($h -ne 0) { [MirrorWin]::Title($h) } else { '' }); idle = [MirrorWin]::IdleSeconds() }
+  $out = @{ window = $h; exe = $exe; title = $(if ($h -ne 0) { [MirrorWin]::Title($h) } else { '' }); idle = [MirrorWin]::IdleSeconds(); sound = [MirrorWin]::Sound() }
   [Console]::Out.WriteLine(($out | ConvertTo-Json -Compress))
   [Console]::Out.Flush()
   Start-Sleep -Milliseconds 1000

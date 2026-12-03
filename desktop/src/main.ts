@@ -1,13 +1,13 @@
 // Mirror for the Windows desktop. It watches which window is in front, scores it with the same code as
 // the extension and phone, nudges you, and syncs daily totals as part of the laptop. Window titles are
 // sorted in memory and dropped; only daily totals and settings are written to disk.
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, powerMonitor, safeStorage, screen, Tray } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, Notification, powerMonitor, protocol, safeStorage, screen, Tray } from "electron";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { BROWSERS, dayRows, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
@@ -37,6 +37,10 @@ interface Saved {
   lineStats?: Record<string, [number, number]>;
   /** Game sessions you chose ("30 minutes of Roblox"), by game. */
   plays?: Record<string, PlaySession>;
+  /** Posture: your good postures (proportions only), the follow-up, the last result and recent nudges. Never uploaded. */
+  posture?: { bases: Pose[]; follow?: Follow | null; last?: (Reading & { at: number }) | null; error?: string; nudgedAt?: number; muteUntil?: number; log?: PostureNudge[]; coach?: Coach; nudgePose?: Pose };
+  /** The day Mirror said your daily limit was reached (once a day, on one device). */
+  limitDay?: string;
 }
 const fresh_ = (): Saved => ({ track: newTrack(), kinds: {}, settings: { chromeCovered: true, alerts: true, widget: null, atLogin: false }, account: null, sent: {}, lastSync: 0, syncError: "" });
 let saved = fresh_();
@@ -54,7 +58,7 @@ const account = (): Account | null => {
 const keepAccount = (a: Account | null) => { saved.account = a ? safeStorage.encryptString(JSON.stringify(a)).toString("base64") : null; void save(); };
 
 // ---- Watching the active window -------------------------------------------------------------------
-interface Look { window: number; exe: string; title: string; idle: number }
+interface Look { window: number; exe: string; title: string; idle: number; sound?: boolean }
 let helper: ChildProcessWithoutNullStreams | null = null;
 let now: { look: Look; act: Activity & { covered?: boolean } } | null = null;
 let before: Activity | null = null, lastStudy: { window: number; label: string } | null = null;
@@ -85,17 +89,22 @@ const tell = (cmd: string) => helper?.stdin.write(cmd + "\n");
 
 const mine = (l: Look) => l.exe.toLowerCase() === "electron.exe" || l.exe.toLowerCase() === "mirror.exe";
 
-let programs = new Map<string, { secs: number; title: string }>(), programsDay = "";
+let programs = new Map<string, { secs: number; title: string }>(), programsDay = "", lastSound = 0;
 function see(look: Look): void {
   if (programsDay !== dayKey(Date.now())) { programs = new Map(); programsDay = dayKey(Date.now()); }
   if (mine(look)) return; // our own widget and card are not something you are doing
   let act = desktopActivity(look.exe, look.title, saved.settings.chromeCovered, saved.rules ?? {});
+  if (studyPages.has(`${look.window}|${look.title}`)) act = { category: "neutral", kind: "study", label: "Studying: your page" };
+  episodeCheck(look, act);
   // Today's programs, for Teach Mirror. Names stay in memory only, and only for this session.
   const exe = look.exe.toLowerCase();
-  if (exe && look.idle < IDLE_SEC && !act.covered) { const e = programs.get(exe) ?? { secs: 0, title: "" }; e.secs++; programs.set(exe, e); }
+  if (exe && (look.idle < IDLE_SEC || look.sound) && !act.covered) { const e = programs.get(exe) ?? { secs: 0, title: "" }; e.secs++; programs.set(exe, e); }
   // Study has to be done, not just open: no keyboard or mouse for 90 seconds stops it counting (videos excepted).
-  if (act.kind === "study" && look.idle >= STUDY_IDLE_SEC && !/YouTube|lecture file/.test(act.label)) act = { category: "neutral", kind: "other", label: "Study window open, but no activity" };
-  const present = look.idle < IDLE_SEC && !!look.exe && look.exe.toLowerCase() !== "lockapp.exe";
+  if (act.kind === "study" && look.idle >= STUDY_IDLE_SEC && !/YouTube|lecture file|study video/.test(act.label)) act = { category: "neutral", kind: "other", label: "Study window open, but no activity" };
+  // Watching a film or a lecture means not touching anything: sound in the last 30 seconds counts as being here.
+  if (look.sound) lastSound = Date.now();
+  const listening = Date.now() - lastSound < 30000 && (act.kind === "waste" || act.kind === "study");
+  const present = (look.idle < IDLE_SEC || listening) && !!look.exe && look.exe.toLowerCase() !== "lockapp.exe";
   now = { look, act };
   minute.seconds++;
   if (present && !act.covered) {
@@ -114,9 +123,27 @@ function see(look: Look): void {
   if (pending && Date.now() >= pending.at) { const p = pending; pending = null; void switchAlert(p); }
   if (present) { game(look, act); noteRun(act); }
   if (minute.seconds >= 60) tick();
+  postureCheck();
   push();
 }
 
+/** The last title per window, in memory only, to notice the next episode of a series starting. */
+const lastTitles = new Map<number, string>();
+function episodeCheck(look: Look, act: Activity & { covered?: boolean }): void {
+  const next = nextEpisode(lastTitles.get(look.window), look.title);
+  lastTitles.set(look.window, look.title);
+  if (lastTitles.size > 50) lastTitles.delete(lastTitles.keys().next().value!);
+  if (next && act.kind === "waste" && !act.covered && !playing()) card(next.title, next.text, [{ label: "Stop here", action: "away", main: true }, { label: "One more", action: "done" }], "scroll");
+}
+/** Daily limit: once a day, when today's time-wasting on all your devices reaches it (others from their live notes). */
+function limitCheck(): void {
+  const t = Date.now(), mine = saved.kinds[dayKey(t)]?.waste ?? 0;
+  if (mine < 1) return;
+  const say = limitReached("desktop", others, mine, saved.settings.limit ?? 60, dayKey(t), saved.limitDay);
+  if (!say) return;
+  saved.limitDay = dayKey(t); lastLive.at = 0; void save();
+  card(say.title, say.text, [{ label: "OK", action: "done", main: true }], "timeup");
+}
 function tick(): void {
   const m = minute;
   minute = { seconds: 0, active: 0, switches: 0, cats: new Map(), kinds: { study: 0, waste: 0 } };
@@ -129,8 +156,10 @@ function tick(): void {
   const k = (saved.kinds[dayKey(Date.now())] ??= { study: 0, waste: 0 });
   k.study += m.kinds.study / 60; k.waste += m.kinds.waste / 60;
   void save();
-  if (nudge && now && !okay.has(now.act.label) && !playing()) { const m = message(now.act, crossContext("desktop", others, Date.now())); card(m.title, m.text); saved.lineStats = noteLine(saved.lineStats ?? {}, m.id, false); lastLine = m.id; }
+  // The minute is judged as a whole, so only nudge if a time-waster is still in front (not the study you just switched to).
+  if (nudge && now && now.act.kind === "waste" && !okay.has(now.act.label) && !playing()) { const m = message(now.act, crossContext("desktop", others, Date.now())); card(m.title, m.text); saved.lineStats = noteLine(saved.lineStats ?? {}, m.id, false); lastLine = m.id; }
   void tellOthers(m.active >= 30 && now && !now.act.covered ? now.act : null);
+  limitCheck();
   // A new day (04:00): send the finished one straight away.
   if (lastDay && lastDay !== dayKey(Date.now())) void sync();
   lastDay = dayKey(Date.now());
@@ -163,7 +192,7 @@ async function tellOthers(act: Activity | null): Promise<void> {
   wasActive = !!act;
   if (sig !== lastLive.sig || t - lastLive.at >= LIVE_HEARTBEAT_MS) {
     lastLive = { sig, at: t };
-    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), at: t }));
+    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), at: t, ...(saved.posture?.bases.length ? { posture: 1 as const } : {}), ...(liveNudgedAt ? { nudgedAt: liveNudgedAt } : {}), ...(saved.limitDay ? { limitDay: saved.limitDay } : {}) }));
   }
   others = (await online((u) => readLive(CONFIG, u))) ?? others;
   push();
@@ -276,7 +305,13 @@ function game(look: Look, act: Activity): void {
 let nudgeTimes: number[] = [];
 function card(title: string, text: string, buttons?: { label: string; action: string; main?: boolean }[], look = "scroll"): void {
   // Three nudges an hour at most; game questions and "time's up" don't count.
-  if (!buttons) { const b = nudgeBudget(nudgeTimes, Date.now()); nudgeTimes = b.times; if (!b.ok) return; }
+  if (!buttons) {
+    // Your phone or the Chrome extension nudged you a moment ago: one nudge is enough.
+    if (nudgedElsewhere("desktop", others, Date.now())) return;
+    const b = nudgeBudget(nudgeTimes, Date.now()); nudgeTimes = b.times; if (!b.ok) return;
+    liveNudgedAt = Date.now(); lastLive.at = 0;
+    if (now) void tellOthers(now.act);
+  }
   const target = now?.look.window ?? 0, back = lastStudy && lastStudy.window !== target ? lastStudy : null;
   cardWin?.destroy();
   const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
@@ -297,10 +332,76 @@ function card(title: string, text: string, buttons?: { label: string; action: st
     if (g && action.startsWith("play:")) { saved.plays = { ...pruned(), [g]: startSession(g, Math.min(240, Math.max(5, Number(action.slice(5)) || 30)), Date.now()) }; void save(); }
     if (g && action === "more" && saved.plays?.[g]) { saved.plays[g] = extend(saved.plays[g]!, Date.now()); timeUpShown = 0; void save(); }
     // "On purpose": an hour on Netflix and other streaming, otherwise the usual.
+    if (action === "posture-mute" && saved.posture) { saved.posture.muteUntil = Date.now() + 3600000; void save(); }
+    if (action === "posture-fine" && saved.posture?.nudgePose) { saved.posture = { ...saved.posture, bases: [...saved.posture.bases, saved.posture.nudgePose].slice(-5), nudgePose: undefined, coach: undefined, follow: null }; void save(); push(); }
+    if (action === "posture-page") { showMain(); void mainWin?.webContents.executeJavaScript('location.hash = "#posture"'); }
+    if (action === "study") thisIsStudy(target);
     if (action === "purpose") { saved.track.intentUntil = Date.now() + intentMinutes(!!now?.act.streaming) * 60000; if (now?.act.label) okay.add(now.act.label); void save(); }
   };
 }
 let cardAction: (a: string) => void = () => {};
+let liveNudgedAt = 0;
+/** Browser pages you said are study, by window and title: in memory only, for this run. */
+const studyPages = new Set<string>();
+/** "This is study" on a nudge: a rule for the program (or this page, in a browser), and this stretch's minutes back. */
+function thisIsStudy(window: number): void {
+  const n = now;
+  if (!n || n.look.window !== window) return;
+  const exe = n.look.exe.toLowerCase();
+  if (BROWSERS[exe]) studyPages.add(`${window}|${n.look.title}`); else saved.rules = { ...(saved.rules ?? {}), [exe]: "study" };
+  const min = wasteSince ? Math.ceil((Date.now() - wasteSince) / 60000) : 0, key = dayKey(Date.now());
+  wasteSince = 0;
+  if (min && saved.track.days[key]) saved.track.days[key] = reclaim(saved.track.days[key]!, min, n.act.category, new Date().getHours());
+  const k = saved.kinds[key];
+  if (min && k) { const m = Math.min(min, k.waste); k.waste -= m; k.study += m; }
+  void save(); push();
+}
+
+// ---- Posture: a camera check every minute, judged with the same code as Chrome and the phone -------
+let looking: BrowserWindow | null = null, lookedAt = 0, liveView = false;
+const POSTURE_GAP_MS = 15 * 60000;
+// "I'm sitting fine": a wrong nudge saves the pose from that check as another good posture.
+const POSTURE_BUTTONS = [{ label: "Done", action: "done", main: true }, { label: "I'm sitting fine", action: "posture-fine" }, { label: "Not for an hour", action: "posture-mute" }];
+function postureCheck(): void {
+  const p = saved.posture, t = Date.now();
+  if (!p?.bases.length || looking || liveView || !now || now.look.exe.toLowerCase() === "lockapp.exe" || playing()) return;
+  const following = !!p.follow && t <= p.follow.until;
+  if (t - lookedAt < (following ? FOLLOW.everyMs : 60000) - 2000) return;
+  lookedAt = t;
+  const w = (looking = new BrowserWindow({ show: false, width: 640, height: 480, webPreferences: { ...prefs, backgroundThrottling: false } }));
+  void w.loadFile(file("look.html"), { hash: encodeURIComponent(JSON.stringify({ bases: p.bases, following })) });
+  // A check that hangs is closed after 30 seconds.
+  setTimeout(() => { if (looking === w) { w.destroy(); looking = null; } }, 30000);
+}
+function postureReading(r: Reading | null, error: string): void {
+  looking?.destroy(); looking = null;
+  const p = saved.posture, t = Date.now();
+  if (!p) return;
+  p.error = error;
+  if (!r) return;
+  p.last = { ...r, at: t };
+  saved.track = addReading(saved.track, t, r);
+  // Not at once: a sure slouch starts follow-up checks every 30 seconds, and three confirmations earn a word.
+  const step_ = postureStep(p.follow, r, t);
+  p.follow = step_.follow;
+  const quiet = t < (p.muteUntil ?? 0) || t < saved.track.intentUntil || playing();
+  const nudging = !!step_.nudge && !quiet && !postureQuiet(p.coach) && t - (p.nudgedAt ?? 0) >= POSTURE_GAP_MS;
+  // Unclear checks, a camera that moved, and one reminder after an ignored nudge.
+  const coached = postureCoach(p.coach, r, t, nudging);
+  p.coach = coached.coach;
+  if (coached.say && !quiet) {
+    const k = coached.say.kind;
+    card(coached.say.title, coached.say.text, k === "moved" ? [{ label: "Set my good posture again", action: "posture-page", main: true }, { label: "Not now", action: "done" }]
+      : k === "unclear" ? [{ label: "OK", action: "done", main: true }] : POSTURE_BUTTONS, "posture");
+  }
+  if (!step_.nudge || !nudging) return;
+  p.nudgedAt = t;
+  if (r.pose) p.nudgePose = r.pose;
+  const d = (saved.track.days[dayKey(t)] ??= newDay());
+  d.postureNudges = (d.postureNudges ?? 0) + 1;
+  p.log = [...(p.log ?? []), nudgeDetail(step_.nudge, t, "laptop")].slice(-50);
+  card("Sit up", postureText(step_.nudge.why), POSTURE_BUTTONS, "posture");
+}
 
 let cloudDays: DevicePacket[] = [];
 /** "This week": all your devices when signed in, otherwise this computer. */
@@ -335,6 +436,8 @@ function push(): void {
     others: liveLines("desktop", others, Date.now()),
     hourly: day?.hourlyDoom ?? new Array<number>(24).fill(0),
     week: weekInfo(), programs: programList(), version: app.getVersion(), update: updateNote,
+    posture: { bases: saved.posture?.bases ?? [], last: saved.posture?.last ?? null, error: saved.posture?.error ?? "", hits: saved.posture?.follow && Date.now() <= saved.posture.follow.until ? saved.posture.follow.hits : 0,
+      today: day?.postureNudges ?? 0, log: (saved.posture?.log ?? []).slice(-5).reverse() },
   };
   for (const w of [widget, mainWin]) if (w && !w.isDestroyed()) w.webContents.send("state", state);
 }
@@ -385,6 +488,16 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
       break;
     }
     case "update": await update(true); return;
+    case "reading": postureReading((msg.reading as Reading | null) ?? null, String(msg.error ?? "")); break;
+    case "posture-live": liveView = !!msg.on; return;
+    case "posture-base": {
+      if (!usable(msg.base)) return;
+      const bases = msg.add && saved.posture?.bases.length ? [...saved.posture.bases, msg.base].slice(-5) : [msg.base];
+      saved.posture = { ...(saved.posture ?? {}), bases, follow: null, last: null, error: "", coach: undefined };
+      lastLive.at = 0; // tell the extension soon that this app checks posture now
+      break;
+    }
+    case "posture-off": delete saved.posture; lastLive.at = 0; break;
     case "test": card("Still what you came for?", "This is a test nudge. Instagram for 25 seconds. You were studying a moment ago."); return;
     case "sync": await sync(); return;
     case "signin": {
@@ -402,6 +515,14 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
 
 // Tests and rehearsals keep their data apart from yours.
 if (process.env.MIRROR_PROFILE) app.setPath("userData", process.env.MIRROR_PROFILE);
+// mirror://vision/<file>: the pose model's files, for the camera pages. Only that folder, only these three files.
+protocol.registerSchemesAsPrivileged([{ scheme: "mirror", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
+const VISION: Record<string, string> = { "vision_wasm_internal.js": "text/javascript", "vision_wasm_internal.wasm": "application/wasm", "pose_landmarker_full.task": "application/octet-stream" };
+const serveVision = () => protocol.handle("mirror", async (req) => {
+  const u = new URL(req.url), name = u.pathname.replace(/^\//, ""), type = VISION[name];
+  if (u.host !== "vision" || !type) return new Response("Not found", { status: 404 });
+  return new Response(await readFile(file(`vision/${name}`)), { headers: { "content-type": type, "access-control-allow-origin": "*" } });
+});
 app.requestSingleInstanceLock() || app.quit();
 app.on("second-instance", () => showMain());
 app.on("window-all-closed", () => {}); // stays in the tray
@@ -422,6 +543,7 @@ async function update(asked: boolean): Promise<void> {
 
 void app.whenReady().then(async () => {
   app.setAppUserModelId("app.mirror.desktop");
+  serveVision();
   await load();
   makeWidget();
   // Started by Windows at sign-in: stay quiet in the corner. Started by you: open the main window.

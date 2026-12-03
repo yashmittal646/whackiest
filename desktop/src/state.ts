@@ -9,5 +9,6 @@ export interface State {
   week: { all: boolean; days: number; wastePerDay: number; studyPerDay: number; screenPerDay: number; best?: { date: string; m: number }; worst?: { date: string; m: number }; under: number } | null;
   programs: { exe: string; min: number; kind: string; label: string; ruled: boolean }[];
   version: string;
+  posture: { bases: import("@mirror/shared").Pose[]; last: (import("@mirror/shared").Reading & { at: number }) | null; error: string; hits: number; today: number; log: import("@mirror/shared").PostureNudge[] };
   update: string;
 }

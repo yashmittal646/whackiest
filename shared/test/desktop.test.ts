@@ -51,3 +51,13 @@ test("your corrections win on Windows, and any program can be marked as a game",
   const g = desktopActivity("hollowknight.exe", "Hollow Knight", true, { "hollowknight.exe": "game" });
   assert.deepEqual([g.kind, g.game, g.label], ["waste", true, "Hollowknight"]);
 });
+
+test("series on sites Mirror doesn't know, other browsers, and WhatsApp under a host program", () => {
+  const s = desktopActivity("brave.exe", "Panchayat Season 3 Episode 2 - Watch Online Free - Brave", true);
+  assert.deepEqual([s.kind, s.category, s.label, s.streaming], ["waste", "video", "A film or show in Brave", true]);
+  assert.equal(desktopActivity("comet.exe", "Mirzapur S02E05 Hindi Dubbed", true).kind, "waste");
+  assert.equal(desktopActivity("firefox.exe", "Lecture Episode 3: Linear algebra - Mozilla Firefox", true).kind, "study");
+  assert.equal(desktopActivity("msedge.exe", "JioCinema - Watch Movies - Microsoft Edge", true).streaming, true);
+  assert.deepEqual([desktopActivity("msedgewebview2.exe", "WhatsApp", true).kind, desktopActivity("msedgewebview2.exe", "WhatsApp", true).label], ["other", "Messages: WhatsApp"]);
+  assert.equal(desktopActivity("firefox.exe", "Weather today - Mozilla Firefox", true).kind, "other");
+});

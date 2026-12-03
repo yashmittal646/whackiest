@@ -1,3 +1,4 @@
+import { dayKey } from "./time.ts";
 /**
  * Live status: each device's "what I'm doing now", so the others can react. It travels encrypted in the same
  * table as daily records, one fixed slot per kind of device, and only the latest note is kept.
@@ -13,6 +14,12 @@ export interface Live {
   score: number;
   /** Minutes on time-wasters today on this device, so another device can say how long you were away. */
   wasteToday: number;
+  /** Mirror on Windows is checking posture with the camera (the extension then leaves posture to it). */
+  posture?: 1;
+  /** When this device last nudged you about scrolling, so another device doesn't nudge at the same moment. */
+  nudgedAt?: number;
+  /** The day this device said your daily limit was reached, so others don't say it again. */
+  limitDay?: string;
   at: number;
 }
 
@@ -27,9 +34,23 @@ export function validLive(x: unknown): Live | null {
   const l = x as Live;
   if (!l || l.live !== 1 || !PLACES.includes(l.device) || !["study", "waste", "news", "other", "away"].includes(l.kind)) return null;
   if (typeof l.label !== "string" || l.label.length > 80 || !Number.isFinite(l.score) || !Number.isFinite(l.at) || !Number.isFinite(l.wasteToday)) return null;
-  return { live: 1, device: l.device, kind: l.kind, label: l.label, score: Math.max(0, Math.min(100, Math.round(l.score))), wasteToday: Math.max(0, Math.round(l.wasteToday)), at: l.at };
+  return { live: 1, device: l.device, kind: l.kind, label: l.label, score: Math.max(0, Math.min(100, Math.round(l.score))), wasteToday: Math.max(0, Math.round(l.wasteToday)), at: l.at, ...(l.posture === 1 ? { posture: 1 as const } : {}), ...(Number.isFinite(l.nudgedAt) ? { nudgedAt: l.nudgedAt } : {}), ...(typeof l.limitDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.limitDay) ? { limitDay: l.limitDay } : {}) };
 }
 
+/** Another device nudged you in the last 2 minutes: this one holds back. */
+export const NUDGE_SHARE_MS = 2 * 60000;
+export const nudgedElsewhere = (me: Place, all: Live[], now: number): boolean => all.some((l) => l.device !== me && l.nudgedAt !== undefined && now - l.nudgedAt < NUDGE_SHARE_MS);
+/**
+ * Your time-wasting today on every device (this one's own count, others from their live notes) has just reached
+ * your limit, and no device has said so today. Returns the words, or null.
+ */
+export function limitReached(me: Place, all: Live[], mine: number, limit: number, day: string, toldDay: string | undefined): { title: string; text: string; total: number } | null {
+  if (toldDay === day || all.some((l) => l.device !== me && l.limitDay === day)) return null;
+  const total = Math.round(mine + all.filter((l) => l.device !== me && dayKey(l.at) === day).reduce((a, l) => a + l.wasteToday, 0));
+  if (total < limit) return null;
+  const h = (m: number) => (m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`);
+  return { title: "Daily limit reached", text: `${h(total)} on time-wasters today across your devices: that's your daily limit of ${h(limit)}. Anything more is over it.`, total };
+}
 const ago = (now: number, at: number) => { const m = Math.max(0, Math.round((now - at) / 60000)); return m < 1 ? "just now" : `${m} min ago`; };
 const others = (me: Place, all: Live[], now: number) => all.filter((l) => l.device !== me && now - l.at < LIVE_FRESH_MS);
 

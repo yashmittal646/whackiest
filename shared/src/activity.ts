@@ -140,7 +140,7 @@ export function activity(url: string | undefined, title = "", video: Video | str
   if (browse === "Online games" || browse === "Chess") return { category: "browse", kind: "waste", label: BROWSE.find(([d]) => on(u, d))![0].replace(/\.[a-z]+$/, "").replace(/^./, (c) => c.toUpperCase()), game: true };
   if (browse) return { category: "browse", kind: "waste", label: browse };
   const category = classifyUrl(url);
-  if (category === "neutral") return { category, kind: "other", label: "" };
+  if (category === "neutral") return showTitle(title) ?? { category, kind: "other", label: "" };
   return { category, kind: kindOf(category), label: name ?? (category === "news" ? "News" : "A feed") };
 }
 
@@ -169,6 +169,25 @@ export function judgePage(title: string, p: PageInfo): Activity {
   if (verdict === "waste") return { category: p.video || og.startsWith("video") ? "video" : "browse", kind: "waste", label: "Looks like entertainment" };
   if (p.video || og.startsWith("video")) return { category: "neutral", kind: "other", label: "A video on a site Mirror doesn't know" };
   return { category: "neutral", kind: "other", label: "" };
+}
+/** Episode and film markers in a title ("S01E03", "Season 2 Episode 4", "Watch … online free"). */
+const SHOW = /\bS\d{1,2}\s?E\d{1,3}\b|\bseason \d+|\bepisode \d+|\bep\.? ?\d+\b|\bwatch\b.*\bonline\b|\bweb series\b|\bfull movie\b|\b(?:hindi|english|tamil|telugu) dubbed\b|\b(?:eng|english) sub(?:bed)?\b|\banime\b/i;
+/** A film or show on a site the lists don't know. A lecture series ("Episode 3: Linear algebra") stays study. Null = not a show. */
+export function showTitle(title: string): Activity | null {
+  if (!SHOW.test(title)) return null;
+  return judgeTitle(title) === "study" ? { category: "neutral", kind: "study", label: "A study video" } : { category: "video", kind: "waste", label: "A film or show" };
+}
+/** The show and episode number in a title ("Panchayat S03E02", "Episode 4"), or null. */
+export function episode(title: string): { show: string; n: number } | null {
+  const m = /^(.*?)[\s:|·-]*\bS(\d{1,2})\s?E(\d{1,3})\b/i.exec(title) ?? /^(.*?)[\s:|·-]*\b(?:Season (\d+)\s*[,:|·-]?\s*)?(?:Episode|Ep\.?)\s?(\d{1,3})\b/i.exec(title);
+  if (!m) return null;
+  return { show: m[1]!.trim().toLowerCase().replace(/^watch\s+/, "").slice(0, 60), n: Number(m[2] ?? 1) * 1000 + Number(m[3]) };
+}
+/** "That was episode 3": the next episode of the same show started. Null otherwise. */
+export function nextEpisode(before: string | null | undefined, now: string): { title: string; text: string } | null {
+  const a = before ? episode(before) : null, b = episode(now);
+  if (!a || !b || a.show !== b.show || b.n === a.n) return null;
+  return { title: "Another episode?", text: `That was episode ${a.n % 1000}. Watch another, or stop here?` };
 }
 /** True for a page the built-in lists don't know, where reading its description could help. */
 export const unknownPage = (url: string | undefined, a: Activity): boolean => a.kind === "other" && a.label === "" && /^https?:\/\//.test(url ?? "");

@@ -2,7 +2,7 @@ import { $, mirror } from "./bridge.ts";
 
 mirror.on("card", (c: { title: string; text: string; back: string | null; look?: string; buttons?: { label: string; action: string; main?: boolean }[] }) => {
   // Each kind of nudge has its own colours and label.
-  const looks: Record<string, [string, string, string]> = { scroll: ["#ffd447", "#ff4a26", "Scrolling"], game: ["#e6d9ff", "#6b2fd9", "Game time"], timeup: ["#ffc4b5", "#b81f05", "Time's up"] };
+  const looks: Record<string, [string, string, string]> = { scroll: ["#ffd447", "#ff4a26", "Scrolling"], game: ["#e6d9ff", "#6b2fd9", "Game time"], timeup: ["#ffc4b5", "#b81f05", "Time's up"], posture: ["#bfeccb", "#17101f", "Posture"] };
   const [bg, edge, tag] = looks[c.look ?? "scroll"] ?? looks.scroll!;
   const frame = document.querySelector<HTMLElement>(".card")!;
   frame.style.background = bg; frame.style.boxShadow = `12px 12px 0 ${edge}`;
@@ -24,6 +24,8 @@ mirror.on("card", (c: { title: string; text: string; back: string | null; look?:
   const first = c.back ? add(`Back to ${c.back}`, "back", true) : add("Minimise this window", "away", true);
   if (c.back) add("Minimise this window", "away");
   add("I'm here on purpose", "purpose");
+  // Mirror got it wrong: this is study. Makes the rule and takes back the minutes.
+  add("This is study", "study");
   first.focus();
 });
 addEventListener("keydown", (e) => { if (e.key === "Escape") void mirror.send({ cmd: "card", action: "purpose" }); });

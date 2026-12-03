@@ -113,6 +113,10 @@ class MirrorNativeModule : Module() {
     Function("setNudgeFacts") { json: String -> WatchService.prefs(context).edit().putString("facts", json).apply(); MirrorWidget.refresh(context, force = true) }
     Function("takeLook") { val j = SyncTask.pendingLook; SyncTask.pendingLook = null; j }
     Function("card") { kind: String, title: String, text: String -> WatchService.card(context, kind, title, text) }
+    // "I'm sitting fine" on a posture card: when it was pressed (0 if not), once.
+    Function("takePostureFine") { val p = WatchService.prefs(context); val v = p.getLong("postureFine", 0); p.edit().remove("postureFine").apply(); v.toDouble() }
+    // "This is study" rules made from nudges, as JSON {package: "study"}, once.
+    Function("takeRules") { val p = WatchService.prefs(context); val v = p.getString("newRules", "{}"); p.edit().remove("newRules").apply(); v }
     Function("watchOn") { WatchService.prefs(context).getBoolean("on", false) }
     Function("testNudge") { WatchService.testNudge(context) }
     Function("canOverlay") { Card.allowed(context) }

@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' mirror:; connect-src mirror:; style-src 'self'; font-src 'self'; img-src 'self'">
 <title>Mirror</title><link rel="stylesheet" href="eye.css"><link rel="stylesheet" href="desktop.css"></head>
 <body class="app">
 <nav class="side" aria-label="Mirror">
   <b class="brand">Mirror</b>
-  <a href="#today" class="on">Today</a><a href="#week">This week</a><a href="#devices">Your devices</a><a href="#teach">Teach Mirror</a><a href="#nudges">Nudges</a><a href="#account">Account</a><a href="#privacy">Privacy</a>
+  <a href="#today" class="on">Today</a><a href="#week">This week</a><a href="#devices">Your devices</a><a href="#teach">Teach Mirror</a><a href="#nudges">Nudges</a><a href="#posture">Posture</a><a href="#account">Account</a><a href="#privacy">Privacy</a>
   <span class="grow"></span>
   <button id="mini">Show small window</button>
 </nav>
@@ -41,6 +41,14 @@
     <label class="row"><span><b>Start with Windows</b><small>Mirror starts quietly in the corner when you sign in</small></span><input id="login" type="checkbox"></label>
     <label class="row"><span><b>Small window when closed</b><small>Show the corner window while this one is closed</small></span><input id="mini-on" type="checkbox"></label>
     <div class="row two"><button id="pause">Pause nudges for 20 minutes</button><button id="test">Try a nudge</button></div></section>
+
+  <section id="posture" class="page-sec white"><h2>Posture</h2>
+    <p id="p-state" role="status"></p><p id="p-error" class="error" role="alert"></p>
+    <div id="p-cam" class="p-cam" hidden><video id="p-v" muted playsinline></video><canvas id="p-dots"></canvas></div>
+    <p id="p-live" class="p-live" aria-live="polite"></p>
+    <div class="row two"><button id="p-start" class="main">Turn on the camera</button><button id="p-save" class="main" hidden>This is my good posture</button><button id="p-add" hidden>Add another good posture</button><button id="p-close" hidden>Turn the camera off</button><button id="p-off" hidden>Turn posture off</button></div>
+    <p class="note">Sit well: back against the chair, shoulders relaxed, head over your shoulders. Save more than one good posture if you sit in different ways. Mirror then looks for about 6 seconds every minute, in any program, and says so when you've slouched for three checks in a row. No picture is saved or sent, only the result. If the Chrome extension is also signed in, it leaves posture to this app. Not medical advice.</p>
+    <p id="p-count"></p><ul id="p-log" class="list"></ul></section>
 
   <section id="account" class="page-sec butter"><h2>Account</h2>
     <div id="acct"></div>

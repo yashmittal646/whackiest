@@ -1,4 +1,4 @@
-import { dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
+import { postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
 import { clock, current, load, loadPosture, newState, type Command, type Message, type Posture, type State } from "./store.ts";
 import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
@@ -128,6 +128,19 @@ const closeCamera = () => chrome.offscreen.closeDocument().catch(() => {});
 let checking = false, blinkWanted = false;
 
 /** Opens a hidden page for one short camera check when one is due. */
+/**
+ * True when Mirror on Windows says (in its live note) that it checks posture with the camera: then this extension
+ * doesn't, so nothing is checked or nudged twice. Asked at most every 5 minutes.
+ * shortcut: needs both signed in, and assumes one Windows PC per account; a local link to the app would avoid both.
+ */
+async function deskChecks(): Promise<boolean> {
+  const c = (await chrome.storage.session.get("deskPosture")).deskPosture as { on: boolean; at: number } | undefined;
+  if (c && Date.now() - c.at < 5 * 60000) return c.on;
+  const live = await othersLive();
+  const on = !!live?.some((l) => l.device === "desktop" && l.posture === 1 && Date.now() - l.at < LIVE_FRESH_MS);
+  await chrome.storage.session.set({ deskPosture: { on, at: Date.now() } });
+  return on;
+}
 async function checkCamera(demo: boolean, blinkNow = false): Promise<void> {
   if (checking) return;
   checking = true;
@@ -142,14 +155,15 @@ async function checkCamera(demo: boolean, blinkNow = false): Promise<void> {
       return;
     }
     // While a slouch is being confirmed, look again every 30 seconds instead of every minute.
-    const following = !!p.follow && now <= p.follow.until;
-    const posture = !blinkNow && now - p.tried >= (demo ? CHECK_MS.demo : following ? FOLLOW.everyMs - 3000 : CHECK_MS.real - 5000);
+    const following = !!p.follow && now <= p.follow.until, desk = await deskChecks();
+    if (desk !== !!p.desk) await setPosture({ ...p, desk });
+    const posture = !desk && !blinkNow && now - p.tried >= (demo ? CHECK_MS.demo : following ? FOLLOW.everyMs - 3000 : CHECK_MS.real - 5000);
     const blink = blinkNow || (!!p.blink && !demo && now - (p.blinkTried ?? 0) >= BLINK_MS - 5000);
     if (!posture && !blink) return;
     if ((await chrome.idle.queryState(IDLE_SEC)) === "locked") return;
     await setPosture({ ...p, tried: posture ? now : p.tried, ...(blink ? { blinkTried: now, blinkNow: "Watching your eyes for 20 seconds." } : {}) });
     await closeCamera();
-    const job = encodeURIComponent(JSON.stringify({ base: p.base, strict: p.strict ?? "normal", posture, blink, expressions: !!p.expressions }));
+    const job = encodeURIComponent(JSON.stringify({ base: [p.base, ...(p.more ?? [])], strict: p.strict ?? "normal", following, posture, blink, expressions: !!p.expressions }));
     await chrome.offscreen.createDocument({ url: `offscreen.html#${job}`, reasons: [chrome.offscreen.Reason.USER_MEDIA], justification: "A short posture or blink check. No frames are stored." });
   } catch (e) { console.error(e); } finally { checking = false; }
 }
@@ -182,8 +196,14 @@ const keepReading = (m: Extract<Message, { cmd: "reading" }>) => update(async (s
     const step = postureStep(p.follow, m.reading, Date.now());
     p.follow = step.follow;
     if (step.follow) await chrome.alarms.create("posture-follow", { when: Date.now() + FOLLOW.everyMs });
-    if (step.nudge && !kind && Date.now() - (p.lastPostureNudge ?? 0) >= POSTURE_GAP_MS && !(await muted("posture"))) {
+    const nudging = !!step.nudge && !kind && !postureQuiet(p.coach) && Date.now() - (p.lastPostureNudge ?? 0) >= POSTURE_GAP_MS && !(await muted("posture"));
+    // Unclear checks, a camera that moved, and one reminder after an ignored nudge.
+    const coached = postureCoach(p.coach, m.reading, Date.now(), nudging);
+    p.coach = coached.coach;
+    if (coached.say && !kind) await notify("posture", !!s.demo, coached.say.text, coached.say.title, coached.say.kind === "moved" ? [{ label: "Set my good posture again", action: "posture-page", main: true }, { label: "Not now", action: "done" }] : coached.say.kind === "unclear" ? [{ label: "OK", action: "done", main: true, resume: true }] : undefined).catch((e) => console.error(e));
+    if (step.nudge && nudging) {
       p.lastPostureNudge = Date.now();
+      if (m.reading.pose) p.nudgePose = m.reading.pose;
       const day = (t.days[dayKey(now)] ??= newDay());
       day.postureNudges = (day.postureNudges ?? 0) + 1;
       // The details stay in this browser; only the daily count syncs.
@@ -222,6 +242,7 @@ async function tick(s: State): Promise<void> {
   if (nudge === "doom" && act) { const m = await message(act, crossContext("browser", (await othersLive()) ?? [], Date.now()), s); await notify(nudge, !!s.demo, m.text, m.title).catch((e) => console.error(e)); await lineShown(m.id); }
   else if (nudge) await notify(nudge, !!s.demo).catch((e) => console.error(e));
   if (!s.demo && seen.active && act) await noteRun(act);
+  if (!s.demo) await limitCheck(s);
   if (!s.demo) void tellOthers(seen.active ? act : null, track, false);
   // A new day (04:00): send the finished one straight away.
   if (!s.demo && lastDay && lastDay !== dayKey(Date.now())) void sync();
@@ -240,7 +261,8 @@ async function tellOthers(act: Activity | null, t: { score: number; days: Record
   wasActive = !!act;
   if (!force && sig === lastLive.sig && now - lastLive.at < LIVE_HEARTBEAT_MS) return;
   lastLive = { sig, at: now };
-  const live: Live = { live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: t.days[dayKey(now)]?.doomMin ?? 0, at: now };
+  const day = t.days[dayKey(now)] as { doomMin: number; wasteMin?: number } | undefined, extra = (await chrome.storage.session.get("liveNudgedAt")).liveNudgedAt as number | undefined, told = (await chrome.storage.local.get("limitDay")).limitDay as string | undefined;
+  const live: Live = { live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: day?.wasteMin ?? day?.doomMin ?? 0, at: now, ...(extra ? { nudgedAt: extra } : {}), ...(told ? { limitDay: told } : {}) };
   await shareLive(live);
 }
 async function greet(): Promise<void> {
@@ -257,8 +279,9 @@ async function badge(score: number): Promise<void> {
   await chrome.action.setBadgeBackgroundColor({ color: score >= spec.nudge.threshold ? "#b4442f" : "#2f6f73" });
 }
 
-type Nudge = "doom" | "combined" | "eyes" | "stand" | "switch" | "drowsy" | "posture" | "blinky" | "welcome";
+type Nudge = "doom" | "combined" | "eyes" | "stand" | "switch" | "drowsy" | "posture" | "blinky" | "welcome" | "episode" | "limit";
 const SAY: Record<Nudge, string> = {
+  episode: "Another episode?", limit: "You reached your daily limit on time-wasters.",
   doom: "You've been scrolling for a while. Still what you came for?",
   combined: "You've been hunched and scrolling. Quick reset?",
   eyes: "You're blinking less than usual. Look at something far away for 20 seconds.",
@@ -269,7 +292,7 @@ const SAY: Record<Nudge, string> = {
   blinky: "You're blinking much more than usual: often a sign of tired or irritated eyes. Rest them for a few minutes and look far away. If they are also red, sore or sticky, or this keeps happening, see a doctor.",
   drowsy: "Your eyes keep closing. A short break, some water or fresh air might help.",
 };
-const TITLE: Record<Nudge, string> = { welcome: "Welcome back", posture: "Sit up", blinky: "Tired eyes?", drowsy: "You look drowsy", doom: "Doom-scrolling?", combined: "Hunched and scrolling", eyes: "Rest your eyes", stand: "Time to stand up", switch: "Still what you came for?" };
+const TITLE: Record<Nudge, string> = { episode: "Another episode?", limit: "Daily limit reached", welcome: "Welcome back", posture: "Sit up", blinky: "Tired eyes?", drowsy: "You look drowsy", doom: "Doom-scrolling?", combined: "Hunched and scrolling", eyes: "Rest your eyes", stand: "Time to stand up", switch: "Still what you came for?" };
 
 /**
  * A nudge you cannot miss: a card over the page itself, on the time-wasting sites Mirror may draw on.
@@ -284,32 +307,45 @@ async function mute(kind: string): Promise<void> {
   await chrome.storage.local.set({ mutedUntil: { ...m, [kind]: Date.now() + 60 * 60000 } });
 }
 
-async function notify(kind: Nudge, demo: boolean, say = SAY[kind], title = TITLE[kind]): Promise<void> {
-  if (CARE.has(kind) && (await muted(kind))) return;
+type Button = { label: string; action: string; main?: boolean; resume?: boolean };
+const SCROLL = new Set<Nudge>(["doom", "combined", "switch"]);
+/** Shows a nudge; true if it was shown. `buttons` replace the usual ones (the first two also go on a notification). */
+async function notify(kind: Nudge, demo: boolean, say = SAY[kind], title = TITLE[kind], buttons?: Button[]): Promise<boolean> {
+  if (CARE.has(kind) && (await muted(kind))) return false;
   // Playing a game you chose to play: nothing may disturb you.
-  if (await playing()) return;
+  if (await playing()) return false;
+  // Your phone or computer nudged you a moment ago: one nudge is enough.
+  if (SCROLL.has(kind) && !demo && nudgedElsewhere("browser", (await othersLive()) ?? [], Date.now())) return false;
+  // Posture nudges get "I'm sitting fine": a wrong nudge saves this pose as another good posture.
+  if (kind === "posture" && !buttons) buttons = [{ label: "Done", action: "done", main: true, resume: true }, { label: "I'm sitting fine", action: "posture-fine", resume: true }, { label: "Not for an hour", action: "mute:posture", resume: true }];
   // Three nudges an hour at most, of any kind.
   const budget = nudgeBudget(((await chrome.storage.local.get("nudgeTimes")).nudgeTimes as number[] | undefined) ?? [], Date.now());
-  if (!budget.ok) return;
+  if (!budget.ok) return false;
   await chrome.storage.local.set({ nudgeTimes: budget.times });
   const { tab } = await currentTab(), study = (await chrome.storage.session.get("studyTab")).studyTab as number | undefined;
   // After "I'm here on purpose" on a site, its scrolling nudges stay quiet until Chrome closes.
-  if (["doom", "combined", "switch"].includes(kind) && (await okayed(tab?.url))) return;
+  if (SCROLL.has(kind) && (await okayed(tab?.url))) return false;
+  if (SCROLL.has(kind)) { await chrome.storage.session.set({ liveNudgedAt: Date.now() }); lastLive.sig = ""; }
   const back = study !== undefined && !!(await chrome.tabs.get(study).catch(() => null));
-  if (tab?.id && cardSite(tab.url)) try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showCard, args: [{ title, text: say, back: CARE.has(kind) ? false : back, demo, care: CARE.has(kind) ? kind : undefined }] });
+  // A card in a Chrome window that isn't in front would go unseen (you're in another program): use a notification then.
+  const front = !!(await chrome.windows.getLastFocused().catch(() => null))?.focused;
+  if (front && tab?.id && cardSite(tab.url)) try {
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showCard, args: [{ title, text: say, back: CARE.has(kind) ? false : back, demo, care: CARE.has(kind) ? kind : undefined, look: kind === "posture" ? "posture" : undefined, buttons }] });
     await chrome.notifications.clear("mirror-nudge");
-    return;
+    return true;
   } catch { /* not a site Mirror may draw on */ }
   await chrome.notifications.clear("mirror-nudge");
   // A posture or eye nudge as a notification: its button mutes that kind for an hour, not scrolling nudges.
-  if (CARE.has(kind)) await chrome.storage.session.set({ careKind: kind }); else await chrome.storage.session.remove("careKind");
+  // The notification's buttons do what the card's would (it has room for two).
+  const actions = buttons ? buttons.filter((b) => b.action !== "done").slice(0, 2) : CARE.has(kind) ? [{ label: "Not for an hour", action: `mute:${kind}` }] : [{ label: "I'm here on purpose", action: "purpose" }, { label: "This is study", action: "study" }];
+  await chrome.storage.session.set({ noteActions: actions.map((b) => b.action) });
   await chrome.notifications.create("mirror-nudge", {
     type: "basic", iconUrl: "icon128.png", priority: 2,
     title: demo ? "Mirror (demo)" : `Mirror: ${title}`,
     message: say,
-    buttons: [{ title: CARE.has(kind) ? "Not for an hour" : "I'm here on purpose" }],
+    ...(actions.length ? { buttons: actions.map((b) => ({ title: b.label })) } : {}),
   });
+  return true;
 }
 
 /** "I'm here on purpose": scrolling nudges stay away for a while; an hour on Netflix and other streaming. */
@@ -358,7 +394,8 @@ async function syncTimer(): Promise<void> {
 }
 
 const postureOff = () => update(async () => { await closeCamera(); await chrome.storage.local.remove("posture"); });
-const postureOn = async (base: Pose) => { await update(async () => setPosture({ ...(await loadPosture()), base, old: false, last: null, tried: 0, error: "" })); await checkCamera(!!(await load()).demo); };
+const postureAdd = (b: Pose) => update(async () => { const p = await loadPosture(); if (p.base) await setPosture({ ...p, more: [...(p.more ?? []), b].slice(-4), coach: undefined, follow: null }); });
+const postureOn = async (base: Pose) => { await update(async () => setPosture({ ...(await loadPosture()), base, more: [], coach: undefined, old: false, last: null, tried: 0, error: "" })); await checkCamera(!!(await load()).demo); };
 
 async function command(cmd: Command): Promise<void> {
   if (cmd === "intent") return intent();
@@ -497,7 +534,40 @@ chrome.tabs.onUpdated.addListener((_id, change, tab) => {
   if (change.url && tab.active) switched();
   // YouTube changes video without loading a page; the title changes when it has.
   else if (change.title && tab.active) void noticeSwitch();
+  if (change.title && tab.id !== undefined) void episodeCheck(tab.id, change.title);
 });
+/** The last title per tab, in memory only, to notice the next episode of a series starting. */
+const lastTitles = new Map<number, string>();
+async function episodeCheck(tabId: number, title: string): Promise<void> {
+  const next = nextEpisode(lastTitles.get(tabId), title);
+  lastTitles.set(tabId, title);
+  if (!next || (await load()).demo) return;
+  const { tab, act } = await currentTab();
+  if (tab?.id !== tabId || act.kind !== "waste") return;
+  await notify("episode", false, next.text, next.title, [{ label: "Stop here", action: "close", main: true }, { label: "One more", action: "done", resume: true }]);
+}
+/** "This is study" on a nudge: the rule for this site or channel, and this stretch's minutes back from time-wasting. */
+async function thisIsStudy(): Promise<void> {
+  const r = ((await chrome.storage.session.get("runs")).runs as Runs | undefined) ?? {}, { act } = await currentTab();
+  await setRule("study");
+  const min = r.wasteSince ? Math.ceil((Date.now() - r.wasteSince) / 60000) : 0;
+  delete r.wasteSince;
+  await chrome.storage.session.set({ runs: r });
+  if (min) await update((s) => { const t = current(s), k = dayKey(clock(s)); if (t.days[k]) t.days[k] = reclaim(t.days[k]!, min, act.category, new Date(clock(s)).getHours()); });
+}
+/** Daily limit: once a day, when today's time-wasting on all your devices reaches it. Looked at every 5 minutes. */
+let limitLooked = 0;
+async function limitCheck(s: State): Promise<void> {
+  const now = Date.now(), t = current(s), day = t.days[dayKey(clock(s))];
+  if (s.demo || now - limitLooked < 5 * 60000 || !(day?.wasteMin)) return;
+  limitLooked = now;
+  const { limit, limitDay } = (await chrome.storage.local.get(["limit", "limitDay"])) as { limit?: number; limitDay?: string };
+  const say = limitReached("browser", (await othersLive()) ?? [], day.wasteMin, limit ?? 60, dayKey(now), limitDay);
+  if (!say) return;
+  await chrome.storage.local.set({ limitDay: dayKey(now) });
+  lastLive.sig = "";
+  await notify("limit", false, say.text, say.title, [{ label: "OK", action: "done", main: true, resume: true }]);
+}
 // Auto sync at natural moments too: Chrome starting, and the screen locking (you stepping away).
 chrome.runtime.onStartup.addListener(() => void sync());
 chrome.idle.onStateChanged.addListener((st) => { if (st === "locked") void sync(); });
@@ -513,10 +583,9 @@ chrome.alarms.onAlarm.addListener((a) => {
   void load().then((s) => { if (!s.demo) return checkCamera(false); });
   void loadAccount().then((a) => { if (a && syncDue(a, Date.now())) return sync(); });
 });
-chrome.notifications.onButtonClicked.addListener((id) => {
+chrome.notifications.onButtonClicked.addListener((id, i) => {
   if (id !== "mirror-nudge") return;
-  void chrome.storage.session.get("careKind").then(({ careKind }) => (typeof careKind === "string" ? mute(careKind) : intent()));
-  void chrome.storage.session.remove("careKind");
+  void chrome.storage.session.get("noteActions").then(async ({ noteActions }) => { const a = (noteActions as string[] | undefined)?.[i]; if (a) await card(a, (await currentTab()).tab); });
   void chrome.notifications.clear(id);
 });
 /** A choice made on the nudge card. The page itself can only ask for these things: back, close, purpose, done, mute. */
@@ -530,6 +599,9 @@ async function card(action: string, tab: chrome.tabs.Tab | undefined): Promise<v
   if (action.startsWith("mute:")) return mute(action.slice(5));
   if (action.startsWith("play:") || action === "more") return playChoice(action, tab);
   if (action === "done") return;
+  if (action === "posture-fine") return update(async () => { const p = await loadPosture(); if (p.base && p.nudgePose) await setPosture({ ...p, more: [...(p.more ?? []), p.nudgePose].slice(-4), nudgePose: undefined, coach: undefined, follow: null }); });
+  if (action === "posture-page") { await chrome.tabs.create({ url: "posture.html" }); return; }
+  if (action === "study") return thisIsStudy();
   if (action === "purpose") {
     const okay = ((await chrome.storage.session.get("okay")).okay as string[] | undefined) ?? [];
     if (site(tab?.url)) await chrome.storage.session.set({ okay: [...new Set([...okay, site(tab?.url)])] });
@@ -580,7 +652,7 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
   if (msg.cmd === "rule-target") { void ruleHere().then((r) => reply(r)); return true; }
   if (msg.cmd === "rule") { void setRule(msg.kind).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (msg.cmd === "rules-clear") { void chrome.storage.local.remove("rules").then(() => update((s) => { s.doing = null; })).then(() => reply({ ok: true })); return true; }
-  const work = msg.cmd === "link" ? link(msg.session, msg.key).then(sync) : msg.cmd === "posture-on" ? postureOn(msg.base) : msg.cmd === "reading" ? keepReading(msg) : command(msg.cmd);
+  const work = msg.cmd === "link" ? link(msg.session, msg.key).then(sync) : msg.cmd === "posture-on" ? postureOn(msg.base) : msg.cmd === "posture-add" ? postureAdd(msg.base) : msg.cmd === "reading" ? keepReading(msg) : command(msg.cmd);
   work.then(() => reply({ ok: true }), () => reply({ ok: false }));
   return true;
 });

@@ -57,3 +57,12 @@ test("insights need enough nights and never claim cause", () => {
   assert.ok(found.length > 0);
   for (const i of found) { assert.match(i.text, /associated with.*14 nights/); assert.equal(i.demo, true); }
 });
+
+test("\"This is study\" moves the minutes from time-wasting to study", async () => {
+  const { reclaim, newDay } = await import("@mirror/shared");
+  const d = { ...newDay(), wasteMin: 30, studyMin: 5, doomMin: 12, wasteKinds: { shortVideo: 0, social: 20, video: 10, browse: 0, news: 0 } };
+  d.hourlyDoom[14] = 4; d.hourlyDoom[15] = 8;
+  const r = reclaim(d, 10, "video", 15);
+  assert.deepEqual([r.wasteMin, r.studyMin, r.doomMin, r.wasteKinds!.video, r.hourlyDoom[15], r.hourlyDoom[14]], [20, 15, 2, 0, 0, 2]);
+  assert.equal(reclaim(d, 99, "social", 15).wasteMin, 0, "never below zero");
+});

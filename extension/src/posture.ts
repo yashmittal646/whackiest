@@ -1,4 +1,4 @@
-import { reasons, shift, smooth, typical, unsteady, type Point, type Pose, type Strictness } from "@mirror/shared";
+import { nearest, reasons, shift, smooth, typical, unsteady, type Point, type Pose, type Strictness } from "@mirror/shared";
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { explain, look, openCamera, poseModel } from "./camera.ts";
 import { $, onState } from "./dom.ts";
@@ -7,7 +7,7 @@ import { dayKey, type PostureNudge } from "@mirror/shared";
 
 const video = $<HTMLVideoElement>("v"), canvas = $<HTMLCanvasElement>("dots"), start = $<HTMLButtonElement>("start"), save = $<HTMLButtonElement>("save");
 const strict = $<HTMLSelectElement>("strict");
-let recent: Pose[] = [], close: (() => void) | null = null, model: PoseLandmarker | null = null, timer = 0, base: Pose | null = null, saving: Pose[] | null = null;
+let recent: Pose[] = [], close: (() => void) | null = null, model: PoseLandmarker | null = null, timer = 0, base: Pose[] | null = null, saving: Pose[] | null = null;
 
 /** Ears, nose and shoulders as dots and lines, so you can see what Mirror sees. */
 function draw(points: Point[] | null, bad: boolean): void {
@@ -27,23 +27,24 @@ function tick(): void {
   if (!model || !close) return;
   const l = look(model, video), live = $("live");
   recent = l.pose ? [...recent, l.pose].slice(-5) : [];
-  const now = smooth(recent), why = now && base ? reasons(now, base, strict.value as Strictness) : [];
+  const near = smooth(recent) && base ? nearest(smooth(recent)!, base, strict.value as Strictness) : null;
+  const now = smooth(recent), why = now && near ? reasons(now, near, strict.value as Strictness) : [];
   draw(l.points, why.length > 0);
   if (saving && l.pose) saving.push(l.pose);
   live.classList.toggle("bad", why.length > 0);
   if (!now) live.textContent = l.seen ? "Can't see both ears. Face the screen." : "Nobody in view.";
   else if (!base) live.textContent = "Ready. Sit well, then set your good posture.";
   else {
-    const s = shift(now, base), d = document.createElement("small");
+    const s = shift(now, near!), d = document.createElement("small");
     live.textContent = why.length ? `Slouching: ${why.join(", ")}` : "Sitting well";
     d.textContent = `Head ${s.lower > 0 ? "lower" : "higher"} by ${Math.abs(s.lower).toFixed(2)} ear-widths${s.bend === null ? "" : ` · bent ${s.bend.toFixed(2)}`} · ${pct(s.closer)} closer${s.hunch === null ? " · shoulders out of view" : ` · shoulders ${pct(s.hunch)} hunched`}${s.tilt === null ? "" : ` · ${Math.round(s.tilt)}° tilt`}`;
     live.append(d);
   }
 }
 
-let redoing = false;
+let redoing = false, adding = false;
 function stop(): void {
-  recent = []; redoing = false; $("redo").hidden = true;
+  recent = []; redoing = adding = false; $("redo").hidden = $("add").hidden = true;
   clearInterval(timer); close?.(); close = null; model?.close(); model = null; saving = null;
   $("cam").hidden = $("how").hidden = save.hidden = $("hide").hidden = true;
   start.hidden = false;
@@ -57,7 +58,7 @@ start.onclick = async () => {
     model = await poseModel();
     $("cam").hidden = $("how").hidden = $("hide").hidden = false;
     save.hidden = !!base && !redoing;
-    $("redo").hidden = !base;
+    $("redo").hidden = $("add").hidden = !base;
     start.hidden = true;
     timer = setInterval(tick, 400) as unknown as number;
   } catch (e) { $("error").textContent = explain(e); stop(); }
@@ -73,12 +74,13 @@ save.onclick = async () => {
   saving = null;
   const problem = unsteady(got), b = problem ? null : typical(got);
   if (!b) $("error").textContent = problem!;
-  else { await send({ cmd: "posture-on", base: b }); base = b; redoing = false; save.hidden = true; }
+  else { await send({ cmd: adding ? "posture-add" : "posture-on", base: b }); redoing = adding = false; save.hidden = true; }
   save.disabled = false;
   save.textContent = "This is my good posture";
 };
 $("hide").onclick = stop;
-$("redo").onclick = () => { redoing = true; save.hidden = false; $("redo").hidden = true; };
+$("redo").onclick = () => { redoing = true; save.hidden = false; $("redo").hidden = $("add").hidden = true; };
+$("add").onclick = () => { redoing = adding = true; save.hidden = false; $("redo").hidden = $("add").hidden = true; };
 $("stop").onclick = () => void send({ cmd: "posture-off" });
 strict.onchange = () => void send({ cmd: strict.value as Strictness });
 const blink = $<HTMLInputElement>("blink");
@@ -91,20 +93,20 @@ addEventListener("pagehide", stop);
 
 onState(async () => {
   const p = await loadPosture();
-  base = p.base;
+  base = p.base ? [p.base, ...(p.more ?? [])] : null;
   strict.value = p.strict ?? "normal";
   $("stop").hidden = !p.base;
   // Already set up: the live view is for looking, not for setting the posture again (that's a separate link).
   start.textContent = p.base ? "See what the camera sees" : "Turn on the camera";
   if (p.base && !redoing) save.hidden = true;
-  $("redo").hidden = !p.base || $("cam").hidden || redoing;
+  $("redo").hidden = $("add").hidden = !p.base || $("cam").hidden || redoing;
   $("eyes").hidden = !p.base;
   blink.checked = !!p.blink;
   expr.checked = !!p.expressions;
   $("blink-state").textContent = p.blinkNow ?? "";
   const r = p.last;
   $("state").textContent = p.old ? "Mirror now measures posture differently. Please set your good posture again."
-    : !p.base ? "Posture is off." : p.error ? p.error : !r ? "Posture is on. The first check happens within a minute."
+    : !p.base ? "Posture is off." : p.desk ? "Mirror on Windows is checking your posture on this computer, in every program, so Chrome leaves it to the app." : p.more?.length && !r ? `Posture is on, with ${p.more.length + 1} good postures saved.` : p.error ? p.error : !r ? "Posture is on. The first check happens within a minute."
     : `Last check ${new Date(r.at).toLocaleTimeString()}: ${!r.present ? "nobody at the desk" : r.slouching === null ? "couldn't see your face clearly" : r.slouching ? "slouching" : "sitting well"}.`;
 });
 

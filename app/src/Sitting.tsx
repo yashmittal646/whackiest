@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { PermissionsAndroid, Text, View } from "react-native";
 import Svg, { Circle, Line as SvgLine } from "react-native-svg";
-import { pose, reasons, smooth, usable, type Point, type Pose } from "@mirror/shared";
+import { nearest, pose, reasons, smooth, usable, type Point, type Pose } from "@mirror/shared";
 import { saveSitting, setAutoCamera, type Sitting } from "./data";
 import { lastAuto, type AutoResult } from "./autolook";
 import { Native } from "./native";
 import { PostureCamera, type Look } from "./native";
 import { Band, Button, C, Copy, F, Fine, Row, Title, Toggle } from "./ui";
 
-type Job = { kind: "base" | "check"; looks: (Pose | null)[]; need: number };
+type Job = { kind: "base" | "add" | "check"; looks: (Pose | null)[]; need: number };
 const BASE_LOOKS = 15, CHECK_LOOKS = 25; // about 6 and 10 seconds
 
 /** Live front camera with what Mirror sees drawn on top. Nothing is recorded until you press a button. */
@@ -19,7 +19,7 @@ export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; on
   useEffect(() => { void lastAuto().then(setAutoLast); const t = setInterval(() => void lastAuto().then(setAutoLast), 30000); return () => clearInterval(t); }, []);
   const turnAuto = async (min: number) => { if (await setAutoCamera(min)) setAuto(min); else setError("Allow the camera and notifications for Mirror to check automatically."); };
   const base = usable(sitting.base) ? sitting.base : null, last = sitting.log.at(-1);
-  const now = look && pose(look.points, look.aspect) ? smooth(recent.current) : null, why = now && base ? reasons(now, base) : [];
+  const now = look && pose(look.points, look.aspect) ? smooth(recent.current) : null, bases = base ? [base, ...(sitting.more ?? [])] : null, why = now && bases ? reasons(now, nearest(now, bases)) : [];
 
   // A good posture saved before automatic checks existed: start them once, without asking again. Off stays off.
   useEffect(() => { if (base && Native.cameraEvery() < 0) void turnAuto(1); }, [base !== null]);
@@ -28,7 +28,7 @@ export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; on
     if ((await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA!)) !== "granted") return setError("Allow the camera for Mirror in Android settings.");
     setOpen(true);
   };
-  const run = (kind: Job["kind"]) => { setError(""); job.current = { kind, looks: [], need: kind === "base" ? BASE_LOOKS : CHECK_LOOKS }; setLeft(kind === "base" ? 6 : 10); };
+  const run = (kind: Job["kind"]) => { setError(""); job.current = { kind, looks: [], need: kind === "check" ? CHECK_LOOKS : BASE_LOOKS }; setLeft(kind === "check" ? 10 : 6); };
   const seen = (l: Look) => {
     const p = pose(l.points, l.aspect);
     recent.current = p ? [...recent.current, p].slice(-5) : [];
@@ -70,6 +70,7 @@ export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; on
           <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.tall, fontSize: 34, lineHeight: 36, textTransform: "uppercase", color: why.length ? C.danger : C.ink }}>{status}</Text>
           {!base ? <Copy>Sit well: back against the chair, shoulders relaxed, head straight above your shoulders. Hold the phone the way you usually do, so later automatic checks compare like with like. You only do this once.</Copy> : null}
           <Button bg={C.ink} fg={C.white} title={base ? "Check for 10 seconds" : "This is my good posture"} disabled={busy || !now} onPress={() => run(base ? "check" : "base")} />
+          {base ? <Button title="Add another good posture" disabled={busy || !now} onPress={() => run("add")} /> : null}
           {base ? <Button title="Set my good posture again" disabled={busy || !now} onPress={() => run("base")} /> : null}
           <Button title="Close the camera" onPress={() => { job.current = null; setOpen(false); setLook(null); }} />
         </>
@@ -77,7 +78,7 @@ export function SittingCheck({ sitting, onSaved, width }: { sitting: Sitting; on
         <>
           {sitting.log.length > 1 ? <View accessible accessibilityLabel={`Slouching in recent checks: ${sitting.log.slice(-7).map((l) => `${l.slouch} percent`).join(", ")}`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, height: 126 }}>{sitting.log.slice(-7).map((l) => <View key={l.at} style={{ flex: 1, maxWidth: 44, justifyContent: "flex-end" }}><Copy style={{ fontSize: 13, textAlign: "center" }}>{`${l.slouch}%`}</Copy><View style={{ height: Math.max(3, l.slouch * 0.8), backgroundColor: C.ink }} /><Copy style={{ fontSize: 12, lineHeight: 18, textAlign: "center" }}>{`${new Date(l.at).getDate()}/${new Date(l.at).getMonth() + 1}`}</Copy></View>)}</View> : null}
           {/* Say plainly whether a good posture is saved: without one, automatic checks can't judge posture. */}
-          {base ? <Copy>Good posture saved. Mirror compares every check with it.</Copy>
+          {base ? <Copy>{sitting.more?.length ? `${sitting.more.length + 1} good postures saved. Mirror compares every check with the closest one.` : "Good posture saved. Mirror compares every check with it."}</Copy>
             : <Copy style={{ fontFamily: F.strong }}>Set your good posture once: sit well, hold the phone the way you usually do, and Mirror compares every check with it.</Copy>}
           <Button bg={C.ink} fg={C.white} title={base ? "Check it live" : "Set my good posture"} onPress={() => void start()} />
         </>
