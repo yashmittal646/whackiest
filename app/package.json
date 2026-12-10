@@ -1,6 +1,6 @@
 {
   "name": "@mirror/app",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/schibsted-grotesk": "^0.4.2",

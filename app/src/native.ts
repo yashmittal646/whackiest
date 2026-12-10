@@ -29,6 +29,8 @@ interface Native {
   setCloud(json: string): void;
   clearCloud(): void;
   cloudSession(): string | null;
+  /** The sign-in as JSON, refreshed if needed: the only refresh on Android 8+. Null when the background has none. */
+  freshSession(): Promise<string | null>;
   usage(from: number, to: number): Promise<Span[]>;
   /** Per day: [scrolling nudges, nudges followed by a study app within 3 minutes]. */
   nudgeLog(): string;

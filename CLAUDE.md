@@ -86,7 +86,9 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
 - 2026-12-04, user reported study time far too low. Causes: each app showed only its own share (phone home = phone
   study only), and reading/writing with no input dropped study after 90 s. Live notes now carry studyToday + seenAt
   (camera last saw you); Windows Today and phone home show all-device totals (allToday); a study window keeps counting
-  while a laptop camera (either app, deskSeen) saw you within SEEN_MS (4 min). Windows 0.1.4, phone 0.2.1 (code 3), extension 0.3.1.
+  while a laptop camera (either app, deskSeen) saw you within SEEN_MS (4 min). Windows 0.1.4, phone 0.2.2 (code 4), extension 0.3.1.
+  Phone 0.2.1 signed people out (app and background both refreshed the single-use token): on the phone only
+  Cloud.kt `fresh` may refresh; JS goes through freshAccount (data.ts).
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

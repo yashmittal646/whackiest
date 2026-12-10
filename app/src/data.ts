@@ -168,11 +168,22 @@ async function everywhere(mine: { study: number; waste: number }, now: number): 
   return { study, waste, all: study !== mine.study || waste !== mine.waste };
 }
 
+/**
+ * The account with a session that works now. Refresh tokens work once, and the background service uses the same one,
+ * so it alone refreshes; refreshing here as well would sign you out.
+ */
+export async function freshAccount(a: Account): Promise<Account> {
+  let bg: string | null;
+  try { bg = await Native.freshSession(); } catch (e) {
+    throw new Error(/said 40\d/.test(String(e)) ? "Your sign-in has expired. Sign out, then sign in again." : "Couldn't reach the sync server.");
+  }
+  return { ...a, session: bg ? JSON.parse(bg) as Account["session"] : await fresh(CONFIG, a.session) };
+}
+
 /** Uploads changed days and returns the account with its current session. */
 export async function sync(account: Account, days: DevicePacket[]): Promise<Account> {
-  const session = await fresh(CONFIG, account.session);
-  const a = { ...account, session };
-  if (session !== account.session) await saveAccount(a);
+  const a = await freshAccount(account);
+  if (a.session.access !== account.session.access) await saveAccount(a);
   const sent = await read<Record<string, string>>("sent", {});
   const print = (p: DevicePacket) => `${a.deviceId}:${JSON.stringify({ ...p, generatedAt: 0 })}`;
   const todo = days.filter((p) => sent[p.date] !== print(p));

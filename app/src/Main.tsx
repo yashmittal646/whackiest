@@ -7,8 +7,8 @@ import Storage from "expo-sqlite/kv-store";
 import { SchibstedGrotesk_500Medium } from "@expo-google-fonts/schibsted-grotesk/500Medium";
 import { SchibstedGrotesk_800ExtraBold } from "@expo-google-fonts/schibsted-grotesk/800ExtraBold";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, fresh, getVault, hourly, lastNight, MIN_NIGHTS, samplePackets, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
-import { deviceId, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
+import { buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, getVault, hourly, lastNight, MIN_NIGHTS, samplePackets, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
+import { deviceId, freshAccount, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
 import { Native } from "./native";
 import { SittingCheck } from "./Sitting";
 import { FaceCheck } from "./Face";
@@ -288,7 +288,7 @@ function Mirror() {
               <Fine color={C.white}>Only daily totals are stored here. The server sees your email, IP address, sync times and how many records you have. Everything else is locked with a key only your six recovery words open.</Fine>
               <View style={{ gap: 10, marginTop: 6 }}>
                 <Small color={C.white} title="Wipe this phone" disabled={busy} onPress={() => confirm("Wipe this phone?", "Deletes Mirror's data here and signs out. Cloud records stay. If usage access stays on, the last few days can be counted again.", () => leave(true))} />
-                {account ? <Small color={C.white} title="Delete cloud data and account" disabled={busy} onPress={() => confirm("Delete your account?", "Deletes every record on the server. This cannot be undone.", async () => { await deleteAccount(CONFIG, await fresh(CONFIG, account.session)); await leave(false); })} /> : null}
+                {account ? <Small color={C.white} title="Delete cloud data and account" disabled={busy} onPress={() => confirm("Delete your account?", "Deletes every record on the server. This cannot be undone.", async () => { await deleteAccount(CONFIG, (await freshAccount(account)).session); await leave(false); })} /> : null}
               </View>
             </Band>
           </>

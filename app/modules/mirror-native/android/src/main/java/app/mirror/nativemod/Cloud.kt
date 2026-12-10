@@ -77,13 +77,17 @@ object Cloud {
   }
 
   /** From the app: { url, apikey, key, session: { access, refresh, expiresAt, userId, email } }. */
-  fun set(c: Context, json: String) {
+  @Synchronized fun set(c: Context, json: String) {
     val j = JSONObject(json)
     val key = j.getString("key")
     j.remove("key")
+    // The app may hand over a sign-in it read before the background refreshed it: the newer one wins.
+    val mine = session(c)?.let { JSONObject(it) }
+    val given = j.getJSONObject("session")
+    if (mine != null && mine.optString("userId") == given.optString("userId") && mine.optLong("expiresAt") > given.optLong("expiresAt")) j.put("session", mine)
     prefs(c).edit().putString("account", j.toString()).putString("key", lock(key)).apply()
   }
-  fun clear(c: Context) = prefs(c).edit().clear().apply()
+  @Synchronized fun clear(c: Context) = prefs(c).edit().clear().apply()
   fun signedIn(c: Context) = prefs(c).contains("account")
   /** The session as the background last left it, so the app can pick up a token refreshed here. */
   fun session(c: Context): String? = prefs(c).getString("account", null)?.let { JSONObject(it).optJSONObject("session")?.toString() }
@@ -109,8 +113,13 @@ object Cloud {
     return text
   }
 
-  /** A session good for at least a minute, refreshing it here if needed. Refresh tokens work once, so the new one is saved at once. */
+  /**
+   * A session good for at least a minute, refreshing it here if needed. Refresh tokens work once (using one twice signs
+   * you out), so this is the only place on the phone that refreshes: under a lock, from the latest saved session.
+   */
   @Synchronized private fun fresh(c: Context, a: Account): String {
+    val latest = JSONObject(session(c) ?: throw IllegalStateException("Signed out"))
+    for (k in latest.keys()) a.session.put(k, latest.get(k))
     if (a.session.getLong("expiresAt") - System.currentTimeMillis() > 60_000) return a.session.getString("access")
     val r = JSONObject(call("${a.url}/auth/v1/token?grant_type=refresh_token", a.apikey, "POST", null, JSONObject().put("refresh_token", a.session.getString("refresh")).toString()))
     a.session.put("access", r.getString("access_token")).put("refresh", r.getString("refresh_token")).put("expiresAt", System.currentTimeMillis() + r.optLong("expires_in", 3600) * 1000)
@@ -118,6 +127,9 @@ object Cloud {
     p.edit().putString("account", JSONObject(p.getString("account", "{}")!!).put("session", a.session).toString()).apply()
     return a.session.getString("access")
   }
+
+  /** For the app: the session, refreshed if needed, as JSON. Null when not signed in here. */
+  fun freshSession(c: Context): String? = account(c)?.let { fresh(c, it); it.session.toString() }
 
   fun linked(c: Context) = prefs(c).contains("account")
 
