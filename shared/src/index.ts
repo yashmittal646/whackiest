@@ -18,4 +18,5 @@ export * from "./live.ts";
 export * from "./syncplan.ts";
 export * from "./summary.ts";
 export * from "./sessions.ts";
+export * from "./breaks.ts";
 export * from "./nudgetext.ts";

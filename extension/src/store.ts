@@ -23,6 +23,6 @@ export async function loadPosture(): Promise<Posture> {
 }
 
 export type Command = "intent" | "demo-on" | "demo-off" | "wipe" | "sync" | "unlink" | "posture-off" | "blink-on" | "blink-off" | "blink-now" | "gentle" | "normal" | "strict" | "alerts-on" | "alerts-off" | "expr-on" | "expr-off";
-export type Message = { cmd: Command } | { cmd: "link"; session: Session; key: string } | { cmd: "posture-on" | "posture-add"; base: Pose } | { cmd: "card"; action: string } | { cmd: "live" } | { cmd: "rule-target" } | { cmd: "rule"; kind: "study" | "waste" | "other" | null } | { cmd: "rules-clear" } | { cmd: "reading"; reading: Reading | null; blink: number | null; face: FaceState | null; blinked: boolean; error: string };
+export type Message = { cmd: Command } | { cmd: "link"; session: Session; key: string } | { cmd: "posture-on" | "posture-add"; base: Pose } | { cmd: "card"; action: string } | { cmd: "live" } | { cmd: "break"; min: number } | { cmd: "rule-target" } | { cmd: "rule"; kind: "study" | "waste" | "other" | null } | { cmd: "rules-clear" } | { cmd: "reading"; reading: Reading | null; blink: number | null; face: FaceState | null; blinked: boolean; error: string };
 /** Only the background writes state; pages send it commands. */
 export const send = (m: Message): Promise<unknown> => chrome.runtime.sendMessage(m);

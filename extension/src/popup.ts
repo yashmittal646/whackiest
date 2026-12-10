@@ -1,4 +1,4 @@
-import { dayKey, describe, spec, type ScoreParts } from "@mirror/shared";
+import { type Break, breakLeft, breakUntil, dayKey, describe, spec, type ScoreParts } from "@mirror/shared";
 import { eye, setEye, watch } from "../../ui/eye.ts";
 import { $, el, onState } from "./dom.ts";
 import { clock, current, load, loadPosture, send } from "./store.ts";
@@ -25,7 +25,11 @@ onState(async () => {
   const high = t.score >= spec.nudge.threshold;
   goal = t.score;
   if (!raf) raf = requestAnimationFrame(tick);
-  const asleep = t.parts === null || t.intentUntil > now;
+  const breaks = ((await chrome.storage.local.get("breaks")).breaks as Break[] | undefined) ?? [], until = breakUntil(breaks, Date.now()), spare = breakLeft(breaks, Date.now());
+  $("rest-q").textContent = until ? `On a break until ${new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. No nudges, and nothing counts as wasted.` : spare ? `Take a break (${spare} min left today):` : "You've used today's 2 hours of breaks.";
+  $("rest-row").hidden = !!until || !spare;
+  $("rest-end").hidden = !until;
+  const asleep = t.parts === null || t.intentUntil > now || until > 0;
   setEye(face, asleep ? 1 : Math.max(0, 0.34 * (1 - t.score / 40)), Math.min(1, Math.max(0, (t.score - 35) / 45)));
   document.body.classList.toggle("warm", t.score >= 35 && !high);
   document.body.classList.toggle("high", high);
@@ -61,6 +65,8 @@ void chrome.runtime.sendMessage({ cmd: "live" }).then((r: { lines: string[] | nu
   $("others").textContent = r.lines.join("\n");
   $("others").hidden = false;
 });
+for (const b of document.querySelectorAll<HTMLButtonElement>("#rest-row button")) b.onclick = () => void send({ cmd: "break", min: Number(b.dataset.min) });
+$("rest-end").onclick = () => void send({ cmd: "break", min: 0 });
 $("intent").onclick = () => void send({ cmd: "intent" });
 $("demo").onclick = async () => { await send({ cmd: (await load()).demo ? "demo-off" : "demo-on" }); };
 $("share").onclick = () => void chrome.tabs.create({ url: "account.html" });

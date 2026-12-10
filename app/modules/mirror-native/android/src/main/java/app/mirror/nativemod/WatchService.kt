@@ -73,7 +73,7 @@ class WatchService : Service() {
         val today = dayKey(now)
         // Time-wasting today on this phone, from Android's usage log (the day starts at 04:00).
         val start = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).parse("$today 04:00")!!.time
-        val waste = Usage.spans(c, start, now).filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start }
+        val waste = Usage.sorted(c, start, now).filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start }
         val log = JSONObject(nudgeLog(c)).optJSONArray(today)
       val st = JSONObject(p.getString("lineStats", "{}")!!)
       val stats = st.keys().asSequence().associateWith { k -> st.getJSONArray(k).let { Pair(it.getInt(0), it.getInt(1)) } }
@@ -198,7 +198,8 @@ class WatchService : Service() {
 
     fun nudge(c: Context, test: Boolean, title: String = "Still what you came for?", text: String = "You've been scrolling for a while.", back: String? = null, backName: String? = null, line: String? = null) {
       if (!test && (Games.quiet(c) || !budget(c))) return
-      if (!test && nudgedElsewhere(c)) return
+      // Reading the other devices' notes also tells the phone of a break started on one of them.
+      if (!test && (nudgedElsewhere(c) || Breaks.on(c))) return
       if (!test) prefs(c).edit().putLong("liveNudgedAt", System.currentTimeMillis()).apply()
       val here = if (test) null else front(c)
       if (!test) logNudge(c, back = false)
@@ -238,8 +239,10 @@ class WatchService : Service() {
     override fun run() {
       if (now30()) try { cameraCheck() } catch (e: Exception) { Log.w("Mirror", "Camera check failed", e) }
       try { switchCheck() } catch (e: Exception) { Log.e("Mirror", "Switch check failed", e) }
+      try { if (Breaks.justEnded(this@WatchService)) breakOver() } catch (e: Exception) { Log.w("Mirror", "Break end failed", e) }
       try { tellOthers() } catch (e: Exception) { Log.e("Mirror", "Live status failed", e) }
-      handler.postDelayed(this, 5_000)
+      // While games are locked, look more often, so a reopened game closes at once.
+      handler.postDelayed(this, if (Games.locked(this@WatchService)) 2_000 else 5_000)
     }
   }
 
@@ -249,6 +252,7 @@ class WatchService : Service() {
     super.onCreate()
     thread = HandlerThread("mirror-watch").apply { start() }
     handler = Handler(thread.looper)
+    if (!prefs(this).contains("lecturesFrom")) prefs(this).edit().putLong("lecturesFrom", System.currentTimeMillis()).apply()
     // Putting the phone down is the natural moment to send the latest, like stepping away from the laptop.
     registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
   }
@@ -333,7 +337,9 @@ class WatchService : Service() {
     val s = engine() ?: return
     if (now < p.getLong("intentUntil", 0) || now - p.getLong("lastNudge", 0) < s.cooldownMs) return
     val to = now / 60_000 * 60_000
-    if (s.doomMinutes(Usage.spans(this, to - LOOK_BACK, to), to - LOOK_BACK, to) < s.sustain) return
+    if (Games.quiet(this)) return
+    val counted = Breaks.tag(Usage.spans(this, to - LOOK_BACK, to), Breaks.all(this)).filterNot { it.pkg.endsWith("#break") }
+    if (s.doomMinutes(counted, to - LOOK_BACK, to) < s.sustain) return
     // Offer the way back to whatever you were studying, if that was recent.
     val recent = Usage.spans(this, now - 30 * 60_000, now)
     val here = recent.lastOrNull()?.pkg
@@ -357,7 +363,7 @@ class WatchService : Service() {
   private var limitLooked = 0L
   private fun limitCheck() {
     val now = System.currentTimeMillis()
-    if (now - limitLooked < 5 * 60_000 || Build.VERSION.SDK_INT < 26 || !Usage.allowed(this)) return
+    if (Breaks.on(this) || now - limitLooked < 5 * 60_000 || Build.VERSION.SDK_INT < 26 || !Usage.allowed(this)) return
     limitLooked = now
     val p = prefs(this)
     val goal = JSONObject(p.getString("facts", "{}")!!).optInt("goal")
@@ -365,7 +371,7 @@ class WatchService : Service() {
     if (goal <= 0 || p.getString("limitDay", null) == today) return
     val a = apps() ?: return
     val start = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(today)!!.time + 4 * 3_600_000L
-    val mine = Usage.spans(this, start, now).filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
+    val mine = Usage.sorted(this, start, now).filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
     val notes = if (Cloud.linked(this)) try { Cloud.read(this) } catch (e: Exception) { emptyList() } else emptyList()
     val others = notes.filter { it.optString("device") != "phone" }
     if (others.any { it.optString("limitDay") == today }) return
@@ -409,6 +415,7 @@ class WatchService : Service() {
     // Games: ask how long first, stay quiet while you play, then time's up. No other nudges for games.
     if (Games.isGame(this, cur.pkg)) { Games.check(this, cur.pkg, cur.start); return }
     val act = a.kind(cur.pkg, if (cur.pkg == a.videoApp) MediaWatch.title(this, cur.pkg) else null)
+    if (cur.pkg == a.videoApp && act.kind == "study") Usage.noteLecture(this, now)
     // Praise: left a time-waster for study on your own (5+ minutes there, no nudge in the last 5).
     val wasteSince = p.getLong("wasteSince", 0)
     if (act.kind == "waste" && wasteSince == 0L) p.edit().putLong("wasteSince", now).putString("wasteApp", act.label).apply()
@@ -428,7 +435,7 @@ class WatchService : Service() {
       val nudgedAt = p.getLong("nudgedAt", 0)
       if (nudgedAt > 0 && now - nudgedAt <= 3 * 60_000) logNudge(this, back = true)
     }
-    if (!p.getBoolean("alerts", true)) return
+    if (!p.getBoolean("alerts", true) || Breaks.on(this)) return
     // Arrival: where this app's run began, joining brief interruptions such as the notification shade.
     var since = cur.start
     for (s in spans.dropLast(1).reversed()) { if (s.pkg == cur.pkg && since - s.end < 3_000) since = s.start else break }
@@ -448,6 +455,13 @@ class WatchService : Service() {
   private var liveSig = ""
   private var liveAt = 0L
 
+  private fun breakOver() {
+    val title = "Break's over"
+    val text = "Hope that helped. Time-wasters count again from now."
+    if (getSystemService(PowerManager::class.java).isInteractive && Card.show(this, title, text, null, null, false, choices = listOf(Card.Choice("OK", true, false) {}), look = "break") {}) return
+    channels(this).notify(NUDGE + 3, Notification.Builder(this, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle(title).setContentText(text).setContentIntent(open(this)).setAutoCancel(true).build())
+  }
+
   /** Publishes what the phone is doing when it changes, every two minutes while in use, and "away" when the screen goes off. */
   private fun tellOthers() {
     if (Build.VERSION.SDK_INT < 26 || !Cloud.linked(this) || !Usage.allowed(this)) return
@@ -456,8 +470,8 @@ class WatchService : Service() {
     val on = getSystemService(PowerManager::class.java).isInteractive
     val spans = if (on) Usage.spans(this, now - 15 * 60_000, now) else emptyList()
     val cur = spans.lastOrNull()?.takeIf { it.end >= now - 2_000 && it.pkg != packageName }
-    val act = if (!on) Act("away", "") else cur?.let { a.kind(it.pkg, if (it.pkg == a.videoApp) MediaWatch.title(this, it.pkg) else null) } ?: Act("other", "")
-    val sig = "${act.kind}|${act.label}"
+    val act = if (!on) Act("away", "") else cur?.let { a.kind(if (Games.isGame(this, it.pkg)) "${it.pkg}#game" else it.pkg, if (it.pkg == a.videoApp) MediaWatch.title(this, it.pkg) else null) }?.let { if (it.kind != "study" && Breaks.on(this)) Act("other", "On a break") else it } ?: Act("other", "")
+    val sig = "${act.kind}|${act.label}|${Breaks.json(this)}"
     val nudgedAt = prefs(this).getLong("liveNudgedAt", 0)
     if (sig == liveSig && nudgedAt <= liveAt && (act.kind == "away" || now - liveAt < Live.HEARTBEAT_MS)) return
     liveSig = sig; liveAt = now
@@ -466,10 +480,11 @@ class WatchService : Service() {
       timeInMillis = now; if (get(java.util.Calendar.HOUR_OF_DAY) < 4) add(java.util.Calendar.DATE, -1)
       set(java.util.Calendar.HOUR_OF_DAY, 4); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
     }.timeInMillis
-    val today = Usage.spans(this, day, now)
+    val today = Usage.sorted(this, day, now)
     val waste = today.filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
     val study = today.filter { a.kind(it.pkg, null).kind == "study" }.sumOf { it.end - it.start } / 60_000
     Cloud.publish(this, org.json.JSONObject().put("live", 1).put("device", "phone").put("kind", act.kind).put("label", act.label).put("score", 0).put("wasteToday", waste).put("studyToday", study).put("at", now)
+      .put("breaks", Breaks.json(this))
       .apply { if (nudgedAt > 0) put("nudgedAt", nudgedAt); prefs(this@WatchService).getString("limitDay", null)?.let { put("limitDay", it) } })
   }
 }

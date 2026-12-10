@@ -14,7 +14,7 @@ mirror.on("state", (s: State) => {
   setEye(face, s.away ? 1 : Math.max(0, 0.34 * (1 - s.score / 40)), Math.min(1, Math.max(0, (s.score - 35) / 45)));
   $("doing").textContent = s.away ? "Away" : s.covered ? "In Chrome: the extension is measuring" : s.doing ? `Now: ${s.doing}` : "Now: nothing Mirror sorts";
   $("doing").className = s.kind;
-  $("state-line").textContent = s.paused ? "nudges paused" : "";
+  $("state-line").textContent = s.rest.until ? "on a break" : s.paused ? "nudges paused" : "";
   $("others").textContent = s.others.join("\n");
   $("others").hidden = !s.others.length;
   $("doom").textContent = String(s.today.doom);

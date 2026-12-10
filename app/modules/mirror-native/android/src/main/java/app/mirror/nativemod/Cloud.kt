@@ -149,9 +149,11 @@ object Cloud {
     val user = a.session.getString("userId")
     val ids = listOf("browser", "desktop", "phone").map { Seal.recordId(a.key, "live:$it") }
     val rows = JSONArray(call("${a.url}/rest/v1/records?select=id,data&id=in.(${ids.joinToString(",")})", a.apikey, "GET", token, null))
-    return (0 until rows.length()).mapNotNull { i ->
+    val notes = (0 until rows.length()).mapNotNull { i ->
       val r = rows.getJSONObject(i)
       try { JSONObject(Seal.open(a.key, user, r.getString("id"), r.getString("data"))).takeIf { it.optInt("live") == 1 } } catch (e: Exception) { null }
     }
+    Breaks.learn(c, notes)
+    return notes
   }
 }

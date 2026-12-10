@@ -20,7 +20,9 @@ export interface Track {
   seen?: number;
 }
 /** `kind`: what Mirror sorted this minute as (study, waste...), when the device knows it. */
-export interface Tick { now: number; active: boolean; category: Category; switches: number; slouching: boolean | null; kind?: "study" | "waste" | "news" | "other" }
+export interface Tick { now: number; active: boolean; category: Category; switches: number; slouching: boolean | null; kind?: "study" | "waste" | "news" | "other";
+  /** You are on a break: time-wasters don't count. */
+  rest?: boolean }
 
 const KEEP_DAYS = 60;
 export const newDay = (): Day => ({ screenMin: 0, doomMin: 0, lateNightMin: 0, lateDoomMin: 0, hourlyDoom: new Array<number>(24).fill(0), switches: 0, nudges: 0 });
@@ -43,6 +45,7 @@ export function reclaim(d: Day, min: number, category: Category, hour: number): 
 }
 /** Advance one minute. Pure, so the same code runs on the real and demo clocks. */
 export function step(prev: Track, t: Tick): { track: Track; nudge: "doom" | "combined" | null } {
+  if (t.rest) t = { ...t, category: "neutral", kind: t.kind === "study" ? "study" : "other" };
   const s = JSON.parse(JSON.stringify(prev)) as Track;
   s.recentSwitches = [...s.recentSwitches, t.active ? t.switches : 0].slice(-spec.windowMin);
   const onFeed = t.active && t.category !== "neutral";
@@ -56,7 +59,7 @@ export function step(prev: Track, t: Tick): { track: Track; nudge: "doom" | "com
   s.parts = scoreParts(input);
 
   // Time you said was on purpose still counts as screen time, but not as doom-scrolling.
-  const doom = s.score >= spec.nudge.threshold && t.now >= s.intentUntil;
+  const doom = s.score >= spec.nudge.threshold && t.now >= s.intentUntil && !t.rest;
   const late = isLateNight(hour);
   const key = dayKey(t.now);
   const d = (s.days[key] ??= newDay());

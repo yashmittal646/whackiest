@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import Storage from "expo-sqlite/kv-store";
 import { PermissionsAndroid, Platform } from "react-native";
-import { allToday, validLive, type Live, NUDGE_LINES, phoneActivity, type AppRules, addFace, dayKey, newTrack, toPacket, type FaceState, type Span, type Track, CloudError, touchDevice, toB64, estimateSleep, APPS, PHONE, kindMinutes, dayStart, session, typical, unsteady, usable, type Pose, lastNight, sleepByDay, spec, fresh, keepFuller, phonePackets, phoneWindow, trackPhone, upload, type CloudConfig, type DevicePacket, type Sleep, type Unlocked } from "@mirror/shared";
+import { baseApp, allToday, validLive, type Live, NUDGE_LINES, phoneActivity, type AppRules, addFace, dayKey, newTrack, toPacket, type FaceState, type Span, type Track, CloudError, touchDevice, toB64, estimateSleep, APPS, PHONE, kindMinutes, dayStart, session, typical, unsteady, usable, type Pose, lastNight, sleepByDay, spec, fresh, keepFuller, phonePackets, phoneWindow, trackPhone, upload, type CloudConfig, type DevicePacket, type Sleep, type Unlocked } from "@mirror/shared";
 import { Native } from "./native";
 import config from "./config.gen.json";
 
@@ -226,11 +226,20 @@ export async function saveRule(pkg: string, kind: AppRules[string] | null): Prom
 /** Apps used today, longest first, with how Mirror sorts each (names only in memory, for this screen). */
 export async function appsToday(): Promise<{ pkg: string; name: string; min: number; kind: string; label: string; ruled: boolean }[]> {
   const now = Date.now(), rules = await loadRules(), mins = new Map<string, number>();
-  for (const s of await Native.usage(dayStart(now), now)) mins.set(s.pkg, (mins.get(s.pkg) ?? 0) + Math.min(s.end, now) - Math.max(s.start, dayStart(now)));
-  const top = [...mins].filter(([, ms]) => ms >= 60000).sort((a, b) => b[1] - a[1]).slice(0, 25);
+  // Time on a break says nothing about what an app is for.
+  for (const s of await Native.usage(dayStart(now), now)) if (!s.pkg.endsWith("#break")) mins.set(s.pkg, (mins.get(s.pkg) ?? 0) + Math.min(s.end, now) - Math.max(s.start, dayStart(now)));
+  // One line per app, sorted by what most of its time was.
+  const by = new Map<string, { ms: number; main: string }>();
+  for (const [pkg, ms] of [...mins].sort((a, b) => b[1] - a[1])) { const b = by.get(baseApp(pkg)); if (b) b.ms += ms; else by.set(baseApp(pkg), { ms, main: pkg }); }
+  const top = [...by].filter(([, b]) => b.ms >= 60000).sort((a, b) => b[1].ms - a[1].ms).slice(0, 25);
   const names = JSON.parse(Native.appNames(JSON.stringify(top.map(([p]) => p)))) as Record<string, string>;
-  return top.map(([pkg, ms]) => { const a = phoneActivity(pkg, null, rules); return { pkg, name: names[pkg] ?? pkg, min: Math.round(ms / 60000), kind: a.kind, label: a.label, ruled: !!rules[pkg] }; });
+  return top.map(([pkg, { ms, main }]) => { const a = phoneActivity(main, null, rules); return { pkg, name: names[pkg] ?? pkg, min: Math.round(ms / 60000), kind: rules[pkg] === "auto" ? "auto" : a.kind, label: a.label, ruled: !!rules[pkg] }; });
 }
+
+/** Parts of Android itself, not worth asking about. */
+const SYSTEM = /launcher|settings|incallui|dialer|systemui|permissioncontroller|packageinstaller|clock|camera|contacts|^android$|^app\.mirror/;
+/** The app Mirror should ask you about: 15 minutes or more today, and neither its lists nor you say what it is. */
+export const unsorted = async () => (await appsToday()).find((a) => a.min >= 15 && !a.ruled && a.kind === "other" && !SYSTEM.test(a.pkg)) ?? null;
 
 export async function watch(): Promise<boolean> {
   const ok = Number(Platform.Version) < 33 || (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS!)) === "granted";

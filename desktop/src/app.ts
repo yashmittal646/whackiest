@@ -37,6 +37,8 @@ mirror.on("state", (s: State) => {
   $("doing").textContent = s.away ? "Away from the computer" : s.covered ? "In Chrome: the extension is measuring" : s.doing ? `Now: ${s.doing}` : "Now: nothing Mirror sorts";
   $("doing").className = s.kind;
   $("paused").hidden = !s.paused;
+  $("rest-q").textContent = s.rest.until ? `On a break until ${new Date(s.rest.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. No nudges, and nothing counts as wasted.` : s.rest.left ? `Take a break (${s.rest.left} min left today)` : "You've used today's 2 hours of breaks.";
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#rest button")) b.hidden = b.dataset.min === "0" ? !s.rest.until : !!s.rest.until || !s.rest.left;
   $("doom").textContent = String(s.today.doom);
   $("study").textContent = String(s.today.studyAll);
   $("study-note").textContent = s.today.studyAll > s.today.study ? `all devices (${s.today.study} here)` : "min studying";
@@ -98,6 +100,7 @@ $("setup-done").onclick = () => void mirror.send({ cmd: "setup-done" });
 $<HTMLInputElement>("s-login").onchange = (e) => void mirror.send({ cmd: "login", on: (e.target as HTMLInputElement).checked });
 $<HTMLInputElement>("s-chrome").onchange = (e) => void mirror.send({ cmd: "chrome", on: (e.target as HTMLInputElement).checked });
 $("mini").onclick = () => void mirror.send({ cmd: "show-mini" });
+for (const b of document.querySelectorAll<HTMLButtonElement>("#rest button")) b.onclick = () => void mirror.send({ cmd: "break", min: Number(b.dataset.min) });
 $("pause").onclick = () => void mirror.send({ cmd: "pause" });
 $("test").onclick = () => void mirror.send({ cmd: "test" });
 for (const id of ["alerts", "chrome", "login", "blunt"]) $<HTMLInputElement>(id).onchange = (e) => void mirror.send({ cmd: id, on: (e.target as HTMLInputElement).checked });

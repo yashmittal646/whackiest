@@ -36,6 +36,7 @@
     "com.dts.freefireth": "Free Fire", "com.dts.freefiremax": "Free Fire", "com.pubg.imobile": "BGMI", "com.supercell.clashofclans": "Clash of Clans",
     "com.mojang.minecraftpe": "Minecraft", "com.roblox.client": "Roblox", "com.activision.callofduty.shooter": "Call of Duty",
     "com.jio.media.ondemand": "JioCinema", "com.graymatrix.did": "ZEE5", "com.sonyliv": "SonyLIV", "com.crunchyroll.crunchyroid": "Crunchyroll",
+    "com.bt.bms": "BookMyShow", "in.swiggy.android": "Swiggy", "com.application.zomato": "Zomato", "com.application.zomato.district": "District", "com.net.pvr": "PVR", "com.linkedin.android": "LinkedIn",
     "com.google.android.youtube": "YouTube"
   },
   "streaming": ["com.netflix.mediaclient", "com.amazon.avod.thirdpartyclient", "in.startv.hotstar", "tv.twitch.android.app", "com.jio.media.ondemand", "com.graymatrix.did", "com.sonyliv", "com.crunchyroll.crunchyroid"],

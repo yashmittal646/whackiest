@@ -33,7 +33,7 @@ class MirrorWidget : AppWidgetProvider() {
           val start = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).parse("$today 04:00")!!.time
           var waste = 0L
           var study = 0L
-          for (s in Usage.spans(c, start, now)) when (apps.kind(s.pkg, null).kind) { "waste" -> waste += s.end - s.start; "study" -> study += s.end - s.start }
+          for (s in Usage.sorted(c, start, now)) when (apps.kind(s.pkg, null).kind) { "waste" -> waste += s.end - s.start; "study" -> study += s.end - s.start }
           WatchService.prefs(c).edit().putString("widget", JSONObject().put("waste", waste / 60_000).put("study", study / 60_000).toString()).apply()
         }
       } catch (e: Exception) { android.util.Log.w("Mirror", "Widget count failed", e) }

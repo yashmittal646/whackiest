@@ -89,10 +89,19 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   while a laptop camera (either app, deskSeen) saw you within SEEN_MS (4 min). Windows 0.1.4, phone 0.2.2 (code 4), extension 0.3.1.
   Phone 0.2.1 signed people out (app and background both refreshed the single-use token): on the phone only
   Cloud.kt `fresh` may refresh; JS goes through freshAccount (data.ts).
+- 2026-12-10, user's choices: games count as time-wasting on the phone; one play session covers all games, and after it
+  every game is locked for an hour (COOL_MS; phone sends you home, no one-minute gap). Phone spans are tagged per visit
+  in Sort.kt ("#game", "#study", "#waste"; Usage.sorted): YouTube is waste unless the watcher saw a study title (times
+  noted from `lecturesFrom`); app rule "auto" ("Depends") = visits of 10+ min are waste unless within 5 min of study.
+  The phone asks about unsorted apps used 15+ min. The day stays 04:00-04:00, so totals differ from midnight apps.
+- 2026-12-10, user's request ("not everything can be work"): "I'm on a break" (shared/src/breaks.ts, Kotlin Breaks.kt):
+  15/30/60 min, at most 2 h a day, on all devices via live notes. No nudges or camera checks, and time-wasters don't
+  count (phone spans tagged "#break"); study still counts. Games keep their own timer and lock.
+  Windows 0.1.5, phone 0.2.3 (code 5), extension 0.3.2.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";
-  reopening within 30 min says time's up again. Streaming apps: "I'm here on purpose" lasts 60 min instead of 20.
+  (lock: see 2026-12-10). Streaming apps: "I'm here on purpose" lasts 60 min instead of 20.
 - 2026-12-01, user's request: scrolling nudges are worded from the user's own data (shared/nudge-lines.json +
   nudgetext.ts; phone copy NudgeText.kt, parity via nudge-vectors.json): previous study run, minutes on this app, waste
   today, daily limit, late hour + last night's sleep, other devices. Strongest fitting line first, rotating among the top

@@ -32,6 +32,11 @@ interface Native {
   /** The sign-in as JSON, refreshed if needed: the only refresh on Android 8+. Null when the background has none. */
   freshSession(): Promise<string | null>;
   usage(from: number, to: number): Promise<Span[]>;
+  /** When the current break ends (0 if none), minutes of break left today, and starting or ending one. */
+  breakUntil(): number;
+  breakLeft(): number;
+  startBreak(min: number): void;
+  endBreak(): void;
   /** Per day: [scrolling nudges, nudges followed by a study app within 3 minutes]. */
   nudgeLog(): string;
   /** Minutes between automatic camera checks (0 = off, -1 = not chosen yet), and whether they wait for Mirror to be opened. */

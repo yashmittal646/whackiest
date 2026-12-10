@@ -64,7 +64,7 @@ class MirrorNativeModule : Module() {
     }
 
     AsyncFunction("usage") { from: Double, to: Double ->
-      Usage.spans(context, from.toLong(), to.toLong()).map { mapOf("pkg" to it.pkg, "start" to it.start.toDouble(), "end" to it.end.toDouble()) }
+      Usage.sorted(context, from.toLong(), to.toLong()).map { mapOf("pkg" to it.pkg, "start" to it.start.toDouble(), "end" to it.end.toDouble()) }
     }
 
     /** Live nudges. `config` holds the scoring spec and the app categories. */
@@ -96,6 +96,11 @@ class MirrorNativeModule : Module() {
     AsyncFunction("freshSession") { if (Build.VERSION.SDK_INT >= 26) Cloud.freshSession(context) else null }
     // Your other devices' live notes (decrypted), as a JSON list; empty when not signed in. Network, so not on the UI thread.
     AsyncFunction("liveNotes") { if (Build.VERSION.SDK_INT >= 26 && Cloud.linked(context)) org.json.JSONArray(Cloud.read(context)).toString() else "[]" }
+    // "I'm on a break" (shared/src/breaks.ts).
+    Function("breakUntil") { Breaks.until(context).toDouble() }
+    Function("breakLeft") { Breaks.left(context) }
+    Function("startBreak") { min: Int -> Breaks.start(context, min) }
+    Function("endBreak") { Breaks.end(context) }
     Function("nudgeLog") { WatchService.nudgeLog(context) }
     Function("cameraEvery") { WatchService.cameraEvery(context) }
     Function("setCameraEvery") { min: Int -> WatchService.prefs(context).edit().putInt("cameraEvery", min).apply() }

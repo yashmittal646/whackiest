@@ -18,6 +18,7 @@ export const APPS: Record<string, Category> = {
   "com.netflix.mediaclient": "video", "com.amazon.avod.thirdpartyclient": "video", "in.startv.hotstar": "video", "tv.twitch.android.app": "video",
   "com.flipkart.android": "browse", "in.amazon.mShop.android.shopping": "browse", "com.myntra.android": "browse", "com.meesho.supply": "browse",
   "com.ril.ajio": "browse", "com.fsn.nykaa": "browse", "com.cricbuzz.android": "browse", "com.july.cricinfo": "browse",
+  "com.bt.bms": "browse", "in.swiggy.android": "browse", "com.application.zomato": "browse", "com.application.zomato.district": "browse", "com.net.pvr": "browse", "com.linkedin.android": "social",
   "com.dts.freefireth": "video", "com.dts.freefiremax": "video", "com.pubg.imobile": "video", "com.supercell.clashofclans": "video", "com.mojang.minecraftpe": "video",
   "com.roblox.client": "video", "com.activision.callofduty.shooter": "video",
   "com.jio.media.ondemand": "video", "com.graymatrix.did": "video", "com.sonyliv": "video", "com.crunchyroll.crunchyroid": "video",
@@ -31,11 +32,21 @@ const study = PHONE.study as Record<string, string>, names = PHONE.names as Reco
  * with notification access; without it YouTube counts as "other", so a lecture never triggers an alert.
  */
 /** Your corrections on this phone: package → what it is. They win over the built-in lists. Never uploaded. */
-export type AppRules = Record<string, "study" | "waste" | "other">;
-export function phoneActivity(pkg: string, title: string | null = null, rules: AppRules = {}): Activity {
-  const r = rules[pkg];
-  if (r) return { category: r === "waste" ? "browse" : "neutral", kind: r, label: `${names[pkg] ?? study[pkg] ?? "This app"} (your rule)` };
+export type AppRules = Record<string, "study" | "waste" | "other" | "auto">;
+/**
+ * Spans come from the phone with a tag after the app's package, worked out there visit by visit (Sort.kt):
+ * "#game", "#break" while you were on a break, "#study" or "#waste" for YouTube (by the video's title) and for apps you said depend on how you use them ("auto").
+ */
+export const baseApp = (pkg: string): string => pkg.split("#")[0]!;
+export function phoneActivity(tagged: string, title: string | null = null, rules: AppRules = {}): Activity {
+  const pkg = baseApp(tagged), tag = tagged.split("#")[1], r = rules[pkg];
+  if (tag === "break" && r !== "study" && !(pkg in PHONE.study)) return { category: "neutral", kind: "other", label: "On a break" };
+  if (r && r !== "auto") return { category: r === "waste" ? "browse" : "neutral", kind: r, label: `${names[pkg] ?? study[pkg] ?? "This app"} (your rule)` };
   if (study[pkg]) return { category: "neutral", kind: "study", label: `Studying: ${study[pkg]}` };
+  if (tag === "study") return { category: "neutral", kind: "study", label: "Learning on YouTube" };
+  if (tag === "game") return { category: "video", kind: "waste", label: names[pkg] ?? "A game" };
+  if (tag === "waste") return { category: pkg === PHONE.videoApp ? "video" : "browse", kind: "waste", label: names[pkg] ?? "This app" };
+  if (r === "auto") return { category: "neutral", kind: "other", label: "" };
   if (pkg === PHONE.videoApp) {
     if (title === null) return { category: "neutral", kind: "other", label: "YouTube" };
     return judgeVideo(title);
@@ -66,13 +77,13 @@ export function trackPhone(spans: Span[], from: number, to: number, rules: AppRu
     for (let j = i; j < sorted.length && sorted[j]!.start < t + 60000; j++) {
       const s = sorted[j]!;
       time.set(s.pkg, (time.get(s.pkg) ?? 0) + Math.min(s.end, t + 60000) - Math.max(s.start, t));
-      if (s.start >= t && s.pkg !== last) switches++;
-      last = s.pkg;
+      if (s.start >= t && baseApp(s.pkg) !== last) switches++;
+      last = baseApp(s.pkg);
     }
     const total = [...time.values()].reduce((a, b) => a + b, 0);
     const main = [...time].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
     const act = phoneActivity(main, null, rules);
-    track = step(track, { now: t, active: total >= 30000, category: act.category, switches, slouching: null, kind: act.kind }).track;
+    track = step(track, { now: t, active: total >= 30000, category: act.category, switches, slouching: null, kind: act.kind, rest: main.endsWith("#break") }).track;
   }
   return track;
 }

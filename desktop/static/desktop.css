@@ -60,7 +60,7 @@ form input{font:600 13px Schibsted,sans-serif;border:2.5px solid var(--ink);padd
 .app.warm .hero{background:var(--butter)}.app.high .hero{background:var(--tomato)}.hero{transition:background .5s}
 .hero-top{display:flex;align-items:center;gap:28px}.app #eye{width:120px}
 .app #score{font-size:110px}.app .unit{font-size:16px;margin:4px 0}.app #doing{font-size:18px;white-space:normal}
-#paused{font-weight:800;margin:4px 0}
+#paused{font-weight:800;margin:4px 0}#rest{margin:16px 0}#rest-q{font-weight:800;margin:0 0 8px}#rest [hidden]{display:none}
 .stats.big{grid-template-columns:repeat(4,1fr);font-size:14px;margin:26px 0 30px;padding-top:12px;gap:12px}
 .stats.big b{font-size:44px}
 .hours{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;align-items:end;height:140px;border-bottom:2.5px solid var(--ink)}

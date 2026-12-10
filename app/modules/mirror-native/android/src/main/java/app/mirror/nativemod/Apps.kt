@@ -21,10 +21,19 @@ class Apps(private val phone: JSONObject, private val categories: JSONObject, pr
     return if (topics >= 2 || (topics == 1 && boost)) "study" else "unsure"
   }
 
-  fun kind(pkg: String, title: String?): Act {
+  /** `tagged`: the package, with a tag from Sort.kt when the span was sorted by how the app was used. */
+  fun kind(tagged: String, title: String?): Act {
+    val pkg = tagged.substringBefore('#')
+    val tag = tagged.substringAfter('#', "")
+    val auto = rules.optString(pkg) == "auto"
     // Your corrections win (made in the app's Teach Mirror screen).
-    if (rules.has(pkg)) return Act(rules.getString(pkg), "${names.optString(pkg).ifEmpty { study.optString(pkg).ifEmpty { "This app" } }} (your rule)")
+    if (tag == "break" && rules.optString(pkg) != "study" && !study.has(pkg)) return Act("other", "On a break")
+    if (rules.has(pkg) && !auto) return Act(rules.getString(pkg), "${names.optString(pkg).ifEmpty { study.optString(pkg).ifEmpty { "This app" } }} (your rule)")
     if (study.has(pkg)) return Act("study", "Studying: ${study.getString(pkg)}")
+    if (tag == "study") return Act("study", "Learning on YouTube")
+    if (tag == "game") return Act("waste", names.optString(pkg, "A game"))
+    if (tag == "waste") return Act("waste", names.optString(pkg, "This app"))
+    if (auto) return Act("other", "")
     if (pkg == videoApp) {
       if (title == null) return Act("other", "YouTube")
       // Only the title is visible on the phone, and unsure is not study.

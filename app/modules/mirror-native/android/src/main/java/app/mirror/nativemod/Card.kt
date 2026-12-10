@@ -27,6 +27,9 @@ import android.widget.TextView
  */
 object Card {
   private var shown: View? = null
+  /** The kind of card on screen ("game", "timeup"...), or null. */
+  @Volatile var showing: String? = null
+    private set
   private val main = Handler(Looper.getMainLooper())
 
   fun allowed(c: Context) = Settings.canDrawOverlays(c)
@@ -63,6 +66,7 @@ object Card {
     "posture" to Look("#BFECCB", "#1E7A4A", "POSTURE"),
     "eyes" to Look("#D6DCFF", "#2536E8", "EYES"),
     "game" to Look("#E6D9FF", "#6B2FD9", "GAME TIME"),
+    "break" to Look("#BFECCB", "#1E7A4A", "BREAK"),
     "timeup" to Look("#FFC4B5", "#B81F05", "TIME'S UP"),
   )
 
@@ -123,15 +127,19 @@ object Card {
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT)
       wm.addView(dim, params)
       shown = dim
+      showing = look
     }
     return true
   }
 
+  /** Home, once the card is up: Android only lets an app do this from the background while it shows something. */
+  fun sendHome(c: Context) { main.postDelayed({ try { goHome(c) } catch (e: Exception) { android.util.Log.w("Mirror", "Going home failed", e) } }, 400) }
   fun goHome(c: Context) = c.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
   fun hide(c: Context, soundAfterMs: Long = 0) {
     if (soundAfterMs > 0) main.postDelayed({ if (shown == null) unquiet(c) }, soundAfterMs) else unquiet(c)
     shown?.let { v -> try { c.getSystemService(WindowManager::class.java).removeView(v) } catch (_: Exception) {} }
     shown = null
+    showing = null
   }
 }

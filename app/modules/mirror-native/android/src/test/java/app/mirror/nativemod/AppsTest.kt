@@ -25,6 +25,15 @@ class AppsTest {
     assertEquals(Act("other", ""), a.kind("com.android.chrome", null))
   }
 
+  @Test fun tagged() {
+    assertEquals(Act("waste", "A game"), a.kind("com.ea.gp.fifamobile#game", null))
+    assertEquals(Act("waste", "YouTube"), a.kind("com.google.android.youtube#waste", null))
+    assertEquals("study", a.kind("com.google.android.youtube#study", null).kind)
+    val r = Apps(JSONObject(shared("phone-apps.json")), JSONObject(), JSONObject("""{"com.whatsapp":"auto","com.chess":"study"}"""))
+    assertEquals(listOf("other", "waste", "study"), listOf("com.whatsapp", "com.whatsapp#waste", "com.chess#game").map { r.kind(it, null).kind })
+    assertEquals(listOf("other", "study"), listOf("com.instagram.android#break", "com.chess#break").map { r.kind(it, null).kind })
+  }
+
   /** The same examples the TypeScript rules are tested on, from shared/judge-vectors.json. */
   @Test fun judgesLikeTheLaptop() {
     val v = JSONObject(shared("judge-vectors.json"))

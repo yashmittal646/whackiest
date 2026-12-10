@@ -1,6 +1,8 @@
 /** What the main process sends to Mirror's windows. */
 export interface State {
   score: number; doing: string; kind: string; covered: boolean; away: boolean; paused: boolean;
+  /** When the current break ends (0 if none), and the minutes of break left today. */
+  rest: { until: number; left: number };
   /** studyAll: this computer plus what your other devices reported today. */
   today: { screen: number; doom: number; study: number; waste: number; studyAll: number };
   hourly: number[];

@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { asBreak, breakLeft, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
@@ -37,6 +37,9 @@ interface Saved {
   lineStats?: Record<string, [number, number]>;
   /** Game sessions you chose ("30 minutes of Roblox"), by game. */
   plays?: Record<string, PlaySession>;
+  /** Your breaks on every device, and when the one started here ends. */
+  breaks?: Break[];
+  breakEnd?: number;
   /** Posture: your good postures (proportions only), the follow-up, the last result and recent nudges. Never uploaded. */
   posture?: { bases: Pose[]; follow?: Follow | null; last?: (Reading & { at: number }) | null; error?: string; nudgedAt?: number; muteUntil?: number; log?: PostureNudge[]; coach?: Coach; nudgePose?: Pose };
   /** The day Mirror said your daily limit was reached (once a day, on one device). */
@@ -92,6 +95,7 @@ const mine = (l: Look) => l.exe.toLowerCase() === "electron.exe" || l.exe.toLowe
 let programs = new Map<string, { secs: number; title: string }>(), programsDay = "", lastSound = 0;
 function see(look: Look): void {
   if (programsDay !== dayKey(Date.now())) { programs = new Map(); programsDay = dayKey(Date.now()); }
+  breakEnded();
   if (mine(look)) return; // our own widget and card are not something you are doing
   let act = desktopActivity(look.exe, look.title, saved.settings.chromeCovered, saved.rules ?? {});
   if (studyPages.has(`${look.window}|${look.title}`)) act = { category: "neutral", kind: "study", label: "Studying: your page" };
@@ -112,18 +116,18 @@ function see(look: Look): void {
   if (present && !act.covered) {
     minute.active++;
     minute.cats.set(act.category, (minute.cats.get(act.category) ?? 0) + 1);
-    if (act.kind === "study" || act.kind === "waste") minute.kinds[act.kind]++;
+    if (act.kind === "study" || (act.kind === "waste" && !resting())) minute.kinds[act.kind]++;
   }
   if (look.window !== lastWindow) { if (lastWindow && !act.covered) minute.switches++; lastWindow = look.window; }
   if (act.kind === "study") { lastStudy = { window: look.window, label: act.label.replace(/^Studying: /, "") }; if (present) nudgeWorked(act); }
   // A blank title is a window on its way somewhere, not a place you were.
   if (act.label || act.kind !== "other") {
-    if (wasteSwitch(before, act) && present && !act.game) pending = { window: look.window, label: act.label, at: Date.now() + ALERT_MS, fromStudy: before?.kind === "study" };
+    if (wasteSwitch(before, act) && present && !act.game && !resting()) pending = { window: look.window, label: act.label, at: Date.now() + ALERT_MS, fromStudy: before?.kind === "study" };
     before = act;
   }
   if (pending && (look.window !== pending.window || act.kind !== "waste")) pending = null;
   if (pending && Date.now() >= pending.at) { const p = pending; pending = null; void switchAlert(p); }
-  if (present) { game(look, act); noteRun(act); }
+  if (present) { game(look, act); noteRun(resting() ? asBreak(act) : act); }
   if (minute.seconds >= 60) tick();
   postureCheck();
   push();
@@ -135,12 +139,12 @@ function episodeCheck(look: Look, act: Activity & { covered?: boolean }): void {
   const next = nextEpisode(lastTitles.get(look.window), look.title);
   lastTitles.set(look.window, look.title);
   if (lastTitles.size > 50) lastTitles.delete(lastTitles.keys().next().value!);
-  if (next && act.kind === "waste" && !act.covered && !playing()) card(next.title, next.text, [{ label: "Stop here", action: "away", main: true }, { label: "One more", action: "done" }], "scroll");
+  if (next && act.kind === "waste" && !act.covered && !hush()) card(next.title, next.text, [{ label: "Stop here", action: "away", main: true }, { label: "One more", action: "done" }], "scroll");
 }
 /** Daily limit: once a day, when today's time-wasting on all your devices reaches it (others from their live notes). */
 function limitCheck(): void {
   const t = Date.now(), mine = saved.kinds[dayKey(t)]?.waste ?? 0;
-  if (mine < 1) return;
+  if (mine < 1 || resting()) return;
   const say = limitReached("desktop", others, mine, saved.settings.limit ?? 60, dayKey(t), saved.limitDay);
   if (!say) return;
   saved.limitDay = dayKey(t); lastLive.at = 0; void save();
@@ -152,15 +156,15 @@ function tick(): void {
   const main = [...m.cats].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "neutral";
   // The minute's kind: study or waste if that took most of the minute's active seconds.
   const kind = m.kinds.study * 2 > m.active ? "study" : m.kinds.waste * 2 > m.active ? "waste" : "other";
-  const { track, nudge } = step(saved.track, { now: Date.now(), active: m.active >= 30, category: main, switches: m.switches, slouching: null, kind });
+  const { track, nudge } = step(saved.track, { now: Date.now(), active: m.active >= 30, category: main, switches: m.switches, slouching: null, kind, rest: resting() });
   if (nudge) nudgedAt = Date.now();
   saved.track = track;
   const k = (saved.kinds[dayKey(Date.now())] ??= { study: 0, waste: 0 });
   k.study += m.kinds.study / 60; k.waste += m.kinds.waste / 60;
   void save();
   // The minute is judged as a whole, so only nudge if a time-waster is still in front (not the study you just switched to).
-  if (nudge && now && now.act.kind === "waste" && !okay.has(now.act.label) && !playing()) { const m = message(now.act, crossContext("desktop", others, Date.now())); card(m.title, m.text); saved.lineStats = noteLine(saved.lineStats ?? {}, m.id, false); lastLine = m.id; }
-  void tellOthers(m.active >= 30 && now && !now.act.covered ? now.act : null);
+  if (nudge && now && now.act.kind === "waste" && !okay.has(now.act.label) && !hush()) { const m = message(now.act, crossContext("desktop", others, Date.now())); card(m.title, m.text); saved.lineStats = noteLine(saved.lineStats ?? {}, m.id, false); lastLine = m.id; }
+  void tellOthers(m.active >= 30 && now && !now.act.covered ? (resting() ? asBreak(now.act) : now.act) : null);
   limitCheck();
   // A new day (04:00): send the finished one straight away.
   if (lastDay && lastDay !== dayKey(Date.now())) void sync();
@@ -194,9 +198,10 @@ async function tellOthers(act: Activity | null): Promise<void> {
   wasActive = !!act;
   if (sig !== lastLive.sig || t - lastLive.at >= LIVE_HEARTBEAT_MS) {
     lastLive = { sig, at: t };
-    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), studyToday: Math.round(saved.kinds[dayKey(t)]?.study ?? 0), at: t, ...(saved.posture?.last?.present ? { seenAt: saved.posture.last.at } : {}), ...(saved.posture?.bases.length ? { posture: 1 as const } : {}), ...(liveNudgedAt ? { nudgedAt: liveNudgedAt } : {}), ...(saved.limitDay ? { limitDay: saved.limitDay } : {}) }));
+    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), studyToday: Math.round(saved.kinds[dayKey(t)]?.study ?? 0), at: t, ...(saved.posture?.last?.present ? { seenAt: saved.posture.last.at } : {}), ...(saved.posture?.bases.length ? { posture: 1 as const } : {}), ...(liveNudgedAt ? { nudgedAt: liveNudgedAt } : {}), ...(saved.limitDay ? { limitDay: saved.limitDay } : {}), ...(saved.breaks?.length ? { breaks: saved.breaks } : {}) }));
   }
   others = (await online((u) => readLive(CONFIG, u))) ?? others;
+  saved.breaks = mergeBreaks(saved.breaks ?? [], others.flatMap((l) => l.breaks ?? []), Date.now());
   push();
 }
 
@@ -212,7 +217,7 @@ function nudgeWorked(act: Activity): void {
 }
 async function switchAlert(p: { window: number; label: string; fromStudy: boolean }): Promise<void> {
   const t = Date.now();
-  if (!saved.settings.alerts || okay.has(p.label) || t < saved.track.intentUntil || t - lastAlert < ALERT_GAP_MS || playing()) return;
+  if (!saved.settings.alerts || okay.has(p.label) || t < saved.track.intentUntil || t - lastAlert < ALERT_GAP_MS || hush()) return;
   lastAlert = t;
   nudgedAt = t;
   const day = saved.track.days[dayKey(t)];
@@ -282,13 +287,32 @@ function message(act: Activity, elsewhere: string | null): { title: string; text
 
 // ---- Games: ask first, stay quiet, then time's up --------------------------------------------------
 /** True while a game you chose to play is in front: no nudges of any kind then. */
-const playing = () => !!now?.act.game && phase(saved.plays?.[now.act.label], now.act.label, Date.now()) === "play";
+const playing = () => !!now?.act.game && phase(lastPlay(saved.plays), Date.now()) === "play";
+/** No nudges at all: you're playing a game you chose to play, or on a break. */
+const hush = () => playing() || resting();
+// ---- "I'm on a break": no nudges, and time-wasters don't count (shared/src/breaks.ts) ----------------
+const resting = () => breakUntil(saved.breaks ?? [], Date.now()) > 0;
+/** Minutes of break, or 0 to end one. Other devices hear of it within a minute or two. */
+function takeBreak(min: number): void {
+  const t = Date.now();
+  saved.breaks = min > 0 ? startBreak(saved.breaks ?? [], min, t) : endBreak(saved.breaks ?? [], t);
+  saved.breakEnd = breakUntil(saved.breaks, t);
+  pending = null; lastLive.at = 0;
+  void save(); push();
+}
+function breakEnded(): void {
+  const end = saved.breakEnd;
+  if (!end || Date.now() < end) return;
+  saved.breakEnd = 0; void save();
+  // Only if it really ran out just now: not if it was ended early on another device.
+  if (Date.now() - end < 2 * 60000 && saved.breaks?.some(([, b]) => b === end)) card(breakOver.title, breakOver.text, [{ label: "OK", action: "done", main: true }], "timeup");
+}
 let askedFor = "", timeUpShown = 0;
 const pruned = () => Object.fromEntries(Object.entries(saved.plays ?? {}).filter(([, p]) => Date.now() < p.until + COOL_MS));
 /** Called every second with the window in front. */
 function game(look: Look, act: Activity): void {
   if (!act.game || cardWin) return;
-  const s = saved.plays?.[act.label], ph = phase(s, act.label, Date.now());
+  const s = lastPlay(saved.plays), ph = phase(s, Date.now());
   if (ph === "play") { askedFor = ""; return; }
   if (ph === "ask") {
     // Once per time the game comes to the front, not every second.
@@ -298,10 +322,11 @@ function game(look: Look, act: Activity): void {
     card(title, text, [...SESSION_CHOICES.map((m) => ({ label: choiceLabel(m), action: `play:${m}`, main: m === 30 })), { label: "Not now", action: "close" }], "game");
     return;
   }
-  if (Date.now() - timeUpShown < 60000) return;
+  // Again at once if the game is still there or reopened; a few seconds let it close.
+  if (Date.now() - timeUpShown < 5000) return;
   timeUpShown = Date.now();
-  const { title, text } = timeUpText(act.label, s!, Date.now());
-  card(title, text, [{ label: "Close it", action: "close", main: true }, ...(!s!.extended && Date.now() - s!.until < 5 * 60000 ? [{ label: "5 more minutes", action: "more" }] : [])], "timeup");
+  const { title, text } = timeUpText(s!, Date.now());
+  card(title, text, [{ label: "Close it", action: "close", main: true }, ...(canExtend(s!, Date.now()) ? [{ label: "5 more minutes", action: "more" }] : [])], "timeup");
 }
 
 let nudgeTimes: number[] = [];
@@ -330,9 +355,10 @@ function card(title: string, text: string, buttons?: { label: string; action: st
     if (action === "away" && target) tell(`min ${target}`);
     // Games: start or extend a session, or close the game the normal way.
     const g = now?.act.game ? now.act.label : "";
-    if (action === "close" && target) { tell(`close ${target}`); askedFor = ""; }
+    if (action === "close" && target) { tell(`close ${target}`); askedFor = ""; timeUpShown = Date.now(); }
     if (g && action.startsWith("play:")) { saved.plays = { ...pruned(), [g]: startSession(g, Math.min(240, Math.max(5, Number(action.slice(5)) || 30)), Date.now()) }; void save(); }
-    if (g && action === "more" && saved.plays?.[g]) { saved.plays[g] = extend(saved.plays[g]!, Date.now()); timeUpShown = 0; void save(); }
+    const p = lastPlay(saved.plays);
+    if (g && action === "more" && p && canExtend(p, Date.now())) { saved.plays = { ...pruned(), [p.app]: extend(p, Date.now()) }; timeUpShown = 0; void save(); }
     // "On purpose": an hour on Netflix and other streaming, otherwise the usual.
     if (action === "posture-mute" && saved.posture) { saved.posture.muteUntil = Date.now() + 3600000; void save(); }
     if (action === "posture-fine" && saved.posture?.nudgePose) { saved.posture = { ...saved.posture, bases: [...saved.posture.bases, saved.posture.nudgePose].slice(-5), nudgePose: undefined, coach: undefined, follow: null }; void save(); push(); }
@@ -366,7 +392,7 @@ const POSTURE_GAP_MS = 15 * 60000;
 const POSTURE_BUTTONS = [{ label: "Done", action: "done", main: true }, { label: "I'm sitting fine", action: "posture-fine" }, { label: "Not for an hour", action: "posture-mute" }];
 function postureCheck(): void {
   const p = saved.posture, t = Date.now();
-  if (!p?.bases.length || looking || liveView || !now || now.look.exe.toLowerCase() === "lockapp.exe" || playing()) return;
+  if (!p?.bases.length || looking || liveView || !now || now.look.exe.toLowerCase() === "lockapp.exe" || hush()) return;
   const following = !!p.follow && t <= p.follow.until;
   if (t - lookedAt < (following ? FOLLOW.everyMs : 60000) - 2000) return;
   lookedAt = t;
@@ -386,7 +412,7 @@ function postureReading(r: Reading | null, error: string): void {
   // Not at once: a sure slouch starts follow-up checks every 30 seconds, and three confirmations earn a word.
   const step_ = postureStep(p.follow, r, t);
   p.follow = step_.follow;
-  const quiet = t < (p.muteUntil ?? 0) || t < saved.track.intentUntil || playing();
+  const quiet = t < (p.muteUntil ?? 0) || t < saved.track.intentUntil || hush();
   const nudging = !!step_.nudge && !quiet && !postureQuiet(p.coach) && t - (p.nudgedAt ?? 0) >= POSTURE_GAP_MS;
   // Unclear checks, a camera that moved, and one reminder after an ignored nudge.
   const coached = postureCoach(p.coach, r, t, nudging);
@@ -433,7 +459,7 @@ function push(): void {
     score: saved.track.score, parts: saved.track.parts,
     doing: now?.act.label ?? "", kind: now?.act.kind ?? "other", covered: !!now?.act.covered, away: !now || now.look.idle >= IDLE_SEC,
     today: { screen: day?.screenMin ?? 0, doom: day?.doomMin ?? 0, study: Math.round(k?.study ?? 0), waste: Math.round(k?.waste ?? 0), studyAll: allToday("desktop", others, k?.study ?? 0, dayKey(Date.now()), "studyToday") },
-    paused: Date.now() < saved.track.intentUntil, settings: saved.settings,
+    paused: Date.now() < saved.track.intentUntil, rest: { until: breakUntil(saved.breaks ?? [], Date.now()), left: breakLeft(saved.breaks ?? [], Date.now()) }, settings: saved.settings,
     account: a ? { email: a.session.email, lastSync: saved.lastSync, error: saved.syncError } : null,
     others: liveLines("desktop", others, Date.now()),
     hourly: day?.hourlyDoom ?? new Array<number>(24).fill(0),
@@ -476,6 +502,7 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
     case "blunt": s.blunt = !!msg.on; break;
     case "chrome": s.chromeCovered = !!msg.on; break;
     case "login": s.atLogin = !!msg.on; app.setLoginItemSettings({ openAtLogin: s.atLogin, args: ["--hidden"] }); break;
+    case "break": takeBreak(Number(msg.min) || 0); return;
     case "pause": saved.track.intentUntil = Date.now() + spec.nudge.intentMin * 60000; break;
     case "open": showMain(); return;
     case "show-mini": mainWin?.hide(); widget?.showInactive(); return;
@@ -555,6 +582,8 @@ void app.whenReady().then(async () => {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open Mirror", click: () => showMain() },
     { label: "Show the small window", click: () => widget?.showInactive() },
+    { label: "Take a 30-minute break", click: () => takeBreak(30) },
+    { label: "End the break", click: () => takeBreak(0) },
     { label: "Pause nudges for 20 minutes", click: () => { saved.track.intentUntil = Date.now() + 20 * 60000; void save(); push(); } },
     { label: "Pause nudges for an hour", click: () => { saved.track.intentUntil = Date.now() + 60 * 60000; void save(); push(); } },
     { label: "Check for updates", click: () => void update(true) },

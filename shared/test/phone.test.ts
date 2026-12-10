@@ -45,3 +45,14 @@ test("your corrections win on the phone", async () => {
   assert.equal(phoneActivity("com.example.notes", null, { "com.example.notes": "waste" }).kind, "waste");
   assert.equal(phoneActivity("com.instagram.android").kind, "waste");
 });
+
+test("tagged spans: games, YouTube and apps that depend on how you use them", async () => {
+  const { kindMinutes, phoneActivity, trackPhone } = await import("@mirror/shared");
+  const yt = "com.google.android.youtube", m = (a: number, b: number, pkg: string) => ({ pkg, start: a * 60000, end: b * 60000 });
+  const spans = [m(0, 13, "com.ea.gp.fifamobile#game"), m(13, 20, yt + "#study"), m(20, 25, yt + "#waste"), m(25, 40, "com.whatsapp#waste"), m(40, 42, "com.whatsapp")];
+  assert.deepEqual(kindMinutes(spans, 0, 42 * 60000, { "com.whatsapp": "auto" }), { study: 7, waste: 33 });
+  assert.equal(phoneActivity("com.chess#game", null, { "com.chess": "study" }).kind, "study", "your rule wins");
+  assert.equal(phoneActivity(yt).kind, "other");
+  const day = Object.values(trackPhone(spans, 0, 42 * 60000, { "com.whatsapp": "auto" }).days)[0]!;
+  assert.deepEqual([day.wasteMin, day.studyMin, day.switches], [33, 7, 3], "a lecture ending isn't an app switch");
+});

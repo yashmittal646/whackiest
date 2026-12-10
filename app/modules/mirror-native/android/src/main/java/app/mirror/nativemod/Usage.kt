@@ -5,6 +5,8 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Process
+import org.json.JSONArray
+import org.json.JSONObject
 
 object Usage {
   fun allowed(context: Context): Boolean {
@@ -41,6 +43,29 @@ object Usage {
     }
     close(end)
     return out
+  }
+
+  /** Foreground spans tagged by how each app was used (Sort.kt): what every count of study and time-wasting uses. */
+  fun sorted(c: Context, start: Long, end: Long): List<Span> {
+    val all = spans(c, start, end)
+    val p = WatchService.prefs(c)
+    val config = JSONObject(p.getString("config", null) ?: return all)
+    val phone = config.optJSONObject("phone") ?: return all
+    val rules = config.optJSONObject("rules") ?: JSONObject()
+    fun ruled(kind: String) = rules.keys().asSequence().filter { rules.getString(it) == kind }.toSet()
+    val study = phone.getJSONObject("study").keys().asSequence().toSet() + ruled("study")
+    val sorted = Sort.tag(all, phone.getString("videoApp"), lectures(c), p.getLong("lecturesFrom", Long.MAX_VALUE), ruled("auto"), study) { Games.isGame(c, it) }
+    return Breaks.tag(sorted, Breaks.all(c))
+  }
+
+  private fun lectures(c: Context): List<Pair<Long, Long>> =
+    JSONArray(WatchService.prefs(c).getString("lectures", "[]")).let { a -> (0 until a.length()).map { a.getJSONArray(it).let { x -> Pair(x.getLong(0), x.getLong(1)) } } }
+  /** The watcher saw a study video playing just now (checked every 5 seconds). Times only, kept 4 days. */
+  fun noteLecture(c: Context, now: Long) {
+    val old = lectures(c).filter { it.second > now - 4 * 86_400_000L }
+    val last = old.lastOrNull()
+    val next = if (last != null && now - last.second < 15_000) old.dropLast(1) + Pair(last.first, now) else old + Pair(now - 5_000, now)
+    WatchService.prefs(c).edit().putString("lectures", JSONArray(next.map { JSONArray(listOf(it.first, it.second)) }).toString()).apply()
   }
 
   /**

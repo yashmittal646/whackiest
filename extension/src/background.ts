@@ -1,4 +1,4 @@
-import { deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
+import { asBreak, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
 import { clock, current, load, loadPosture, newState, type Command, type Message, type Posture, type State } from "./store.ts";
 import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
@@ -132,7 +132,7 @@ async function atDesk(): Promise<boolean> {
   const now = Date.now(), s = (await chrome.storage.session.get(["seenAt", "deskSeen"])) as { seenAt?: number; deskSeen?: { at: number; seen: number } };
   if (now - (s.seenAt ?? 0) < SEEN_MS) return true;
   let d = s.deskSeen;
-  if (!d || now - d.at >= 60000) { d = { at: now, seen: deskSeen("browser", (await othersLive()) ?? [], 0) }; await chrome.storage.session.set({ deskSeen: d }); }
+  if (!d || now - d.at >= 60000) { d = { at: now, seen: deskSeen("browser", (await readOthers()) ?? [], 0) }; await chrome.storage.session.set({ deskSeen: d }); }
   return now - d.seen < SEEN_MS;
 }
 const closeCamera = () => chrome.offscreen.closeDocument().catch(() => {});
@@ -147,7 +147,7 @@ let checking = false, blinkWanted = false;
 async function deskChecks(): Promise<boolean> {
   const c = (await chrome.storage.session.get("deskPosture")).deskPosture as { on: boolean; at: number } | undefined;
   if (c && Date.now() - c.at < 5 * 60000) return c.on;
-  const live = await othersLive();
+  const live = await readOthers();
   const on = !!live?.some((l) => l.device === "desktop" && l.posture === 1 && Date.now() - l.at < LIVE_FRESH_MS);
   await chrome.storage.session.set({ deskPosture: { on, at: Date.now() } });
   return on;
@@ -159,7 +159,7 @@ async function checkCamera(demo: boolean, blinkNow = false): Promise<void> {
     const p = await loadPosture(), now = Date.now();
     // A check already open gets time to finish.
     const open = (await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] })).length > 0;
-    if (!p.base) return;
+    if (!p.base || (!blinkNow && (await resting()))) return;
     if (open && now - Math.max(p.tried, p.blinkTried ?? 0) < 60000) {
       // Busy with another check: run the eye check as soon as it ends.
       if (blinkNow) { blinkWanted = true; await setPosture({ ...p, blinkNow: "Waiting for the posture check to finish…" }); }
@@ -242,16 +242,16 @@ async function slouching(demo: boolean): Promise<boolean | null> {
 }
 
 async function tick(s: State): Promise<void> {
-  const { act, ...seen } = await look(!!s.demo);
+  const { act: doing, ...seen } = await look(!!s.demo), rest = !s.demo && (await resting()), act = rest && doing ? asBreak(doing) : doing;
   s.doing = act && act.label ? { label: act.label, kind: act.kind } : null;
   if (s.demo && Date.now() - (s.demoStarted ?? 0) > DEMO_LIMIT_MS) { s.demo = null; await badge(0); void syncTimer(); return; }
   if (s.demo) s.demoNow += 60000;
-  const { track, nudge } = step(current(s), { now: clock(s), ...seen, kind: seen.active ? act?.kind : undefined, switches: s.pendingSwitches, slouching: await slouching(!!s.demo) });
+  const { track, nudge } = step(current(s), { now: clock(s), ...seen, kind: seen.active ? act?.kind : undefined, switches: s.pendingSwitches, slouching: await slouching(!!s.demo), rest });
   if (nudge) await chrome.storage.session.set({ nudgedAt: Date.now() });
   s.pendingSwitches = 0;
   if (s.demo) s.demo = track; else s.real = track;
   await badge(track.score);
-  if (nudge === "doom" && act) { const m = await message(act, crossContext("browser", (await othersLive()) ?? [], Date.now()), s); await notify(nudge, !!s.demo, m.text, m.title).catch((e) => console.error(e)); await lineShown(m.id); }
+  if (nudge === "doom" && act) { const m = await message(act, crossContext("browser", (await readOthers()) ?? [], Date.now()), s); await notify(nudge, !!s.demo, m.text, m.title).catch((e) => console.error(e)); await lineShown(m.id); }
   else if (nudge) await notify(nudge, !!s.demo).catch((e) => console.error(e));
   if (!s.demo && seen.active && act) await noteRun(act);
   if (!s.demo) await limitCheck(s);
@@ -269,20 +269,22 @@ async function tellOthers(act: Activity | null, t: { score: number; days: Record
   // Coming back after a while away: say what the other devices did meanwhile.
   if (act && !wasActive) void greet();
   // Stepping away: sync now, so your other devices and the report have the latest before you pick them up.
-  if (!act && wasActive) { void sync(); const before = await othersLive(); if (before) await chrome.storage.session.set({ liveAtLeave: before, leftAt: now }); }
+  if (!act && wasActive) { void sync(); const before = await readOthers(); if (before) await chrome.storage.session.set({ liveAtLeave: before, leftAt: now }); }
   wasActive = !!act;
   if (!force && sig === lastLive.sig && now - lastLive.at < LIVE_HEARTBEAT_MS) return;
   lastLive = { sig, at: now };
   const day = t.days[dayKey(now)] as { doomMin: number; wasteMin?: number; studyMin?: number } | undefined, extra = (await chrome.storage.session.get("liveNudgedAt")).liveNudgedAt as number | undefined, told = (await chrome.storage.local.get("limitDay")).limitDay as string | undefined;
   const seen = (await chrome.storage.session.get("seenAt")).seenAt as number | undefined;
-  const live: Live = { live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: day?.wasteMin ?? day?.doomMin ?? 0, studyToday: day?.studyMin ?? 0, at: now, ...(seen ? { seenAt: seen } : {}), ...(extra ? { nudgedAt: extra } : {}), ...(told ? { limitDay: told } : {}) };
+  const live: Live = { live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: day?.wasteMin ?? day?.doomMin ?? 0, studyToday: day?.studyMin ?? 0, at: now, ...(seen ? { seenAt: seen } : {}), ...(extra ? { nudgedAt: extra } : {}), ...(told ? { limitDay: told } : {}), breaks: await loadBreaks() };
   await shareLive(live);
+  // And hear of a break started or ended on another device.
+  await readOthers();
 }
 async function greet(): Promise<void> {
   const { liveAtLeave, leftAt } = (await chrome.storage.session.get(["liveAtLeave", "leftAt"])) as { liveAtLeave?: Live[]; leftAt?: number };
   await chrome.storage.session.remove(["liveAtLeave", "leftAt"]);
   if (!liveAtLeave || !leftAt || Date.now() - leftAt < 10 * 60000) return;
-  const now = await othersLive();
+  const now = await readOthers();
   const say = now && welcomeBack("browser", liveAtLeave, now, Date.now());
   if (say) await notify("welcome", false, say);
 }
@@ -292,9 +294,9 @@ async function badge(score: number): Promise<void> {
   await chrome.action.setBadgeBackgroundColor({ color: score >= spec.nudge.threshold ? "#b4442f" : "#2f6f73" });
 }
 
-type Nudge = "doom" | "combined" | "eyes" | "stand" | "switch" | "drowsy" | "posture" | "blinky" | "welcome" | "episode" | "limit";
+type Nudge = "doom" | "combined" | "eyes" | "stand" | "switch" | "drowsy" | "posture" | "blinky" | "welcome" | "episode" | "limit" | "break";
 const SAY: Record<Nudge, string> = {
-  episode: "Another episode?", limit: "You reached your daily limit on time-wasters.",
+  break: breakOver.text, episode: "Another episode?", limit: "You reached your daily limit on time-wasters.",
   doom: "You've been scrolling for a while. Still what you came for?",
   combined: "You've been hunched and scrolling. Quick reset?",
   eyes: "You're blinking less than usual. Look at something far away for 20 seconds.",
@@ -305,7 +307,7 @@ const SAY: Record<Nudge, string> = {
   blinky: "You're blinking much more than usual: often a sign of tired or irritated eyes. Rest them for a few minutes and look far away. If they are also red, sore or sticky, or this keeps happening, see a doctor.",
   drowsy: "Your eyes keep closing. A short break, some water or fresh air might help.",
 };
-const TITLE: Record<Nudge, string> = { episode: "Another episode?", limit: "Daily limit reached", welcome: "Welcome back", posture: "Sit up", blinky: "Tired eyes?", drowsy: "You look drowsy", doom: "Doom-scrolling?", combined: "Hunched and scrolling", eyes: "Rest your eyes", stand: "Time to stand up", switch: "Still what you came for?" };
+const TITLE: Record<Nudge, string> = { break: breakOver.title, episode: "Another episode?", limit: "Daily limit reached", welcome: "Welcome back", posture: "Sit up", blinky: "Tired eyes?", drowsy: "You look drowsy", doom: "Doom-scrolling?", combined: "Hunched and scrolling", eyes: "Rest your eyes", stand: "Time to stand up", switch: "Still what you came for?" };
 
 /**
  * A nudge you cannot miss: a card over the page itself, on the time-wasting sites Mirror may draw on.
@@ -326,9 +328,9 @@ const SCROLL = new Set<Nudge>(["doom", "combined", "switch"]);
 async function notify(kind: Nudge, demo: boolean, say = SAY[kind], title = TITLE[kind], buttons?: Button[]): Promise<boolean> {
   if (CARE.has(kind) && (await muted(kind))) return false;
   // Playing a game you chose to play: nothing may disturb you.
-  if (await playing()) return false;
+  if ((await playing()) || (!demo && (await resting()))) return false;
   // Your phone or computer nudged you a moment ago: one nudge is enough.
-  if (SCROLL.has(kind) && !demo && nudgedElsewhere("browser", (await othersLive()) ?? [], Date.now())) return false;
+  if (SCROLL.has(kind) && !demo && nudgedElsewhere("browser", (await readOthers()) ?? [], Date.now())) return false;
   // Posture nudges get "I'm sitting fine": a wrong nudge saves this pose as another good posture.
   if (kind === "posture" && !buttons) buttons = [{ label: "Done", action: "done", main: true, resume: true }, { label: "I'm sitting fine", action: "posture-fine", resume: true }, { label: "Not for an hour", action: "mute:posture", resume: true }];
   // Three nudges an hour at most, of any kind.
@@ -371,32 +373,55 @@ const savePlays = (p: Plays) => chrome.storage.local.set({ plays: Object.fromEnt
 /** True while a game you chose to play is in front: no nudges of any kind then. */
 async function playing(): Promise<boolean> {
   const { act } = await currentTab();
-  return !!act.game && phase((await loadPlays())[act.label], act.label, Date.now()) === "play";
+  return !!act.game && phase(lastPlay(await loadPlays()), Date.now()) === "play";
+}
+
+// ---- "I'm on a break": no nudges, and time-wasters don't count (shared/src/breaks.ts) ----------------
+const loadBreaks = async (): Promise<Break[]> => ((await chrome.storage.local.get("breaks")).breaks as Break[] | undefined) ?? [];
+const resting = async (): Promise<boolean> => breakUntil(await loadBreaks(), Date.now()) > 0;
+/** Your other devices' live notes, remembering any breaks in them. */
+async function readOthers(): Promise<Live[] | null> {
+  const all = await othersLive();
+  if (all?.some((l) => l.breaks?.length)) await chrome.storage.local.set({ breaks: mergeBreaks(await loadBreaks(), all.flatMap((l) => l.breaks ?? []), Date.now()) });
+  return all;
+}
+/** Minutes of break, or 0 to end one. Other devices hear of it within a minute or two. */
+async function takeBreak(min: number): Promise<void> {
+  const now = Date.now(), all = await loadBreaks(), breaks = min > 0 ? startBreak(all, min, now) : endBreak(all, now), until = breakUntil(breaks, now);
+  await chrome.storage.local.set({ breaks });
+  if (until) { await chrome.alarms.create("break-end", { when: until + 500 }); await chrome.notifications.clear("mirror-nudge"); }
+  else await chrome.alarms.clear("break-end");
+  lastLive.sig = "";
+}
+/** Only if the break really ran out just now: not if it was ended early on another device. */
+async function breakEnded(): Promise<void> {
+  if ((await loadBreaks()).some(([, until]) => Math.abs(Date.now() - until) < 2 * 60000)) await notify("break", false, undefined, undefined, [{ label: "OK", action: "done", main: true }]);
 }
 const asked = new Map<number, number>();
 /** A game site came to the front (or its time ran out): ask how long, or say time's up. */
 async function game(tab: chrome.tabs.Tab, act: Activity, force = false): Promise<void> {
   if (!tab.id || !cardSite(tab.url)) return;
-  const s = (await loadPlays())[act.label], ph = phase(s, act.label, Date.now());
+  const s = lastPlay(await loadPlays()), ph = phase(s, Date.now());
   if (ph === "play") return;
-  // Ask once per visit, not every minute while the question is up.
-  if (!force && Date.now() - (asked.get(tab.id) ?? 0) < 2 * 60000) return;
+  // Ask once per visit, not every minute while the question is up. Once the time is up, always.
+  if (!force && ph === "ask" && Date.now() - (asked.get(tab.id) ?? 0) < 2 * 60000) return;
   asked.set(tab.id, Date.now());
   const card = ph === "ask"
     ? { ...askText(act.label), look: "game", buttons: [...SESSION_CHOICES.map((m) => ({ label: choiceLabel(m), action: `play:${m}`, main: m === 30, resume: true })), { label: "Not now", action: "close" }] }
-    : { ...timeUpText(act.label, s!, Date.now()), look: "timeup", buttons: [{ label: "Close it", action: "close", main: true }, ...(!s!.extended && Date.now() - s!.until < 5 * 60000 ? [{ label: "5 more minutes", action: "more", resume: true }] : [])] };
+    : { ...timeUpText(s!, Date.now()), look: "timeup", buttons: [{ label: "Close it", action: "close", main: true }, ...(canExtend(s!, Date.now()) ? [{ label: "5 more minutes", action: "more", resume: true }] : [])] };
   try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showCard, args: [{ ...card, back: false, demo: false }] }); } catch { /* the page refused */ }
 }
 async function playChoice(action: string, tab: chrome.tabs.Tab | undefined): Promise<void> {
   const act = activity(tab?.url, tab?.title ?? "");
   if (!act.game) return;
-  const plays = await loadPlays(), now = Date.now();
-  if (action.startsWith("play:")) plays[act.label] = startSession(act.label, Math.min(240, Math.max(5, Number(action.slice(5)) || 30)), now);
-  else if (action === "more" && plays[act.label]) plays[act.label] = extend(plays[act.label]!, now);
+  const plays = await loadPlays(), now = Date.now(), last = lastPlay(plays);
+  // Only when Mirror would ask now: an old "how long?" card in another tab can't undo the lock.
+  if (action.startsWith("play:") && phase(last, now) === "ask") plays[act.label] = startSession(act.label, Math.min(240, Math.max(5, Number(action.slice(5)) || 30)), now);
+  else if (action === "more" && last && canExtend(last, now)) plays[last.app] = extend(last, now);
   else return;
   await savePlays(plays);
   // A reminder for when the time is up, even if the worker sleeps meanwhile.
-  await chrome.alarms.create("play-end", { when: plays[act.label]!.until + 500 });
+  await chrome.alarms.create("play-end", { when: lastPlay(plays)!.until + 500 });
 }
 
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -420,7 +445,7 @@ async function command(cmd: Command): Promise<void> {
   if (cmd === "expr-on" || cmd === "expr-off") return update(async () => setPosture({ ...(await loadPosture()), expressions: cmd === "expr-on" }));
   if (cmd === "alerts-on" || cmd === "alerts-off") { await chrome.storage.local.set({ alerts: { ...(await loadAlerts()), on: cmd === "alerts-on" } }); return; }
   if (cmd === "blink-now") return checkCamera(!!(await load()).demo, true);
-  if (cmd === "wipe") { await postureOff(); await chrome.storage.local.remove("rules"); }
+  if (cmd === "wipe") { await postureOff(); await chrome.storage.local.remove(["rules", "breaks"]); await chrome.alarms.clear("break-end"); }
   await update((s) => {
     if (cmd === "wipe") return newState();
     s.pendingSwitches = 0;
@@ -528,11 +553,11 @@ async function confirmSwitch(): Promise<void> {
   const { tab, act } = await currentTab(), win = await chrome.windows.getLastFocused().catch(() => null);
   if (!win?.focused || tab?.id !== p.tabId || act.kind !== "waste") return;
   const s = await load(), t = current(s), a = await loadAlerts(), now = Date.now();
-  if (await okayed(tab?.url)) return;
+  if ((await okayed(tab?.url)) || (await resting())) return;
   if (clock(s) < t.intentUntil || now - a.last < ALERT_GAP_MS) return;
   await chrome.storage.local.set({ alerts: { ...a, last: now } });
   // What your other devices were doing says more than this tab alone.
-  const elsewhere = crossContext("browser", (await othersLive()) ?? [], now);
+  const elsewhere = crossContext("browser", (await readOthers()) ?? [], now);
   const m = await message(act, elsewhere);
   await notify("switch", !!s.demo, m.text, m.title);
   await lineShown(m.id);
@@ -572,10 +597,10 @@ async function thisIsStudy(): Promise<void> {
 let limitLooked = 0;
 async function limitCheck(s: State): Promise<void> {
   const now = Date.now(), t = current(s), day = t.days[dayKey(clock(s))];
-  if (s.demo || now - limitLooked < 5 * 60000 || !(day?.wasteMin)) return;
+  if (s.demo || (await resting()) || now - limitLooked < 5 * 60000 || !(day?.wasteMin)) return;
   limitLooked = now;
   const { limit, limitDay } = (await chrome.storage.local.get(["limit", "limitDay"])) as { limit?: number; limitDay?: string };
-  const say = limitReached("browser", (await othersLive()) ?? [], day.wasteMin, limit ?? 60, dayKey(now), limitDay);
+  const say = limitReached("browser", (await readOthers()) ?? [], day.wasteMin, limit ?? 60, dayKey(now), limitDay);
   if (!say) return;
   await chrome.storage.local.set({ limitDay: dayKey(now) });
   lastLive.sig = "";
@@ -587,6 +612,7 @@ chrome.idle.onStateChanged.addListener((st) => { if (st === "locked") void sync(
 chrome.windows.onFocusChanged.addListener((w) => { if (w !== chrome.windows.WINDOW_ID_NONE) void noticeSwitch(); });
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === "switch") return void confirmSwitch();
+  if (a.name === "break-end") return void breakEnded();
   if (a.name === "play-end") return void currentTab().then(({ tab, act }) => { if (tab && act.game) return game(tab, act, true); });
   if (a.name === "posture-follow") return void load().then((s) => checkCamera(!!s.demo));
   if (a.name !== "minute") return;
@@ -660,12 +686,12 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
     if (msg.cmd === "card" && sender.tab) void card(msg.action, sender.tab);
     return;
   }
-  if (msg.cmd === "live") { void othersLive().then((all) => reply({ ok: true, lines: all ? liveLines("browser", all, Date.now()) : null })); return true; }
+  if (msg.cmd === "live") { void readOthers().then((all) => reply({ ok: true, lines: all ? liveLines("browser", all, Date.now()) : null })); return true; }
   if (msg.cmd === "card") return;
   if (msg.cmd === "rule-target") { void ruleHere().then((r) => reply(r)); return true; }
   if (msg.cmd === "rule") { void setRule(msg.kind).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (msg.cmd === "rules-clear") { void chrome.storage.local.remove("rules").then(() => update((s) => { s.doing = null; })).then(() => reply({ ok: true })); return true; }
-  const work = msg.cmd === "link" ? link(msg.session, msg.key).then(sync) : msg.cmd === "posture-on" ? postureOn(msg.base) : msg.cmd === "posture-add" ? postureAdd(msg.base) : msg.cmd === "reading" ? keepReading(msg) : command(msg.cmd);
+  const work = msg.cmd === "link" ? link(msg.session, msg.key).then(sync) : msg.cmd === "posture-on" ? postureOn(msg.base) : msg.cmd === "posture-add" ? postureAdd(msg.base) : msg.cmd === "break" ? takeBreak(Number(msg.min)) : msg.cmd === "reading" ? keepReading(msg) : command(msg.cmd);
   work.then(() => reply({ ok: true }), () => reply({ ok: false }));
   return true;
 });
