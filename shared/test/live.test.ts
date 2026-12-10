@@ -38,3 +38,14 @@ test("nudges are shared across devices, and the daily limit is said once, on all
   assert.equal(limitReached("desktop", [phone], 25, 60, day, day), null, "said today already");
   assert.equal(limitReached("desktop", [{ ...phone, limitDay: day }], 25, 60, day, undefined), null, "another device said it");
 });
+
+test("study across devices, and a camera on the laptop keeps study counting", async () => {
+  const { allToday, deskSeen, dayKey } = await import("@mirror/shared");
+  const now = Date.now(), day = dayKey(now), y = now - 26 * 3600000;
+  const n = (device: "browser" | "desktop" | "phone", at: number, extra = {}) => ({ live: 1 as const, device, kind: "other" as const, label: "", score: 0, wasteToday: 5, at, ...extra });
+  const all = [n("browser", now, { studyToday: 77, seenAt: now - 60000 }), n("phone", now, { studyToday: 10, seenAt: now }), n("desktop", y, { studyToday: 300 })];
+  assert.equal(allToday("desktop", all, 225, day, "studyToday"), 312);
+  assert.equal(allToday("desktop", all, 0, day, "wasteToday"), 10);
+  assert.equal(deskSeen("desktop", all, 0), now - 60000);
+  assert.equal(deskSeen("browser", all, 5), 5);
+});

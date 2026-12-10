@@ -83,6 +83,10 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   No double nudges: live notes carry nudgedAt, others hold back 2 min. "Another episode?" when the next episode of a
   show starts (laptop/Windows only: the phone has no titles). Daily limit card once a day across devices (live wasteToday
   + limitDay). Extension limit defaults to 60 (no UI yet). Versions: Windows 0.1.3, phone 0.2.0 (code 2), extension 0.3.0.
+- 2026-12-04, user reported study time far too low. Causes: each app showed only its own share (phone home = phone
+  study only), and reading/writing with no input dropped study after 90 s. Live notes now carry studyToday + seenAt
+  (camera last saw you); Windows Today and phone home show all-device totals (allToday); a study window keeps counting
+  while a laptop camera (either app, deskSeen) saw you within SEEN_MS (4 min). Windows 0.1.4, phone 0.2.1 (code 3), extension 0.3.1.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

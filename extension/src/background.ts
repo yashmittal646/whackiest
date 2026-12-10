@@ -1,4 +1,4 @@
-import { postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
+import { deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
 import { clock, current, load, loadPosture, newState, type Command, type Message, type Posture, type State } from "./store.ts";
 import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
@@ -116,14 +116,25 @@ async function look(demo: boolean): Promise<{ active: boolean; category: Activit
   const away = idle === "idle" && !demo;
   if (!win || !(win.focused || popup) || idle === "locked") return { active: false, category: "neutral", act: null };
   const { tab, act } = await currentTab();
+  // Study has to be done, not just open: a study page with no sound and no touch for 90 seconds isn't counted,
+  // unless the camera saw you at the desk just now (reading, or writing on paper).
+  const quiet = act.kind === "study" && !tab?.audible && !demo && (await chrome.idle.queryState(STUDY_IDLE_SEC)) !== "active";
+  const reading = quiet && (await atDesk());
   // Watching a video means not touching the keyboard, so a tab playing sound counts as present.
-  if (away && !tab?.audible) return { active: false, category: "neutral", act: null };
-  // Study has to be done, not just open: a study page with no sound and no touch for 90 seconds isn't counted.
-  if (act.kind === "study" && !tab?.audible && !demo && (await chrome.idle.queryState(STUDY_IDLE_SEC)) !== "active") return { active: false, category: "neutral", act: { category: "neutral", kind: "other", label: "Study page open, but no activity" } };
+  if (away && !tab?.audible && !reading) return { active: false, category: "neutral", act: null };
+  if (quiet && !reading) return { active: false, category: "neutral", act: { category: "neutral", kind: "other", label: "Study page open, but no activity" } };
   return { active: true, category: act.category, act };
 }
 
 const setPosture = (p: Posture) => chrome.storage.local.set({ posture: p });
+/** A camera on this laptop (this extension's, or Mirror on Windows') saw you in the last few minutes. Others asked at most once a minute. */
+async function atDesk(): Promise<boolean> {
+  const now = Date.now(), s = (await chrome.storage.session.get(["seenAt", "deskSeen"])) as { seenAt?: number; deskSeen?: { at: number; seen: number } };
+  if (now - (s.seenAt ?? 0) < SEEN_MS) return true;
+  let d = s.deskSeen;
+  if (!d || now - d.at >= 60000) { d = { at: now, seen: deskSeen("browser", (await othersLive()) ?? [], 0) }; await chrome.storage.session.set({ deskSeen: d }); }
+  return now - d.seen < SEEN_MS;
+}
 const closeCamera = () => chrome.offscreen.closeDocument().catch(() => {});
 let checking = false, blinkWanted = false;
 
@@ -192,6 +203,7 @@ const keepReading = (m: Extract<Message, { cmd: "reading" }>) => update(async (s
   }
   if (m.reading) {
     t = addReading(t, now, m.reading);
+    if (m.reading.present) await chrome.storage.session.set({ seenAt: Date.now() });
     // Not at once: a sure slouch starts follow-up checks every 30 seconds, and only three confirmations earn a word.
     const step = postureStep(p.follow, m.reading, Date.now());
     p.follow = step.follow;
@@ -261,8 +273,9 @@ async function tellOthers(act: Activity | null, t: { score: number; days: Record
   wasActive = !!act;
   if (!force && sig === lastLive.sig && now - lastLive.at < LIVE_HEARTBEAT_MS) return;
   lastLive = { sig, at: now };
-  const day = t.days[dayKey(now)] as { doomMin: number; wasteMin?: number } | undefined, extra = (await chrome.storage.session.get("liveNudgedAt")).liveNudgedAt as number | undefined, told = (await chrome.storage.local.get("limitDay")).limitDay as string | undefined;
-  const live: Live = { live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: day?.wasteMin ?? day?.doomMin ?? 0, at: now, ...(extra ? { nudgedAt: extra } : {}), ...(told ? { limitDay: told } : {}) };
+  const day = t.days[dayKey(now)] as { doomMin: number; wasteMin?: number; studyMin?: number } | undefined, extra = (await chrome.storage.session.get("liveNudgedAt")).liveNudgedAt as number | undefined, told = (await chrome.storage.local.get("limitDay")).limitDay as string | undefined;
+  const seen = (await chrome.storage.session.get("seenAt")).seenAt as number | undefined;
+  const live: Live = { live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: day?.wasteMin ?? day?.doomMin ?? 0, studyToday: day?.studyMin ?? 0, at: now, ...(seen ? { seenAt: seen } : {}), ...(extra ? { nudgedAt: extra } : {}), ...(told ? { limitDay: told } : {}) };
   await shareLive(live);
 }
 async function greet(): Promise<void> {

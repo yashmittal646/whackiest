@@ -22,7 +22,7 @@ export default function Main() { return <SafeAreaProvider><Mirror /></SafeAreaPr
 function Mirror() {
   const [fonts] = useFonts({ AnybodyWide: require("../assets/fonts/AnybodyWide.ttf"), AnybodyTall: require("../assets/fonts/AnybodyTall.ttf"), AnybodyBold: require("../assets/fonts/AnybodyBold.ttf"), SchibstedGrotesk_500Medium, SchibstedGrotesk_800ExtraBold });
   const inset = useSafeAreaInsets(), { width } = useWindowDimensions(), scroller = useRef<ScrollViewInstance>(null);
-  const [fixing, setFixing] = useState(false), [watchOn, setWatchOn] = useState(false), [tab, setTab] = useState<Tab>("tonight"), [inside, setInside] = useState(false), [live, setLive] = useState(false), [kinds, setKinds] = useState<{ study: number; waste: number } | null>(null), [perms, setPerms] = useState({ overlay: false, media: false, alerts: true, blunt: true }), [sleep, setSleep] = useState<Record<string, Sleep>>({}), [typed, setTyped] = useState(420), [sitting, setSitting] = useState<Sitting>({ base: null, log: [] });
+  const [fixing, setFixing] = useState(false), [watchOn, setWatchOn] = useState(false), [tab, setTab] = useState<Tab>("tonight"), [inside, setInside] = useState(false), [live, setLive] = useState(false), [kinds, setKinds] = useState<{ study: number; waste: number; all?: boolean } | null>(null), [perms, setPerms] = useState({ overlay: false, media: false, alerts: true, blunt: true }), [sleep, setSleep] = useState<Record<string, Sleep>>({}), [typed, setTyped] = useState(420), [sitting, setSitting] = useState<Sitting>({ base: null, log: [] });
   const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [account, setAccount] = useState<Account | null>(null), [session, setSession] = useState<Session | null>(null), [vault, setVault] = useState<Vault | null>(null);
   const [made, setMade] = useState<{ phrase: string; key: string } | null>(null);
@@ -176,7 +176,7 @@ function Mirror() {
               <View style={{ flexDirection: "row", borderTopWidth: 3, borderColor: C.ink, paddingTop: 12 }}>
                 {([[today?.screenMin, "screen min"], [today?.lateNightMin, "after 23:00"], [today?.switches, "app switches"]] as const).map(([v, n]) => <View key={n} style={{ flex: 1 }}><Text style={{ fontFamily: F.tall, fontSize: 40, lineHeight: 42, color: C.ink }}>{v ?? 0}</Text><Fine>{n}</Fine></View>)}
               </View>
-              {kinds ? <Split study={kinds.study} waste={kinds.waste} /> : null}
+              {kinds ? <Split study={kinds.study} waste={kinds.waste} all={kinds.all} /> : null}
               {live ? null : <View style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.white, padding: 12 }}><View style={{ flex: 1 }}><Text style={{ fontFamily: F.strong, fontSize: 16, color: C.ink }}>Live nudges are off</Text><Fine>Turn them on to get a word while you scroll.</Fine></View><Small filled title="Turn on" disabled={busy} onPress={() => void attempt(async () => { const ok = await watch(); setLive(ok); if (!ok) throw new Error("Allow notifications for Mirror in Android settings."); })} /></View>}
             </Band>
 

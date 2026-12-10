@@ -222,10 +222,11 @@ export function Row({ label, note, children, last }: { label: string; note?: str
 }
 
 /** Study against time-wasting, as one split bar with both numbers. */
-export function Split({ study, waste }: { study: number; waste: number }) {
+export function Split({ study, waste, all }: { study: number; waste: number; all?: boolean }) {
   const total = Math.max(1, study + waste);
   return (
-    <View accessible accessibilityLabel={`Today ${study} minutes studying and ${waste} minutes on time-wasters`} style={{ gap: 8 }}>
+    <View accessible accessibilityLabel={`Today ${study} minutes studying and ${waste} minutes on time-wasters${all ? ", on all your devices" : ""}`} style={{ gap: 8 }}>
+      {all ? <Text style={{ fontFamily: F.body, fontSize: 13, color: C.ink }}>Today on all your devices</Text> : null}
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <Text style={{ fontFamily: F.strong, fontSize: 15, color: C.ink }}>{`Studying ${study} min`}</Text>
         <Text style={{ fontFamily: F.strong, fontSize: 15, color: C.ink }}>{`Time-wasters ${waste} min`}</Text>

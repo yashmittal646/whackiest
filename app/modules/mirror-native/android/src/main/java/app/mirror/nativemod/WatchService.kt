@@ -466,8 +466,10 @@ class WatchService : Service() {
       timeInMillis = now; if (get(java.util.Calendar.HOUR_OF_DAY) < 4) add(java.util.Calendar.DATE, -1)
       set(java.util.Calendar.HOUR_OF_DAY, 4); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
     }.timeInMillis
-    val waste = Usage.spans(this, day, now).filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
-    Cloud.publish(this, org.json.JSONObject().put("live", 1).put("device", "phone").put("kind", act.kind).put("label", act.label).put("score", 0).put("wasteToday", waste).put("at", now)
+    val today = Usage.spans(this, day, now)
+    val waste = today.filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
+    val study = today.filter { a.kind(it.pkg, null).kind == "study" }.sumOf { it.end - it.start } / 60_000
+    Cloud.publish(this, org.json.JSONObject().put("live", 1).put("device", "phone").put("kind", act.kind).put("label", act.label).put("score", 0).put("wasteToday", waste).put("studyToday", study).put("at", now)
       .apply { if (nudgedAt > 0) put("nudgedAt", nudgedAt); prefs(this@WatchService).getString("limitDay", null)?.let { put("limitDay", it) } })
   }
 }

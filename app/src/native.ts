@@ -46,6 +46,8 @@ interface Native {
   takePostureFine(): number;
   /** "This is study" rules made from nudge cards, as JSON {package: "study"}, once. */
   takeRules(): string;
+  /** Your other devices' live notes as JSON (empty list when not signed in). */
+  liveNotes(): Promise<string>;
   /** What nudges may mention: your daily limit, today's doom-scrolling (all devices) and last night's sleep. */
   setNudgeFacts(json: string): void;
   /** Whether Android lets Mirror keep running (no battery optimisation), and the screen to allow it. */

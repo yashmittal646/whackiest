@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import Storage from "expo-sqlite/kv-store";
 import { PermissionsAndroid, Platform } from "react-native";
-import { NUDGE_LINES, phoneActivity, type AppRules, addFace, dayKey, newTrack, toPacket, type FaceState, type Span, type Track, CloudError, touchDevice, toB64, estimateSleep, APPS, PHONE, kindMinutes, dayStart, session, typical, unsteady, usable, type Pose, lastNight, sleepByDay, spec, fresh, keepFuller, phonePackets, phoneWindow, trackPhone, upload, type CloudConfig, type DevicePacket, type Sleep, type Unlocked } from "@mirror/shared";
+import { allToday, validLive, type Live, NUDGE_LINES, phoneActivity, type AppRules, addFace, dayKey, newTrack, toPacket, type FaceState, type Span, type Track, CloudError, touchDevice, toB64, estimateSleep, APPS, PHONE, kindMinutes, dayStart, session, typical, unsteady, usable, type Pose, lastNight, sleepByDay, spec, fresh, keepFuller, phonePackets, phoneWindow, trackPhone, upload, type CloudConfig, type DevicePacket, type Sleep, type Unlocked } from "@mirror/shared";
 import { Native } from "./native";
 import config from "./config.gen.json";
 
@@ -148,7 +148,7 @@ async function enrich(days: DevicePacket[], spans: Span[], from: number, now: nu
 }
 
 /** Recounts the last three days from Android's usage log. App names are dropped here. */
-export async function measure(): Promise<{ days: DevicePacket[]; sleep: Record<string, Sleep>; problem: string; kinds: { study: number; waste: number } | null }> {
+export async function measure(): Promise<{ days: DevicePacket[]; sleep: Record<string, Sleep>; problem: string; kinds: { study: number; waste: number; all?: boolean } | null }> {
   const stored = await loadDays(), now = Date.now(), { sleep, problem } = await readSleep(now);
   const join = (days: DevicePacket[]) => days.map((d) => ({ ...d, sleepMin: sleep[d.date]?.min ?? null }));
   if (!Native.hasUsageAccess()) return { days: join(stored), sleep, problem, kinds: null };
@@ -157,7 +157,15 @@ export async function measure(): Promise<{ days: DevicePacket[]; sleep: Record<s
   const spans = await Native.usage(from, now), track = trackPhone(spans, from, now, rules);
   const days = join(keepFuller(stored, await enrich(phonePackets(track, now), spans, from, now), now));
   await Storage.setItemAsync("days", JSON.stringify(days));
-  return { days, sleep, problem, kinds: kindMinutes(spans, dayStart(now), now, rules) };
+  return { days, sleep, problem, kinds: await everywhere(kindMinutes(spans, dayStart(now), now, rules), now) };
+}
+
+/** Today's study and time-wasting on this phone plus what your laptop and computer reported (their live notes). */
+async function everywhere(mine: { study: number; waste: number }, now: number): Promise<{ study: number; waste: number; all: boolean }> {
+  let notes: Live[] = [];
+  try { notes = (JSON.parse(await Native.liveNotes()) as unknown[]).map(validLive).filter((l): l is Live => !!l); } catch { /* offline: this phone only */ }
+  const day = dayKey(now), study = allToday("phone", notes, mine.study, day, "studyToday"), waste = allToday("phone", notes, mine.waste, day, "wasteToday");
+  return { study, waste, all: study !== mine.study || waste !== mine.waste };
 }
 
 /** Uploads changed days and returns the account with its current session. */

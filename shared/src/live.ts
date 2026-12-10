@@ -20,6 +20,10 @@ export interface Live {
   nudgedAt?: number;
   /** The day this device said your daily limit was reached, so others don't say it again. */
   limitDay?: string;
+  /** Minutes studying today on this device, so each app can show your study across all devices. */
+  studyToday?: number;
+  /** When this device's camera last saw you at the desk (a time, nothing else), so the other laptop app keeps counting study while you read. */
+  seenAt?: number;
   at: number;
 }
 
@@ -34,7 +38,7 @@ export function validLive(x: unknown): Live | null {
   const l = x as Live;
   if (!l || l.live !== 1 || !PLACES.includes(l.device) || !["study", "waste", "news", "other", "away"].includes(l.kind)) return null;
   if (typeof l.label !== "string" || l.label.length > 80 || !Number.isFinite(l.score) || !Number.isFinite(l.at) || !Number.isFinite(l.wasteToday)) return null;
-  return { live: 1, device: l.device, kind: l.kind, label: l.label, score: Math.max(0, Math.min(100, Math.round(l.score))), wasteToday: Math.max(0, Math.round(l.wasteToday)), at: l.at, ...(l.posture === 1 ? { posture: 1 as const } : {}), ...(Number.isFinite(l.nudgedAt) ? { nudgedAt: l.nudgedAt } : {}), ...(typeof l.limitDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.limitDay) ? { limitDay: l.limitDay } : {}) };
+  return { live: 1, device: l.device, kind: l.kind, label: l.label, score: Math.max(0, Math.min(100, Math.round(l.score))), wasteToday: Math.max(0, Math.round(l.wasteToday)), at: l.at, ...(l.posture === 1 ? { posture: 1 as const } : {}), ...(Number.isFinite(l.nudgedAt) ? { nudgedAt: l.nudgedAt } : {}), ...(typeof l.limitDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.limitDay) ? { limitDay: l.limitDay } : {}), ...(Number.isFinite(l.studyToday) ? { studyToday: Math.max(0, Math.round(l.studyToday!)) } : {}), ...(Number.isFinite(l.seenAt) ? { seenAt: l.seenAt } : {}) };
 }
 
 /** Another device nudged you in the last 2 minutes: this one holds back. */
@@ -44,9 +48,20 @@ export const nudgedElsewhere = (me: Place, all: Live[], now: number): boolean =>
  * Your time-wasting today on every device (this one's own count, others from their live notes) has just reached
  * your limit, and no device has said so today. Returns the words, or null.
  */
+/** This device's minutes plus what your other devices reported for the same day. */
+export function allToday(me: Place, all: Live[], mine: number, day: string, field: "wasteToday" | "studyToday"): number {
+  return Math.round(mine + all.filter((l) => l.device !== me && dayKey(l.at) === day).reduce((a, l) => a + (l[field] ?? 0), 0));
+}
+/**
+ * Reading, or writing on paper, means no typing: a study window still counts while a camera saw you at the desk this
+ * recently. Camera checks run every minute and notes are republished every 2, hence 4 minutes.
+ */
+export const SEEN_MS = 4 * 60000;
+/** The latest time a camera on this laptop saw you: yours, or the other laptop app's (the phone's camera doesn't count). */
+export const deskSeen = (me: Place, all: Live[], mine: number): number => Math.max(mine, ...all.filter((l) => l.device !== me && l.device !== "phone").map((l) => l.seenAt ?? 0));
 export function limitReached(me: Place, all: Live[], mine: number, limit: number, day: string, toldDay: string | undefined): { title: string; text: string; total: number } | null {
   if (toldDay === day || all.some((l) => l.device !== me && l.limitDay === day)) return null;
-  const total = Math.round(mine + all.filter((l) => l.device !== me && dayKey(l.at) === day).reduce((a, l) => a + l.wasteToday, 0));
+  const total = allToday(me, all, mine, day, "wasteToday");
   if (total < limit) return null;
   const h = (m: number) => (m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`);
   return { title: "Daily limit reached", text: `${h(total)} on time-wasters today across your devices: that's your daily limit of ${h(limit)}. Anything more is over it.`, total };

@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
@@ -100,11 +100,13 @@ function see(look: Look): void {
   const exe = look.exe.toLowerCase();
   if (exe && (look.idle < IDLE_SEC || look.sound) && !act.covered) { const e = programs.get(exe) ?? { secs: 0, title: "" }; e.secs++; programs.set(exe, e); }
   // Study has to be done, not just open: no keyboard or mouse for 90 seconds stops it counting (videos excepted).
-  if (act.kind === "study" && look.idle >= STUDY_IDLE_SEC && !/YouTube|lecture file|study video/.test(act.label)) act = { category: "neutral", kind: "other", label: "Study window open, but no activity" };
+  // Reading, or writing on paper: no typing, but a camera on this laptop saw you at the desk a moment ago.
+  const reading = act.kind === "study" && Date.now() - deskSeen("desktop", others, saved.posture?.last?.present ? saved.posture.last.at : 0) < SEEN_MS;
+  if (act.kind === "study" && look.idle >= STUDY_IDLE_SEC && !reading && !/YouTube|lecture file|study video/.test(act.label)) act = { category: "neutral", kind: "other", label: "Study window open, but no activity" };
   // Watching a film or a lecture means not touching anything: sound in the last 30 seconds counts as being here.
   if (look.sound) lastSound = Date.now();
   const listening = Date.now() - lastSound < 30000 && (act.kind === "waste" || act.kind === "study");
-  const present = (look.idle < IDLE_SEC || listening) && !!look.exe && look.exe.toLowerCase() !== "lockapp.exe";
+  const present = (look.idle < IDLE_SEC || listening || reading) && !!look.exe && look.exe.toLowerCase() !== "lockapp.exe";
   now = { look, act };
   minute.seconds++;
   if (present && !act.covered) {
@@ -192,7 +194,7 @@ async function tellOthers(act: Activity | null): Promise<void> {
   wasActive = !!act;
   if (sig !== lastLive.sig || t - lastLive.at >= LIVE_HEARTBEAT_MS) {
     lastLive = { sig, at: t };
-    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), at: t, ...(saved.posture?.bases.length ? { posture: 1 as const } : {}), ...(liveNudgedAt ? { nudgedAt: liveNudgedAt } : {}), ...(saved.limitDay ? { limitDay: saved.limitDay } : {}) }));
+    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), studyToday: Math.round(saved.kinds[dayKey(t)]?.study ?? 0), at: t, ...(saved.posture?.last?.present ? { seenAt: saved.posture.last.at } : {}), ...(saved.posture?.bases.length ? { posture: 1 as const } : {}), ...(liveNudgedAt ? { nudgedAt: liveNudgedAt } : {}), ...(saved.limitDay ? { limitDay: saved.limitDay } : {}) }));
   }
   others = (await online((u) => readLive(CONFIG, u))) ?? others;
   push();
@@ -430,7 +432,7 @@ function push(): void {
   const state = {
     score: saved.track.score, parts: saved.track.parts,
     doing: now?.act.label ?? "", kind: now?.act.kind ?? "other", covered: !!now?.act.covered, away: !now || now.look.idle >= IDLE_SEC,
-    today: { screen: day?.screenMin ?? 0, doom: day?.doomMin ?? 0, study: Math.round(k?.study ?? 0), waste: Math.round(k?.waste ?? 0) },
+    today: { screen: day?.screenMin ?? 0, doom: day?.doomMin ?? 0, study: Math.round(k?.study ?? 0), waste: Math.round(k?.waste ?? 0), studyAll: allToday("desktop", others, k?.study ?? 0, dayKey(Date.now()), "studyToday") },
     paused: Date.now() < saved.track.intentUntil, settings: saved.settings,
     account: a ? { email: a.session.email, lastSync: saved.lastSync, error: saved.syncError } : null,
     others: liveLines("desktop", others, Date.now()),

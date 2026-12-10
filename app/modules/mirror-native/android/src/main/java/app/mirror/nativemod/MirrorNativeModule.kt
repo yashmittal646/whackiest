@@ -92,6 +92,8 @@ class MirrorNativeModule : Module() {
     Function("setCloud") { json: String -> if (Build.VERSION.SDK_INT >= 26) Cloud.set(context, json) }
     Function("clearCloud") { Cloud.clear(context) }
     Function("cloudSession") { Cloud.session(context) }
+    // Your other devices' live notes (decrypted), as a JSON list; empty when not signed in. Network, so not on the UI thread.
+    AsyncFunction("liveNotes") { if (Build.VERSION.SDK_INT >= 26 && Cloud.linked(context)) org.json.JSONArray(Cloud.read(context)).toString() else "[]" }
     Function("nudgeLog") { WatchService.nudgeLog(context) }
     Function("cameraEvery") { WatchService.cameraEvery(context) }
     Function("setCameraEvery") { min: Int -> WatchService.prefs(context).edit().putInt("cameraEvery", min).apply() }
