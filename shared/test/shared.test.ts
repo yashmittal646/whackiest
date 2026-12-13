@@ -33,9 +33,10 @@ test("packet round trip via QR text and file", () => {
 });
 
 test("hostile packets rejected", () => {
-  const bad: object[] = [{ ...good, extra: 1 }, { ...good, v: 2 }, { ...good, sleepMin: 400 }, { ...good, device: "phone", sleepMin: 9999 }, { ...good, screenMin: -1 }, { ...good, screenMin: 1e9 }, { ...good, doomMin: 5 }, { ...good, date: "2026-02-30" }, { ...good, hourlyDoom: [1] }, { ...good, demo: "no" }, { ...good, lateDoomMin: 50 }, { ...good, blinkPerMin: "<b>" }];
+  const bad: object[] = [{ ...good, v: 2 }, { ...good, sleepMin: 400 }, { ...good, device: "phone", sleepMin: 9999 }, { ...good, screenMin: -1 }, { ...good, screenMin: 1e9 }, { ...good, doomMin: 5 }, { ...good, date: "2026-02-30" }, { ...good, hourlyDoom: [1] }, { ...good, demo: "no" }, { ...good, lateDoomMin: 50 }, { ...good, blinkPerMin: "<b>" }];
   for (const b of bad) assert.equal(parsePacket(JSON.stringify(b)).ok, false, JSON.stringify(b));
   for (const s of ["", "null", "[]", "https://evil.example", "x".repeat(9999)]) assert.equal(parsePacket(s).ok, false);
+  assert.deepEqual(parsePacket(JSON.stringify({ ...good, extra: 1 })), { ok: true, packet: good }, "a newer Mirror's extra field is dropped");
 });
 
 test("regression matches a reference value", () => {

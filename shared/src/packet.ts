@@ -69,14 +69,14 @@ export type ParseResult = { ok: true; packet: DevicePacket } | { ok: false; erro
 
 const int = (x: unknown, max: number): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= max;
 
-/** Anything scanned or opened is untrusted: check every field and reject unknown ones. */
+/** Anything scanned or opened is untrusted: check every field. Unknown fields (from a newer Mirror) are dropped, not trusted. */
 export function validatePacket(x: unknown): ParseResult {
   const bad = (error: string): ParseResult => ({ ok: false, error });
   if (typeof x !== "object" || x === null || Array.isArray(x)) return bad("Not a Mirror packet");
-  const p = x as Record<string, unknown>;
+  const known = [...KEYS, ...OPTIONAL] as readonly string[];
+  const p = Object.fromEntries(Object.entries(x).filter(([k]) => known.includes(k)));
   if (p.v !== 1 || (p.device !== "laptop" && p.device !== "phone")) return bad("Unsupported packet version or device");
-  const keys = Object.keys(p);
-  if (!KEYS.every((k) => Object.hasOwn(p, k)) || !keys.every((k) => (KEYS as readonly string[]).includes(k) || (OPTIONAL as readonly string[]).includes(k))) return bad("Unexpected or missing fields");
+  if (!KEYS.every((k) => Object.hasOwn(p, k))) return bad("Missing fields");
   const optional = badOptional(p);
   if (optional) return bad(optional);
   if (typeof p.date !== "string" || !/^20\d\d-\d\d-\d\d$/.test(p.date)) return bad("Bad date");
@@ -92,7 +92,7 @@ export function validatePacket(x: unknown): ParseResult {
   if (p.sleepMin !== null && (p.device !== "phone" || !int(p.sleepMin, 1440))) return bad("Bad sleepMin");
   // 120 allows the repeated hour when clocks go back.
   if (!Array.isArray(p.hourlyDoom) || p.hourlyDoom.length !== 24 || !p.hourlyDoom.every((m) => int(m, 120))) return bad("Bad hourlyDoom");
-  const q = x as DevicePacket;
+  const q = p as unknown as DevicePacket;
   if (q.hourlyDoom.reduce((a, b) => a + b, 0) !== q.doomMin) return bad("Hourly totals do not add up");
   if (q.doomMin > q.screenMin || q.lateNightMin > q.screenMin || q.lateDoomMin > q.doomMin || q.lateDoomMin > q.lateNightMin) return bad("Totals are inconsistent");
   return { ok: true, packet: q };

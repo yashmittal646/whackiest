@@ -1,0 +1,390 @@
+{
+ "note": "Times are local (India, UTC+5:30); OffStudy.kt must give the same result. Regenerate from shared/test/offstudy.test.ts cases.",
+ "cases": [
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop"
+     },
+     "gaps": [],
+     "at": 1797272940000
+    }
+   ],
+   "breaks": [],
+   "now": 1797226200000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop"
+    },
+    "running": true,
+    "paused": null,
+    "endAt": null,
+    "why": null,
+    "min": 60,
+    "askAt": 1797228000000
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop"
+     },
+     "gaps": [
+      [
+       1797224400000,
+       null,
+       "waste"
+      ]
+     ],
+     "at": 1797272940000
+    }
+   ],
+   "breaks": [],
+   "now": 1797225000000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop"
+    },
+    "running": true,
+    "paused": "waste",
+    "endAt": null,
+    "why": null,
+    "min": 30,
+    "askAt": 1797228000000
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop"
+     },
+     "gaps": [
+      [
+       1797224400000,
+       1797225900000,
+       "other"
+      ]
+     ],
+     "at": 1797272940000
+    }
+   ],
+   "breaks": [],
+   "now": 1797228000000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop"
+    },
+    "running": false,
+    "paused": null,
+    "endAt": 1797224400000,
+    "why": "paused",
+    "min": 30,
+    "askAt": null
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop"
+     },
+     "gaps": [
+      [
+       1797223200000,
+       1797223800000,
+       "waste"
+      ]
+     ],
+     "at": 1797272940000
+    },
+    {
+     "d": "phone",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop"
+     },
+     "gaps": [
+      [
+       1797223500000,
+       1797224100000,
+       "measured"
+      ]
+     ],
+     "at": 1797272940000
+    }
+   ],
+   "breaks": [
+    [
+     1797223800000,
+     1797224400000
+    ]
+   ],
+   "now": 1797226200000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop"
+    },
+    "running": true,
+    "paused": null,
+    "endAt": null,
+    "why": null,
+    "min": 40,
+    "askAt": 1797228000000
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop"
+     },
+     "gaps": [],
+     "at": 1797272940000
+    }
+   ],
+   "breaks": [],
+   "now": 1797233400000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop"
+    },
+    "running": false,
+    "paused": null,
+    "endAt": 1797228000000,
+    "why": "unanswered",
+    "min": 90,
+    "askAt": null
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop",
+      "okAt": 1797228300000
+     },
+     "gaps": [],
+     "at": 1797272940000
+    }
+   ],
+   "breaks": [],
+   "now": 1797229800000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop",
+     "okAt": 1797228300000
+    },
+    "running": true,
+    "paused": null,
+    "endAt": null,
+    "why": null,
+    "min": 120,
+    "askAt": 1797231900000
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop",
+      "auto": true
+     },
+     "gaps": [
+      [
+       1797225600000,
+       null,
+       "away"
+      ]
+     ],
+     "at": 1797272940000
+    }
+   ],
+   "breaks": [],
+   "now": 1797226200000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop",
+     "auto": true
+    },
+    "running": false,
+    "paused": null,
+    "endAt": 1797225600000,
+    "why": "camera",
+    "min": 50,
+    "askAt": null
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop",
+      "auto": true
+     },
+     "gaps": [],
+     "at": 1797226200000
+    },
+    {
+     "d": "phone",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop",
+      "auto": true
+     },
+     "gaps": [],
+     "at": 1797229800000
+    }
+   ],
+   "breaks": [],
+   "now": 1797229800000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop",
+     "auto": true
+    },
+    "running": false,
+    "paused": null,
+    "endAt": 1797226200000,
+    "why": "camera",
+    "min": 60,
+    "askAt": null
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797285600000,
+      "by": "phone",
+      "okAt": 1797286500000
+     },
+     "gaps": [],
+     "at": 1797291000000
+    }
+   ],
+   "breaks": [],
+   "now": 1797291000000,
+   "expect": {
+    "s": {
+     "since": 1797285600000,
+     "by": "phone",
+     "okAt": 1797286500000
+    },
+    "running": false,
+    "paused": null,
+    "endAt": 1797287400000,
+    "why": "day",
+    "min": 30,
+    "askAt": null
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "phone",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop"
+     },
+     "gaps": [
+      [
+       1797222900000,
+       null,
+       "waste"
+      ]
+     ],
+     "at": 1797222900000
+    },
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop"
+     },
+     "gaps": [],
+     "at": 1797224400000
+    }
+   ],
+   "breaks": [],
+   "now": 1797224400000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop"
+    },
+    "running": true,
+    "paused": null,
+    "endAt": null,
+    "why": null,
+    "min": 20,
+    "askAt": 1797228000000
+   }
+  },
+  {
+   "notes": [
+    {
+     "d": "desktop",
+     "s": {
+      "since": 1797222600000,
+      "by": "desktop",
+      "endedAt": 1797222600000
+     },
+     "gaps": [],
+     "at": 1797272940000
+    },
+    {
+     "d": "phone",
+     "s": {
+      "since": 1797219000000,
+      "by": "phone"
+     },
+     "gaps": [],
+     "at": 1797272940000
+    }
+   ],
+   "breaks": [],
+   "now": 1797229800000,
+   "expect": {
+    "s": {
+     "since": 1797222600000,
+     "by": "desktop",
+     "endedAt": 1797222600000
+    },
+    "running": false,
+    "paused": null,
+    "endAt": 1797222600000,
+    "why": "stopped",
+    "min": 0,
+    "askAt": null
+   }
+  }
+ ]
+}

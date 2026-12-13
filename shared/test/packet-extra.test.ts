@@ -14,7 +14,8 @@ test("new fields are checked", () => {
   assert.equal(validatePacket({ ...ok, wasteKinds: { shortVideo: 1 } }).ok, false);
   assert.equal(validatePacket({ ...ok, face: { ...ok.face, drowsy: 11 } }).ok, false);
   assert.equal(validatePacket({ ...ok, lastUse: 2000 }).ok, false);
-  assert.equal(validatePacket({ ...ok, somethingElse: 1 }).ok, false, "unknown fields are still refused");
+  const newer = validatePacket({ ...ok, somethingElse: 1 });
+  assert.ok(newer.ok && !("somethingElse" in newer.packet), "a newer Mirror's extra fields are dropped, not refused");
 });
 test("a day records study and waste minutes by kind, nudges, and face results", () => {
   const t0 = new Date(2026, 10, 20, 10, 0).getTime();
