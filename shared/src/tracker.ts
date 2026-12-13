@@ -3,6 +3,8 @@ import { doomScore, isLateNight, scoreParts, spec, type Category, type ScoreInpu
 import { dayKey } from "./time.ts";
 
 export interface Day { screenMin: number; doomMin: number; lateNightMin: number; lateDoomMin: number; hourlyDoom: number[]; switches: number; nudges: number; slouchMin?: number; presenceMin?: number; breaks?: number; blinkSum?: number; blinkChecks?: number; faceChecks?: number; focusSum?: number; drowsyChecks?: number; restlessChecks?: number; smileChecks?: number; frownChecks?: number; exprChecks?: number; studyMin?: number; wasteMin?: number; wasteKinds?: WasteKinds; nudgeBack?: number; postureNudges?: number;
+  /** Off-screen study credited on this device (also inside studyMin). Never in packets: older copies reject unknown fields. */
+  offMin?: number;
   /** On this device only (never in packets): study and time-waste minutes, and sure posture checks and slouches, by clock hour. */
   hourlyStudy?: number[]; hourlyWaste?: number[]; sureHours?: number[]; slouchHours?: number[] }
 export interface Track {
@@ -30,6 +32,9 @@ const KEEP_DAYS = 60;
 export const hours24 = () => new Array<number>(24).fill(0);
 export const newDay = (): Day => ({ screenMin: 0, doomMin: 0, lateNightMin: 0, lateDoomMin: 0, hourlyDoom: new Array<number>(24).fill(0), switches: 0, nudges: 0 });
 export const newTrack = (): Track => ({ days: {}, recentSwitches: [], feedMin: 0, aboveMin: 0, lastNudge: 0, intentUntil: 0, score: 0, parts: null });
+
+/** Off-screen study (timer, added afterwards, or confirmed): counts as study, and is kept apart as offMin. */
+export const addOff = (d: Day, min: number): Day => ({ ...d, studyMin: Math.min(1440, (d.studyMin ?? 0) + min), offMin: (d.offMin ?? 0) + min });
 
 /**
  * "This is study": the last `min` minutes counted as time-wasting move to study, so a mistake costs nothing.

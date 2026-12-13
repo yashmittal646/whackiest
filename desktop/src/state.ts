@@ -10,7 +10,9 @@ export interface State {
   band: { study: number[]; waste: number[] };
   wasters: { label: string; min: number }[];
   nudges: { shown: number; back: number };
-  settings: { alerts: boolean; chromeCovered: boolean; atLogin: boolean; mini?: boolean; blunt?: boolean; voice?: string; limit?: number; setupSeen?: boolean };
+  /** Studying off-screen: the session to show (null: none), and minutes credited today and yesterday on this computer. */
+  off: { st: { running: boolean; min: number; words: string; auto: boolean } | null; today: number; yesterday: number };
+  settings: { alerts: boolean; chromeCovered: boolean; atLogin: boolean; mini?: boolean; blunt?: boolean; voice?: string; limit?: number; setupSeen?: boolean; offCam?: string };
   account: { email: string; lastSync: number; error: string } | null;
   others: string[];
   week: { all: boolean; days: number; wastePerDay: number; studyPerDay: number; screenPerDay: number; best?: { date: string; m: number }; worst?: { date: string; m: number }; under: number;

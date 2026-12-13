@@ -106,3 +106,29 @@ export function validOff(x: unknown): OffNote | null {
   const gaps = o.gaps.slice(-OFF.maxGaps).filter((g): g is Gap => Array.isArray(g) && num(g[0]) && (g[1] === null || num(g[1])) && WHYS.includes(g[2]));
   return { d: o.d, s: { since: o.s.since, by: o.s.by, ...(o.s.auto === true ? { auto: true as const } : {}), ...(o.s.endedAt !== undefined ? { endedAt: o.s.endedAt } : {}), ...(o.s.okAt !== undefined ? { okAt: o.s.okAt } : {}) }, gaps, at: o.at };
 }
+
+/**
+ * This device's pauses, every second or minute while a session runs. `kind` is what's in front (null: nobody
+ * using this device). A time-waster pauses at once, study on screen counts as measured study, anything else
+ * pauses once it has lasted 2 minutes (`otherSince` is when it began). "away" (the camera) is set separately.
+ */
+export function offTrack(gaps: Gap[], kind: "study" | "waste" | "other" | null, now: number, otherSince: number): Gap[] {
+  let g = gaps;
+  for (const [k, why] of [["waste", "waste"], ["study", "measured"], ["other", "other"]] as const) if (kind !== k) g = closeGap(g, now, why);
+  if (kind === "waste") g = addGap(g, now, "waste");
+  if (kind === "study") g = addGap(g, now, "measured");
+  if (kind === "other" && now - otherSince >= OFF.otherMs) g = addGap(g, otherSince, "other");
+  return g;
+}
+/** Minutes to credit on this device: the session it started has ended, and others' late pauses have had 10 minutes to arrive. Null: nothing (yet). */
+export function offCredit(st: OffState | null, me: Place, now: number, done: number[]): { since: number; min: number } | null {
+  if (!st || st.running || st.s.by !== me || st.endAt === null || now < st.endAt + OFF.creditMs || done.includes(st.s.since)) return null;
+  return { since: st.s.since, min: st.min };
+}
+/** Words for the timer: "Paused: a time-waster on your phone". */
+export function offWords(st: OffState, notes: OffNote[]): string {
+  if (!st.running) return st.why === "paused" ? "Ended: paused 20 minutes" : st.why === "unanswered" ? "Ended: no answer to \"Still studying?\"" : st.why === "camera" ? "Ended: you left the desk" : st.why === "day" ? "Ended at 04:00" : "Stopped";
+  if (!st.paused) return "Counting";
+  const where = (w: GapWhy) => { const d = notes.find((n) => n.s.since === st.s.since && n.gaps.some((g) => g[1] === null && g[2] === w))?.d; return d === "phone" ? " on your phone" : d ? " on your laptop" : ""; };
+  return st.paused === "break" ? "Paused: on a break" : st.paused === "waste" ? `Paused: a time-waster${where("waste")}` : st.paused === "measured" ? `Studying on screen${where("measured")}: counted as screen study` : st.paused === "away" ? "Paused: the camera doesn't see you" : `Paused: using another app${where("other")}`;
+}

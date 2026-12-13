@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { asBreak, type Voice, VOICES, VISIT_GAP_MS, breakLeft, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, goalStreak, worstBest, hourAverages, change, shiftDay, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { offState, mergeSession, offTrack, offCredit, offWords, addGap, closeGap, closeGaps, addOff, canAdd, dayStart, LIVE_FRESH_MS, type OffSession, type OffNote, type Gap, asBreak, type Voice, VOICES, VISIT_GAP_MS, breakLeft, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, goalStreak, worstBest, hourAverages, change, shiftDay, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
@@ -21,7 +21,7 @@ interface Saved {
   track: Track;
   /** Minutes studying and on time-wasters per day. Kinds only, never what the window was. */
   kinds: Record<string, { study: number; waste: number }>;
-  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean; mini?: boolean; blunt?: boolean; voice?: Voice; limit?: number; setupSeen?: boolean };
+  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean; mini?: boolean; blunt?: boolean; voice?: Voice; limit?: number; setupSeen?: boolean; offCam?: "ask" | "start" | "off" };
   /** The account, encrypted with Windows' own per-user protection (DPAPI). */
   account: string | null;
   sent: Record<string, string>;
@@ -46,6 +46,11 @@ interface Saved {
   posture?: { bases: Pose[]; follow?: Follow | null; last?: (Reading & { at: number }) | null; error?: string; nudgedAt?: number; unheeded?: number; muteUntil?: number; log?: PostureNudge[]; coach?: Coach; nudgePose?: Pose };
   /** The day Mirror said your daily limit was reached (once a day, on one device). */
   limitDay?: string;
+  /**
+   * Studying off-screen: the session on all your devices, this computer's own pauses, sessions already credited,
+   * and the camera's record (auto-starts kept and rejected, "Not study" today, when it last asked).
+   */
+  off?: { s: OffSession | null; gaps: Gap[]; credited: number[]; asked?: number; told?: number; seen?: boolean; absent?: number; hits?: [number, number]; no?: [string, number]; lastAsk?: number; from?: number };
 }
 const fresh_ = (): Saved => ({ track: newTrack(), kinds: {}, settings: { chromeCovered: true, alerts: true, widget: null, atLogin: false }, account: null, sent: {}, lastSync: 0, syncError: "" });
 let saved = fresh_();
@@ -139,6 +144,7 @@ function see(look: Look): void {
   if (cardScroll && cardWin && !cardWin.isDestroyed() && !cardWin.isFocused() && act.kind !== "waste") { cardWin.destroy(); cardWin = null; }
   if (pending && Date.now() >= pending.at) { const p = pending; pending = null; void switchAlert(p); }
   if (present) { game(look, act); noteRun(resting() ? asBreak(act) : act); }
+  offSecond(present && !act.covered ? (act.kind === "study" || act.kind === "waste" ? act.kind : "other") : null);
   if (minute.seconds >= 60) tick();
   postureCheck();
   push();
@@ -176,6 +182,7 @@ function tick(): void {
   void save();
   // The minute is judged as a whole, so only nudge if a time-waster is still in front (not the study you just switched to).
   if (nudge && now && now.act.kind === "waste" && !okay.has(now.act.label) && !hush()) { const m = message(now.act, crossContext("desktop", others, Date.now())); card(m.title, m.text); saved.lineStats = noteLine(saved.lineStats ?? {}, m.id, false); lastLine = m.id; }
+  offMinute();
   void tellOthers(m.active >= 30 && now && !now.act.covered ? (resting() ? asBreak(now.act) : now.act) : null);
   limitCheck();
   // A new day (04:00): send the finished one straight away.
@@ -210,10 +217,11 @@ async function tellOthers(act: Activity | null): Promise<void> {
   wasActive = !!act;
   if (sig !== lastLive.sig || t - lastLive.at >= LIVE_HEARTBEAT_MS) {
     lastLive = { sig, at: t };
-    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), studyToday: Math.round(saved.kinds[dayKey(t)]?.study ?? 0), at: t, ...(saved.posture?.last?.present ? { seenAt: saved.posture.last.at } : {}), ...(saved.posture?.bases.length ? { posture: 1 as const } : {}), ...(liveNudgedAt ? { nudgedAt: liveNudgedAt } : {}), ...(saved.limitDay ? { limitDay: saved.limitDay } : {}), ...(saved.breaks?.length ? { breaks: saved.breaks } : {}) }));
+    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), studyToday: Math.round(saved.kinds[dayKey(t)]?.study ?? 0), at: t, ...(saved.posture?.last?.present ? { seenAt: saved.posture.last.at } : {}), ...(saved.posture?.bases.length ? { posture: 1 as const } : {}), ...(liveNudgedAt ? { nudgedAt: liveNudgedAt } : {}), ...(saved.limitDay ? { limitDay: saved.limitDay } : {}), ...(saved.breaks?.length ? { breaks: saved.breaks } : {}), ...(saved.off?.s && t - (saved.off.s.endedAt ?? t) < 3600000 ? { offStudy: { d: "desktop" as const, s: saved.off.s, gaps: saved.off.gaps, at: t } } : {}) }));
   }
   others = (await online((u) => readLive(CONFIG, u))) ?? others;
   saved.breaks = mergeBreaks(saved.breaks ?? [], others.flatMap((l) => l.breaks ?? []), Date.now());
+  offLearn();
   push();
 }
 
@@ -382,6 +390,7 @@ function card(title: string, text: string, buttons?: { label: string; action: st
     if (action === "posture-fine" && saved.posture?.nudgePose) { saved.posture = { ...saved.posture, bases: [...saved.posture.bases, saved.posture.nudgePose].slice(-5), nudgePose: undefined, coach: undefined, follow: null }; void save(); push(); }
     if (action === "posture-page") { showMain(); void mainWin?.webContents.executeJavaScript('location.hash = "#posture"'); }
     if (action === "study") thisIsStudy(target);
+    if (action.startsWith("off-")) offCard(action);
     if (action === "purpose") { saved.track.intentUntil = Date.now() + intentMinutes(!!now?.act.streaming) * 60000; if (now?.act.label) okay.add(now.act.label); void save(); }
   };
 }
@@ -401,6 +410,120 @@ function thisIsStudy(window: number): void {
   const k = saved.kinds[key];
   if (min && k) { const m = Math.min(min, k.waste); k.waste -= m; k.study += m; }
   void save(); push();
+}
+
+// ---- Studying off-screen (shared/src/offstudy.ts): one session on all your devices, paused by what's in front ----
+let offOther = 0, evidence = 0;
+const offSaved = () => (saved.off ??= { s: null, gaps: [], credited: [] });
+const offNotes = (): OffNote[] => [...(saved.off?.s ? [{ d: "desktop" as const, s: saved.off.s, gaps: saved.off.gaps, at: Date.now() }] : []), ...others.flatMap((l) => (l.offStudy && l.device !== "desktop" ? [l.offStudy] : []))];
+const offNow = () => offState(offNotes(), saved.breaks ?? [], Date.now());
+function offStart(since: number, auto = false): void {
+  Object.assign(offSaved(), { s: { since, by: "desktop", ...(auto ? { auto: true } : {}) }, gaps: [], seen: false, absent: 0, asked: 0 });
+  lastLive.at = 0; void save(); push();
+}
+function offEnd(at: number): void {
+  const o = saved.off;
+  if (!o?.s) return;
+  o.s = { ...o.s, endedAt: at }; o.gaps = closeGaps(o.gaps, at);
+  lastLive.at = 0; void save(); push();
+}
+/** Another device started, stopped or answered for the session: take the newest. */
+function offLearn(): void {
+  const m = others.reduce<OffSession | null>((a, l) => mergeSession(a, l.offStudy?.s ?? null), saved.off?.s ?? null);
+  if (!m) return;
+  const o = offSaved();
+  if (m.since !== o.s?.since) Object.assign(o, { gaps: [], seen: false, absent: 0, asked: 0 });
+  o.s = m;
+}
+/** Every second: what's in front here pauses the session (or counts as screen study). */
+function offSecond(kind: "study" | "waste" | "other" | null): void {
+  const o = saved.off;
+  if (!o?.s || !offNow()?.running) return;
+  offOther = kind === "other" ? offOther || Date.now() : 0;
+  const g = offTrack(o.gaps, kind, Date.now(), offOther);
+  if (JSON.stringify(g) !== JSON.stringify(o.gaps)) { o.gaps = g; lastLive.at = 0; }
+}
+/** Every minute: credit an ended session, ask "Still studying?", and say when a long pause ended it. */
+function offMinute(): void {
+  const o = saved.off, st = offNow(), t = Date.now();
+  if (!o || !st) return;
+  const c = offCredit(st, "desktop", t, o.credited);
+  if (c) {
+    const key = dayKey(c.since);
+    if (c.min > 0) { saved.track.days[key] = addOff(saved.track.days[key] ?? newDay(), c.min); (saved.kinds[key] ??= { study: 0, waste: 0 }).study += c.min; }
+    if (st.s.auto && c.min > 0) o.hits = [(o.hits?.[0] ?? 0) + 1, o.hits?.[1] ?? 0];
+    o.credited = [...o.credited, c.since].slice(-20);
+    void save();
+  }
+  if (st.s.by !== "desktop") return;
+  if (st.running && st.askAt && t >= st.askAt && o.asked !== st.askAt) {
+    o.asked = st.askAt;
+    card("Still studying?", `Your off-screen study timer has run ${st.min} minutes. Still at it? With no answer in 10 minutes it stops at this point.`, [{ label: "Still studying", action: "off-ok", main: true }, { label: "Stop", action: "off-stop" }], "timeup");
+  }
+  if (!st.running && st.why === "paused" && o.told !== st.s.since && t - st.endAt! < 30 * 60000) {
+    o.told = st.s.since;
+    new Notification({ title: "Back to studying?", body: `Your off-screen study stopped after a 20-minute pause (${st.min} min counted). Start it again in Mirror when you're back.`, silent: true }).show();
+  }
+}
+/** The camera's last 10 checks: at the desk or not. */
+const camSeen: boolean[] = [];
+function offCamera(present: boolean, t: number): void {
+  camSeen.push(present);
+  if (camSeen.length > 10) camSeen.shift();
+  const o = offSaved(), st = offNow();
+  if (st?.running) {
+    // You left the desk: two checks in a row with nobody, if the camera saw you during this session.
+    if (present) { o.seen = true; o.absent = 0; o.gaps = closeGap(o.gaps, t, "away"); }
+    else if (o.seen) { o.absent ||= t; if (camSeen.slice(-2).every((x) => !x)) o.gaps = addGap(o.gaps, o.absent, "away"); }
+    lastLive.at = 0;
+    return;
+  }
+  // At the desk (8 of the last 10 checks), not touching the laptop, the phone not in use: maybe studying on paper.
+  const idle = now?.look.idle ?? 0;
+  const phoneBusy = others.some((l) => l.device === "phone" && t - l.at < LIVE_FRESH_MS && l.kind !== "away");
+  if (!present || camSeen.length < 10 || camSeen.filter(Boolean).length < 8 || idle < 60 || phoneBusy) { evidence = 0; return; }
+  evidence ||= Math.max(t - idle * 1000, t - 10 * 60000);
+  const mode = saved.settings.offCam ?? "ask", today = dayKey(t), noes = o.no?.[0] === today ? o.no[1] : 0;
+  if (mode === "off" || hush() || t - (o.lastAsk ?? 0) < 3600000 || noes >= 2 || t - evidence < (mode === "start" ? 10 : 15) * 60000) return;
+  const min = Math.round((t - evidence) / 60000);
+  o.lastAsk = t; o.from = evidence; evidence = 0;
+  if (mode === "start") {
+    offStart(o.from, true);
+    card("Counting this as off-screen study", `You've been at the desk ${min} minutes without using the laptop or your phone, so Mirror started your off-screen study timer from then. It stops when you leave the desk. Not studying? Say so and it's removed.`, [{ label: "OK", action: "done", main: true }, { label: "Not study", action: "off-reject" }], "timeup");
+  } else card("Studying off-screen?", `You've been at the desk ${min} minutes without using the laptop or your phone. Count it as off-screen study? Mirror can't see devices it isn't on.`, [{ label: "Yes, count it", action: "off-yes", main: true }, { label: "Not study", action: "off-no" }], "timeup");
+}
+function offCard(action: string): void {
+  const o = offSaved(), t = Date.now();
+  if (action === "off-ok" && o.s) { o.s = { ...o.s, okAt: t }; lastLive.at = 0; }
+  if (action === "off-stop") offEnd(t);
+  if (action === "off-yes" && o.from) offStart(o.from);
+  if (action === "off-no") o.no = [dayKey(t), (o.no?.[0] === dayKey(t) ? o.no[1] : 0) + 1];
+  if (action === "off-reject" && o.s) {
+    offEnd(o.s.since);
+    const [kept, rejected] = [o.hits?.[0] ?? 0, (o.hits?.[1] ?? 0) + 1];
+    o.hits = [kept, rejected];
+    // Wrong too often: ask first again, and say why.
+    if (kept + rejected >= 5 && rejected / (kept + rejected) > 0.3 && saved.settings.offCam === "start") {
+      saved.settings.offCam = "ask";
+      new Notification({ title: "Mirror will ask first again", body: `${rejected} of the last ${kept + rejected} sessions it started weren't study, so it asks before counting from now on. You can change this on the Nudges page.`, silent: true }).show();
+    }
+  }
+  void save(); push();
+}
+/** "+ Add off-screen study" for today or yesterday: 15-minute steps, at most 12 hours a day. */
+function offAdd(yesterday: boolean, min: number): number {
+  const key = dayKey(yesterday ? dayStart(Date.now()) - 1 : Date.now()), d = saved.track.days[key] ?? newDay();
+  const add = canAdd(min, d.offMin ?? 0, d.screenMin, 0);
+  if (add <= 0) return 0;
+  saved.track.days[key] = addOff(d, add);
+  (saved.kinds[key] ??= { study: 0, waste: 0 }).study += add;
+  void save(); push();
+  return add;
+}
+function offShow() {
+  const st = offNow(), t = Date.now(), y = dayKey(dayStart(t) - 1);
+  const show = st && (st.running || t - (st.endAt ?? 0) < 30 * 60000) && st.endAt !== st.s.since;
+  return { st: show ? { running: st.running, min: st.min, words: offWords(st, offNotes()), auto: !!st.s.auto } : null, today: saved.track.days[dayKey(t)]?.offMin ?? 0, yesterday: saved.track.days[y]?.offMin ?? 0 };
 }
 
 // ---- Posture: a camera check every minute, judged with the same code as Chrome and the phone -------
@@ -425,6 +548,7 @@ function postureReading(r: Reading | null, error: string): void {
   p.error = error;
   if (!r) return;
   p.last = { ...r, at: t };
+  offCamera(r.present, t);
   saved.track = addReading(saved.track, t, r);
   // Not at once: a sure slouch starts follow-up checks every 30 seconds, and three confirmations earn a word.
   const step_ = postureStep(p.follow, r, t);
@@ -495,6 +619,7 @@ function push(): void {
     band: { study: day?.hourlyStudy ?? new Array<number>(24).fill(0), waste: day?.hourlyWaste ?? new Array<number>(24).fill(0) },
     wasters: [...wasters].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([label, secs]) => ({ label, min: Math.round(secs / 60) })).filter((x) => x.min >= 1),
     nudges: { shown: day?.nudges ?? 0, back: day?.nudgeBack ?? 0 },
+    off: offShow(),
     week: weekInfo(), programs: programList(), version: app.getVersion(), update: updateNote,
     posture: { bases: saved.posture?.bases ?? [], last: saved.posture?.last ?? null, error: saved.posture?.error ?? "", hits: saved.posture?.follow && Date.now() <= saved.posture.follow.until ? saved.posture.follow.hits : 0,
       today: day?.postureNudges ?? 0, sure: day?.sureHours ?? null, slouch: day?.slouchHours ?? null, log: (saved.posture?.log ?? []).slice(-5).reverse() },
@@ -535,6 +660,9 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
     case "chrome": s.chromeCovered = !!msg.on; break;
     case "login": s.atLogin = !!msg.on; app.setLoginItemSettings({ openAtLogin: s.atLogin, args: ["--hidden"] }); break;
     case "break": takeBreak(Number(msg.min) || 0); return;
+    case "off": if (msg.on) offStart(Date.now()); else offEnd(Date.now()); return;
+    case "off-add": return offAdd(msg.day === "yesterday", Number(msg.min) || 0);
+    case "offcam": if (["ask", "start", "off"].includes(String(msg.mode))) s.offCam = msg.mode as "ask"; break;
     case "pause": saved.track.intentUntil = Date.now() + spec.nudge.intentMin * 60000; break;
     case "open": showMain(); return;
     case "show-mini": mainWin?.hide(); widget?.showInactive(); return;

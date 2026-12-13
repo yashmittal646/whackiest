@@ -105,3 +105,20 @@ export function keepFuller(stored: DevicePacket[], recount: DevicePacket[], now:
   for (const p of recount) { const old = by.get(p.date); if (!old || p.date === dayKey(now) || p.screenMin >= old.screenMin) by.set(p.date, p); }
   return [...by.values()].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-60);
 }
+
+/**
+ * Stretches of 45+ minutes today (08:00-22:00, not asleep) with no app in use on the phone: the times Mirror
+ * may ask about ("Were you studying off-screen?"). It never counts them itself. Longest four, in time order.
+ */
+export function freeStretches(spans: Span[], now: number, sleep: { start: number; end: number } | null = null): { from: number; to: number }[] {
+  const d = new Date(dayStart(now));
+  const from = d.setHours(8, 0, 0, 0), to = Math.min(now, d.setHours(22, 0, 0, 0));
+  const busy: [number, number][] = [...spans.map((s): [number, number] => [s.start, s.end]), ...(sleep ? [[sleep.start, sleep.end] as [number, number]] : [])].filter(([a, b]) => b > from && a < to).sort((a, b) => a[0] - b[0]);
+  const out: { from: number; to: number }[] = [];
+  let at = from;
+  for (const [a, b] of [...busy, [to, to] as [number, number]]) {
+    if (a - at >= 45 * 60000) out.push({ from: at, to: a });
+    at = Math.max(at, b);
+  }
+  return out.sort((x, y) => y.to - y.from - (x.to - x.from)).slice(0, 4).sort((x, y) => x.from - y.from);
+}

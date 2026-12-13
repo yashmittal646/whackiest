@@ -92,3 +92,34 @@ test("the phone's copy agrees with these rules (shared vectors)", () => {
   assert.ok(v.cases.length >= 8);
   for (const c of v.cases) assert.deepEqual(offState(c.notes, c.breaks, c.now), c.expect);
 });
+
+test("phone-free stretches: 45+ minutes, 08:00-22:00, not asleep, longest four in time order", async () => {
+  const { freeStretches } = await import("@mirror/shared");
+  const sp = (a: number, b: number) => ({ pkg: "x", start: a, end: b });
+  const spans = [sp(at(9), at(9, 10)), sp(at(10), at(10, 5)), sp(at(11, 30), at(11, 40)), sp(at(14), at(14, 20)), sp(at(15, 5), at(15, 10))];
+  const r = freeStretches(spans, at(23), { start: at(2), end: at(9) });
+  assert.deepEqual(r, [{ from: at(9, 10), to: at(10) }, { from: at(10, 5), to: at(11, 30) }, { from: at(11, 40), to: at(14) }, { from: at(15, 10), to: at(22) }],
+    "five stretches qualify; 14:20-15:05 (45 min) is the shortest and drops");
+  assert.deepEqual(freeStretches([sp(at(8, 40), at(21, 50))], at(23)), [], "40 minutes before and 10 after don't qualify");
+  assert.deepEqual(freeStretches([], at(8, 30)), [], "at 08:30 there has been no 45-minute stretch yet");
+});
+
+test("a device's own pauses: time-wasters at once, other apps after 2 minutes, screen study as measured", async () => {
+  const { offTrack, offCredit, addOff, toPacket, newDay } = await import("@mirror/shared");
+  let g = offTrack([], "waste", at(10), 0);
+  g = offTrack(g, "other", at(10, 1), at(10, 1));
+  assert.deepEqual(g, [[at(10), at(10, 1), "waste"]], "a short check of another app doesn't pause");
+  g = offTrack(g, "other", at(10, 3), at(10, 1));
+  assert.deepEqual(g.at(-1), [at(10, 1), null, "other"], "after 2 minutes it pauses from when it began");
+  g = offTrack(g, "study", at(10, 4), 0);
+  assert.deepEqual(g.slice(-2), [[at(10, 1), at(10, 4), "other"], [at(10, 4), null, "measured"]]);
+  assert.ok(offTrack(g, null, at(10, 5), 0).every((x) => x[1] !== null), "nobody here: all close");
+  const ended = offState([note({ ...s10, endedAt: at(11) })], [], at(11, 5))!;
+  assert.equal(offCredit(ended, "desktop", at(11, 5), []), null, "waits 10 minutes for late pauses");
+  assert.deepEqual(offCredit(ended, "desktop", at(11, 10), []), { since: at(10), min: 60 });
+  assert.equal(offCredit(ended, "phone", at(11, 10), []), null, "only the device that started it credits it");
+  assert.equal(offCredit(ended, "desktop", at(11, 10), [at(10)]), null, "once");
+  const d = addOff({ ...newDay(), studyMin: 30 }, 60);
+  assert.deepEqual([d.studyMin, d.offMin], [90, 60]);
+  assert.ok(!("offMin" in toPacket("2026-12-14", d, false, at(12))), "the split stays on the device");
+});

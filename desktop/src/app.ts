@@ -66,7 +66,8 @@ mirror.on("state", (s: State) => {
   for (const b of document.querySelectorAll<HTMLButtonElement>("#rest button")) b.hidden = b.dataset.min === "0" ? !s.rest.until : !!s.rest.until || !s.rest.left;
   $("doom").textContent = String(s.today.doom);
   $("study").textContent = String(s.today.studyAll);
-  $("study-note").textContent = s.today.studyAll > s.today.study ? `all devices (${s.today.study} here)` : "min studying";
+  $("study-note").textContent = (s.today.studyAll > s.today.study ? `all devices (${s.today.study} here)` : "min studying") + (s.off.today ? `, ${s.off.today} off-screen` : "");
+  offPanel(s);
   $("screen").textContent = String(s.today.screen);
   today(s);
   slouchHours(s);
@@ -161,6 +162,26 @@ function programs(s: State): void {
     return li;
   }));
 }
+// ---- Studying off-screen ----
+let offAmount = 30, offRunning = false;
+function offPanel(s: State): void {
+  const st = s.off.st;
+  offRunning = !!st?.running;
+  $("off-min").hidden = !st;
+  $("off-min").textContent = st ? `${st.min} min` : "";
+  $("off-state").textContent = st ? (st.auto && st.running ? `${st.words} (started by Mirror)` : st.words) : s.off.today ? `${s.off.today} min today` : "";
+  $("off-go").textContent = offRunning ? "Stop" : "Start the timer";
+  $<HTMLSelectElement>("offcam").value = s.settings.offCam ?? "ask";
+  $("off-amount").textContent = `${offAmount} min`;
+}
+$("off-go").onclick = () => void mirror.send({ cmd: "off", on: !offRunning });
+$("off-down").onclick = () => { offAmount = Math.max(15, offAmount - 15); $("off-amount").textContent = `${offAmount} min`; };
+$("off-up").onclick = () => { offAmount = Math.min(720, offAmount + 15); $("off-amount").textContent = `${offAmount} min`; };
+$("off-add").onclick = async () => {
+  const day = $<HTMLSelectElement>("off-day").value, added = Number(await mirror.send({ cmd: "off-add", day, min: offAmount })) || 0;
+  $("off-added").textContent = added === offAmount ? `Added ${added} min to ${day}.` : added ? `Added ${added} min to ${day}: at most 12 hours a day, and never more than the time you weren't on this computer.` : `Nothing added: ${day} already has 12 hours, or no time left off this computer.`;
+};
+$<HTMLSelectElement>("offcam").onchange = (e) => void mirror.send({ cmd: "offcam", mode: (e.target as HTMLSelectElement).value });
 $("limit-down").onclick = () => void mirror.send({ cmd: "limit", delta: -15 });
 $("limit-up").onclick = () => void mirror.send({ cmd: "limit", delta: 15 });
 $("update").onclick = () => void mirror.send({ cmd: "update" });
