@@ -120,6 +120,13 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
 - 2026-12-13, user's request ("smart sleep report"): sleepCost/sleepCostText in summary.ts: nights with 20+ min of time-wasting after
   23:00 against the rest (3+ of each), and the late hour with the most extra time-wasting on shorter nights. Phone Nights card and
   website. Associated with, not proof. Windows 0.1.6, phone 0.2.4 (code 6), extension 0.3.3.
+- 2026-12-14, user said "run with it" for the redesign (the apps felt empty): Windows Today has "Your day" (study and time-waste by
+  hour, this computer: Day.hourlyStudy/hourlyWaste, local only, never in packets, because older copies reject unknown packet
+  fields), top 3 time-wasters (in memory only) and nudges today (all devices when signed in); This week has 7 day bars, change
+  against last week, streak and the worst two hours; Posture has slouching by hour (Day.sureHours/slouchHours). Phone home has
+  "Your day", top 3 apps and nudges; its Report tab already had the week. Windows gaps fixed: shopping/scores/Reddit-post titles in
+  any browser, Xbox/EA/Ubisoft/GOG launchers, FC/FIFA yearly exes, and any exe in a game library folder (watch.ps1 reports only
+  `game: true/false`, never the path). Windows 0.1.7, phone 0.2.5 (code 7).
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

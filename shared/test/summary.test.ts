@@ -71,3 +71,17 @@ test("what costs you sleep: late time-wasting next to the night that followed", 
   assert.match(t[1]!, /00:00 to 01:00/);
   assert.equal(sleepCost(dayRows(ps.slice(0, 3)), []), null, "too few nights to say anything");
 });
+
+test("study and time-waste by hour stay on the device, and 'This is study' moves them", async () => {
+  const { step, newTrack, reclaim, toPacket, dayKey } = await import("@mirror/shared");
+  let t = newTrack();
+  const at = new Date(2026, 11, 14, 15, 0).getTime();
+  for (let i = 0; i < 10; i++) t = step(t, { now: at + i * 60000, active: true, category: "social", switches: 0, slouching: null, kind: "waste" }).track;
+  for (let i = 10; i < 14; i++) t = step(t, { now: at + i * 60000, active: true, category: "neutral", switches: 0, slouching: null, kind: "study" }).track;
+  const d = t.days[dayKey(at)]!;
+  assert.deepEqual([d.hourlyWaste![15], d.hourlyStudy![15]], [10, 4]);
+  const r = reclaim(d, 3, "social", 15);
+  assert.deepEqual([r.hourlyWaste![15], r.hourlyStudy![15]], [7, 7]);
+  const p = toPacket(dayKey(at), d, false, at) as unknown as Record<string, unknown>;
+  assert.ok(!("hourlyStudy" in p) && !("hourlyWaste" in p), "not in synced records");
+});

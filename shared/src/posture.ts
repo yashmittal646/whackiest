@@ -1,4 +1,4 @@
-import { newDay, type Track } from "./tracker.ts";
+import { hours24, newDay, type Track } from "./tracker.ts";
 import { dayKey } from "./time.ts";
 
 export interface Point { x: number; y: number; visibility?: number }
@@ -189,7 +189,12 @@ export function addReading(prev: Track, now: number, r: Reading): Track {
   s.seen = now;
   d.presenceMin ??= 0;
   d.breaks ??= 0;
-  if (r.slouching !== null) d.slouchMin = (d.slouchMin ?? 0) + (r.slouching ? BURST_MIN : 0);
+  if (r.slouching !== null) {
+    d.slouchMin = (d.slouchMin ?? 0) + (r.slouching ? BURST_MIN : 0);
+    const h = new Date(now).getHours();
+    (d.sureHours ??= hours24())[h]!++;
+    if (r.slouching) (d.slouchHours ??= hours24())[h]!++;
+  }
   if (r.present) { d.presenceMin += BURST_MIN; s.absent = 0; s.seat = (s.seat ?? 0) + BURST_MIN; return s; }
   // Only absence after being here is a break.
   if (s.absent === undefined) return s;

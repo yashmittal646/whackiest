@@ -61,3 +61,17 @@ test("series on sites Mirror doesn't know, other browsers, and WhatsApp under a 
   assert.deepEqual([desktopActivity("msedgewebview2.exe", "WhatsApp", true).kind, desktopActivity("msedgewebview2.exe", "WhatsApp", true).label], ["other", "Messages: WhatsApp"]);
   assert.equal(desktopActivity("firefox.exe", "Weather today - Mozilla Firefox", true).kind, "other");
 });
+
+test("shopping, scores and Reddit posts in any browser; Xbox, EA FC and games in game folders", () => {
+  assert.equal(k("brave.exe", "Live Cricket Score, IND vs AUS | Cricbuzz.com - Brave"), "waste/browse/Sports scores in Brave");
+  assert.equal(k("msedge.exe", "Amazon.in: Buy boAt Airdopes : Electronics - Personal - Microsoft Edge"), "waste/browse/Shopping in Edge");
+  assert.equal(k("brave.exe", "Online Shopping Site for Mobiles, Electronics | Flipkart.com - Brave"), "waste/browse/Shopping in Brave");
+  assert.equal(k("msedge.exe", "Kohli's knock yesterday : r/Cricket - Microsoft Edge"), "waste/social/Reddit in Edge");
+  assert.equal(k("msedge.exe", "EC2 Management Console - Microsoft Edge"), "other/neutral/", "AWS is not Amazon shopping");
+  assert.equal(k("xboxpcapp.exe", "Xbox"), "waste/video/Xbox");
+  const fc = desktopActivity("FC25.exe", "EA SPORTS FC™ 25", true);
+  assert.deepEqual([fc.kind, fc.label, fc.game], ["waste", "EA SPORTS FC 25", true]);
+  assert.equal(desktopActivity("hollowknight.exe", "Hollow Knight", true, {}, true).game, true, "in a game library folder");
+  assert.equal(desktopActivity("hollowknight.exe", "Hollow Knight", true).kind, "other", "unknown, outside game folders");
+  assert.equal(desktopActivity("hollowknight.exe", "Hollow Knight", true, { "hollowknight.exe": "study" }, true).kind, "study", "your rule wins");
+});

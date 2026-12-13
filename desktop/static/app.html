@@ -18,13 +18,21 @@
     <div class="hero-top"><div id="eye"></div><div><span id="score">0</span><p class="unit">min on time-wasters today</p><p id="limit-line"></p><p id="doing"></p><p id="paused" hidden>Nudges paused</p></div></div>
     <div id="rest"><p id="rest-q"></p><div class="choices"><button data-min="30">30 min</button><button data-min="60">1 hour</button><button data-min="90">1.5 hours</button><button data-min="120">2 hours</button><button data-min="0" hidden>End break</button></div></div>
     <div class="stats big"><div><b id="study">0</b><span id="study-note">min studying</span></div><div><b id="screen">0</b>screen min</div><div><b id="doom">0</b>doom-scrolling min</div><div><b id="live-score">0</b>score right now</div></div>
-    <h2>Hour by hour</h2>
-    <div id="hours" class="hours" role="img" aria-label="Doom-scrolling minutes by hour today"></div>
-    <div class="ticks"><span>04:00</span><span>10:00</span><span>16:00</span><span>22:00</span><span>04:00</span></div>
+    <div class="panel"><div class="panel-head"><h2>Your day</h2><p class="legend"><span><i class="s"></i>Study</span><span><i class="w"></i>Time-wasters</span></p></div>
+      <div id="band" class="chart" role="img"></div>
+      <div class="ticks"><span>04:00</span><span>10:00</span><span>16:00</span><span>22:00</span><span>04:00</span></div>
+      <p id="band-note" class="note"></p></div>
+    <div class="two-up">
+      <div class="panel"><h3>Top time-wasters today</h3><ol id="top3" class="top3"></ol></div>
+      <div class="panel"><h3>Nudges today</h3><p class="bignum" id="n-shown">0</p><p id="n-note"></p></div>
+    </div>
   </section>
 
   <section id="week" class="page-sec butter"><h2>This week</h2><p id="week-sub" class="note"></p>
-    <div class="stats big" id="week-tiles"></div><p id="week-days"></p></section>
+    <div class="stats big" id="week-tiles"></div>
+    <div class="panel"><div class="panel-head"><h3>Day by day</h3><p class="legend"><span><i class="s"></i>Study</span><span><i class="w"></i>Time-wasters</span></p></div>
+      <div id="week-bars" class="chart week" role="img"></div><div id="week-names" class="days"></div></div>
+    <ul id="week-facts" class="facts"></ul><p id="week-days"></p></section>
 
   <section id="devices" class="page-sec white"><h2>Your devices, right now</h2>
     <ul id="others" class="list"></ul>
@@ -49,6 +57,10 @@
     <p id="p-live" class="p-live" aria-live="polite"></p>
     <div class="row two"><button id="p-start" class="main">Turn on the camera</button><button id="p-save" class="main" hidden>This is my good posture</button><button id="p-add" hidden>Add another good posture</button><button id="p-close" hidden>Turn the camera off</button><button id="p-off" hidden>Turn posture off</button></div>
     <p class="note">Sit well: back against the chair, shoulders relaxed, head over your shoulders. Save more than one good posture if you sit in different ways. Mirror then looks for about 6 seconds every minute, in any program, and says so when you've slouched for three checks in a row. No picture is saved or sent, only the result. If the Chrome extension is also signed in, it leaves posture to this app. Not medical advice.</p>
+    <div class="panel" id="p-today-box" hidden><div class="panel-head"><h3>Slouching today</h3><p class="legend"><span><i class="w"></i>Share of checks slouching</span></p></div>
+      <div id="p-hours" class="chart short" role="img"></div>
+      <div class="ticks"><span>04:00</span><span>10:00</span><span>16:00</span><span>22:00</span><span>04:00</span></div>
+      <p id="p-today" class="note"></p></div>
     <p id="p-count"></p><ul id="p-log" class="list"></ul></section>
 
   <section id="account" class="page-sec butter"><h2>Account</h2>

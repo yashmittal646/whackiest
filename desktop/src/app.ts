@@ -15,7 +15,32 @@ const attempt = async (fn: () => Promise<unknown>) => {
 
 // Hours run from 04:00, like a Mirror day.
 const HOURS = Array.from({ length: 24 }, (_, i) => (i + 4) % 24);
-const bars = HOURS.map((h) => { const b = document.createElement("i"); b.title = `${String(h).padStart(2, "0")}:00`; $("hours").append(b); return b; });
+const at = (h: number) => `${String(h).padStart(2, "0")}:00`;
+/**
+ * Draws a bar chart: one column per entry, each a stack (or, with `pair`, side-by-side bars) of coloured parts.
+ * Redrawn only when the numbers change, so the grow-in plays once and not every second.
+ */
+const drawn = new Map<string, string>();
+type Col = { tip: string; parts: [number, string][]; none?: boolean };
+function chart(id: string, cols: Col[], max: number, label: string, empty: string, pair = false): void {
+  const sig = JSON.stringify([cols, max]);
+  if (drawn.get(id) === sig) return;
+  drawn.set(id, sig);
+  const el = $(id);
+  el.setAttribute("aria-label", label);
+  el.dataset.empty = empty;
+  el.classList.toggle("empty", !cols.some((c) => c.parts.some(([v]) => v > 0)));
+  el.replaceChildren(...cols.map((c, n) => {
+    const col = document.createElement("div");
+    col.className = `col${pair ? " pair" : ""}${c.none ? " none" : ""}`; col.title = c.tip;
+    for (const [v, cls] of c.parts) if (v > 0 || pair) {
+      const i = document.createElement("i");
+      i.className = cls; i.style.height = `${Math.min(100, (v / max) * 100)}%`; i.style.setProperty("--n", String(n));
+      col.append(i);
+    }
+    return col;
+  }));
+}
 
 mirror.on("state", (s: State) => {
   // The headline is the one wasted-time number: minutes on time-wasters today.
@@ -43,9 +68,8 @@ mirror.on("state", (s: State) => {
   $("study").textContent = String(s.today.studyAll);
   $("study-note").textContent = s.today.studyAll > s.today.study ? `all devices (${s.today.study} here)` : "min studying";
   $("screen").textContent = String(s.today.screen);
-  const top = Math.max(10, ...s.hourly);
-  $("hours").classList.toggle("empty", !s.hourly.some((v) => v > 0));
-  HOURS.forEach((h, i) => { const v = s.hourly[h] ?? 0; bars[i]!.style.height = `${(v / top) * 100}%`; bars[i]!.title = `${String(h).padStart(2, "0")}:00 · ${v} min`; });
+  today(s);
+  slouchHours(s);
   $("others").replaceChildren(...(s.others.length ? s.others : ["Sign in on your other devices to see them here."]).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   $<HTMLInputElement>("alerts").checked = s.settings.alerts;
   $<HTMLSelectElement>("voice").value = s.settings.voice ?? (s.settings.blunt === false ? "plain" : "blunt");
@@ -64,14 +88,58 @@ mirror.on("state", (s: State) => {
   $("acct").replaceChildren(p, row);
 });
 
+/** Today: the day hour by hour, the top time-wasters, and nudges. */
+function today(s: State): void {
+  const st = (h: number) => s.band.study[h] ?? 0, wa = (h: number) => s.band.waste[h] ?? 0;
+  chart("band", HOURS.map((h) => ({ tip: `${at(h)} · ${st(h)} min study, ${wa(h)} min on time-wasters`, parts: [[st(h), "s"], [wa(h), "w"]] })), 60,
+    "Study and time-waste minutes by hour today on this computer", "Your day fills in here as you use this computer");
+  const most = (f: (h: number) => number) => HOURS.reduce((a, h) => (f(h) > f(a) ? h : a), HOURS[0]!);
+  const ms = most(st), mw = most(wa);
+  $("band-note").textContent = `This computer, 04:00 to 04:00.${st(ms) ? ` Most study ${at(ms)}–${at((ms + 1) % 24)} (${st(ms)} min).` : ""}${wa(mw) ? ` Most time-wasting ${at(mw)}–${at((mw + 1) % 24)} (${wa(mw)} min).` : ""}`;
+  const top = s.wasters[0]?.min ?? 1, sig = JSON.stringify(s.wasters);
+  if (drawn.get("top3") !== sig) drawn.set("top3", sig), $("top3").replaceChildren(...(s.wasters.length ? s.wasters.map((x) => {
+    const li = document.createElement("li"), bar = document.createElement("i");
+    bar.style.width = `${Math.max(4, (x.min / top) * 100)}%`;
+    li.append(Object.assign(document.createElement("span"), { textContent: x.label }), Object.assign(document.createElement("span"), { textContent: hm(x.min) }), bar);
+    return li;
+  }) : [Object.assign(document.createElement("li"), { textContent: "None on this computer yet today." })]));
+  // Nudges from every device when signed in, else this computer's.
+  const n = s.week?.all && s.week.nudgesToday ? s.week.nudgesToday : s.nudges, where = s.week?.all && s.week.nudgesToday ? "on all your devices" : "on this computer";
+  $("n-shown").textContent = String(n.shown);
+  $("n-note").textContent = n.shown ? `${n.shown === 1 ? "nudge" : "nudges"} ${where}. ${n.back} sent you back to study within 3 minutes.` : `No scrolling nudges ${where} yet today.`;
+}
+
+/** Posture: the share of sure checks that found you slouching, hour by hour. */
+function slouchHours(s: State): void {
+  const sure = s.posture.sure, slouch = s.posture.slouch ?? [];
+  const checks = sure?.reduce((a, b) => a + b, 0) ?? 0, bad = slouch.reduce((a, b) => a + b, 0);
+  $("p-today-box").hidden = !checks;
+  if (!sure || !checks) return;
+  const pct = (h: number) => (sure[h] ? Math.round((100 * (slouch[h] ?? 0)) / sure[h]!) : 0);
+  chart("p-hours", HOURS.map((h) => ({ tip: sure[h] ? `${at(h)} · slouching in ${slouch[h] ?? 0} of ${sure[h]} checks (${pct(h)}%)` : `${at(h)} · no checks`, parts: [[pct(h), "w"]], none: !sure[h] })), 100,
+    "Share of posture checks that found you slouching, by hour today", "No sure checks yet today");
+  const worst = HOURS.filter((h) => (sure[h] ?? 0) >= 3).reduce<number | null>((a, h) => (a === null || pct(h) > pct(a) ? h : a), null);
+  $("p-today").textContent = `Slouching in ${bad} of ${checks} sure checks today (${Math.round((100 * bad) / checks)}%).${worst !== null && pct(worst) >= 50 ? ` Worst around ${at(worst)} (${pct(worst)}%).` : ""} If it says slouching while you sit well, save that as another good posture.`;
+}
+
 const hm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`);
 const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString([], { weekday: "long" });
 function week(s: State): void {
   const w = s.week;
-  if (!w) { $("week-sub").textContent = "Your week appears here after a day of using this computer with Mirror running."; $("week-tiles").replaceChildren(); $("week-days").textContent = ""; return; }
+  if (!w) { $("week-sub").textContent = "Your week appears here after a day of using this computer with Mirror running."; $("week-tiles").replaceChildren(); $("week-days").textContent = ""; $("week-facts").replaceChildren(); return; }
   $("week-sub").textContent = `${w.all ? "All your devices" : "This computer"}, last ${w.days} day${w.days === 1 ? "" : "s"}.${w.all ? "" : " Sign in to include your phone and laptop."}`;
   const tile = (v: string, label: string) => { const d = document.createElement("div"), b = document.createElement("b"); b.textContent = v; d.append(b, label); return d; };
   $("week-tiles").replaceChildren(tile(hm(w.wastePerDay), "on time-wasters a day"), tile(hm(w.studyPerDay), "studying a day"), tile(hm(w.screenPerDay), "on screens a day"), tile(`${w.under}/${w.days}`, "days within your limit"));
+  chart("week-bars", w.bars.map((b) => ({ tip: `${dayName(b.date)} · ${hm(b.study)} study, ${hm(b.waste)} on time-wasters`, parts: [[b.study, "s"], [b.waste, "w"]], none: !b.known })),
+    Math.max(60, ...w.bars.map((b) => Math.max(b.study, b.waste))), "Study and time-waste by day, last 7 days", "No days yet", true);
+  $("week-names").replaceChildren(...w.bars.map((b) => Object.assign(document.createElement("span"), { textContent: new Date(`${b.date}T12:00:00`).toLocaleDateString([], { weekday: "short" }) })));
+  const fact = (big: string, text: string) => { const li = document.createElement("li"); li.append(Object.assign(document.createElement("b"), { textContent: big }), text); return li; };
+  const vs = (p: number | null, what: string) => (p === null ? null : fact(`${p > 0 ? "+" : ""}${p}%`, `${what} a day than the week before${p === 0 ? " (the same)" : ""}.`));
+  $("week-facts").replaceChildren(...[
+    vs(w.vsStudy, "study"), vs(w.vsWaste, "time on time-wasters"),
+    fact(String(w.streak), `day${w.streak === 1 ? "" : "s"} in a row within your daily limit.`),
+    w.worstHours && w.worstHours.worstMin >= 5 ? fact(`${at(w.worstHours.worst)}–${at((w.worstHours.worst + 2) % 24)}`, `is when most of your time-wasting happens (${w.worstHours.worstMin} min a day on average).`) : null,
+  ].filter((x): x is HTMLLIElement => !!x));
   $("week-days").textContent = w.best && w.worst ? `Best day: ${dayName(w.best.date)} (${hm(w.best.m)}). Worst: ${dayName(w.worst.date)} (${hm(w.worst.m)}).` : "";
 }
 const KIND: Record<string, string> = { study: "Study", waste: "Time-waster", other: "Neither", game: "Game", news: "News", browser: "Sorted page by page" };

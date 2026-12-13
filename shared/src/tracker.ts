@@ -2,7 +2,9 @@ import { WASTE_KINDS, type DevicePacket, type WasteKinds } from "./packet.ts";
 import { doomScore, isLateNight, scoreParts, spec, type Category, type ScoreInput, type ScoreParts } from "./score.ts";
 import { dayKey } from "./time.ts";
 
-export interface Day { screenMin: number; doomMin: number; lateNightMin: number; lateDoomMin: number; hourlyDoom: number[]; switches: number; nudges: number; slouchMin?: number; presenceMin?: number; breaks?: number; blinkSum?: number; blinkChecks?: number; faceChecks?: number; focusSum?: number; drowsyChecks?: number; restlessChecks?: number; smileChecks?: number; frownChecks?: number; exprChecks?: number; studyMin?: number; wasteMin?: number; wasteKinds?: WasteKinds; nudgeBack?: number; postureNudges?: number }
+export interface Day { screenMin: number; doomMin: number; lateNightMin: number; lateDoomMin: number; hourlyDoom: number[]; switches: number; nudges: number; slouchMin?: number; presenceMin?: number; breaks?: number; blinkSum?: number; blinkChecks?: number; faceChecks?: number; focusSum?: number; drowsyChecks?: number; restlessChecks?: number; smileChecks?: number; frownChecks?: number; exprChecks?: number; studyMin?: number; wasteMin?: number; wasteKinds?: WasteKinds; nudgeBack?: number; postureNudges?: number;
+  /** On this device only (never in packets): study and time-waste minutes, and sure posture checks and slouches, by clock hour. */
+  hourlyStudy?: number[]; hourlyWaste?: number[]; sureHours?: number[]; slouchHours?: number[] }
 export interface Track {
   days: Record<string, Day>;
   /** Switch counts for the last few minutes. No sites are kept. */
@@ -25,6 +27,7 @@ export interface Tick { now: number; active: boolean; category: Category; switch
   rest?: boolean }
 
 const KEEP_DAYS = 60;
+export const hours24 = () => new Array<number>(24).fill(0);
 export const newDay = (): Day => ({ screenMin: 0, doomMin: 0, lateNightMin: 0, lateDoomMin: 0, hourlyDoom: new Array<number>(24).fill(0), switches: 0, nudges: 0 });
 export const newTrack = (): Track => ({ days: {}, recentSwitches: [], feedMin: 0, aboveMin: 0, lastNudge: 0, intentUntil: 0, score: 0, parts: null });
 
@@ -38,6 +41,11 @@ export function reclaim(d: Day, min: number, category: Category, hour: number): 
   n.studyMin = (n.studyMin ?? 0) + m;
   const k = category as keyof WasteKinds;
   if (n.wasteKinds && k in n.wasteKinds) n.wasteKinds[k] = Math.max(0, n.wasteKinds[k] - m);
+  let move = m;
+  for (let h = hour; move > 0 && h >= 0 && n.hourlyWaste; h--) {
+    const take = Math.min(move, n.hourlyWaste[h] ?? 0);
+    n.hourlyWaste[h]! -= take; n.hourlyStudy ??= hours24(); n.hourlyStudy[h]! += take; move -= take;
+  }
   let left = Math.min(m, n.doomMin);
   n.doomMin -= left;
   for (let h = hour; left > 0 && h >= 0; h--) { const take = Math.min(left, n.hourlyDoom[h] ?? 0); n.hourlyDoom[h]! -= take; left -= take; }
@@ -65,9 +73,10 @@ export function step(prev: Track, t: Tick): { track: Track; nudge: "doom" | "com
   const d = (s.days[key] ??= newDay());
   d.screenMin++;
   d.switches += t.switches;
-  if (t.kind === "study") d.studyMin = (d.studyMin ?? 0) + 1;
+  if (t.kind === "study") { d.studyMin = (d.studyMin ?? 0) + 1; (d.hourlyStudy ??= hours24())[hour]!++; }
   if (t.kind === "waste") {
     d.wasteMin = (d.wasteMin ?? 0) + 1;
+    (d.hourlyWaste ??= hours24())[hour]!++;
     const k = t.category as keyof WasteKinds;
     if ((WASTE_KINDS as readonly string[]).includes(k)) { d.wasteKinds ??= { shortVideo: 0, social: 0, video: 0, browse: 0, news: 0 }; d.wasteKinds[k]++; }
   }

@@ -45,7 +45,7 @@ public static class MirrorWin {
   }
 }
 "@
-$names = @{}
+$names = @{}; $games = @{}
 # Console.In waits even when asked not to, so read the raw input stream, which really doesn't.
 $input_ = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
 $pending = $input_.ReadLineAsync()
@@ -66,11 +66,12 @@ while ($true) {
   if ($h -ne 0) {
     $procId = [MirrorWin]::Pid($h)
     if (-not $names.ContainsKey($procId)) {
-      try { $names[$procId] = (Get-Process -Id $procId).ProcessName + '.exe' } catch { $names[$procId] = '' }
+      try { $p = Get-Process -Id $procId; $names[$procId] = $p.ProcessName + '.exe'; $games[$procId] = [bool]($p.Path -match '\\(steamapps\\common|XboxGames|Epic Games|EA Games|Riot Games|GOG Galaxy\\Games|Ubisoft Game Launcher\\games)\\') } catch { $names[$procId] = ''; $games[$procId] = $false }
     }
     $exe = $names[$procId]
   }
-  $out = @{ window = $h; exe = $exe; title = $(if ($h -ne 0) { [MirrorWin]::Title($h) } else { '' }); idle = [MirrorWin]::IdleSeconds(); sound = [MirrorWin]::Sound() }
+  # Only whether the program sits in a game library folder is reported, never its path.
+  $out = @{ window = $h; exe = $exe; game = $(if ($h -ne 0) { $games[$procId] } else { $false }); title = $(if ($h -ne 0) { [MirrorWin]::Title($h) } else { '' }); idle = [MirrorWin]::IdleSeconds(); sound = [MirrorWin]::Sound() }
   [Console]::Out.WriteLine(($out | ConvertTo-Json -Compress))
   [Console]::Out.Flush()
   Start-Sleep -Milliseconds 1000

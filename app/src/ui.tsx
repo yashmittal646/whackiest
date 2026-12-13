@@ -222,6 +222,34 @@ export function Row({ label, note, children, last }: { label: string; note?: str
 }
 
 /** Study against time-wasting, as one split bar with both numbers. */
+/** The day hour by hour, 04:00 to 04:00: study (blue) under time-wasters (red). Press an hour for its minutes. */
+export function DayBand({ study, waste }: { study: number[]; waste: number[] }) {
+  const [hour, setHour] = useState<number | null>(null);
+  const H = 130, has = HOURS.some((h) => (study[h] ?? 0) + (waste[h] ?? 0) > 0);
+  const at = (h: number) => `${String(h).padStart(2, "0")}:00`;
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", gap: 18 }}>
+        <View style={s.key}><View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: C.cobalt }} /><Copy style={{ fontFamily: F.strong }}>Study</Copy></View>
+        <View style={s.key}><View style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: C.tomato }} /><Copy style={{ fontFamily: F.strong }}>Time-wasters</Copy></View>
+      </View>
+      <View style={{ flexDirection: "row", height: H, alignItems: "flex-end", gap: 2, borderBottomWidth: 3, borderColor: C.ink }}>
+        {HOURS.map((h) => {
+          const st = study[h] ?? 0, wa = waste[h] ?? 0;
+          return (
+            <Pressable key={h} onPress={() => setHour(h)} accessibilityRole="button" accessibilityLabel={`${at(h)}: ${st} minutes study, ${wa} minutes on time-wasters`} style={{ flex: 1, height: H, justifyContent: "flex-end", opacity: hour === null || hour === h ? 1 : 0.55 }}>
+              {wa ? <View style={{ height: (Math.min(60, wa) / 60) * H, backgroundColor: C.tomato, borderTopLeftRadius: 3, borderTopRightRadius: 3, marginBottom: st ? 2 : 0 }} /> : null}
+              {st ? <View style={{ height: (Math.min(60, st) / 60) * H, backgroundColor: C.cobalt, borderTopLeftRadius: wa ? 0 : 3, borderTopRightRadius: wa ? 0 : 3 }} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>{["04:00", "10:00", "16:00", "22:00", "04:00"].map((t, i) => <Fine key={i}>{t}</Fine>)}</View>
+      <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.strong, fontSize: 16, color: C.ink }}>{!has ? "Your day fills in here as you use your phone." : hour === null ? "Press an hour to see it." : `${at(hour)}: ${study[hour] ?? 0} min study, ${waste[hour] ?? 0} min on time-wasters`}</Text>
+    </View>
+  );
+}
+
 export function Split({ study, waste, all }: { study: number; waste: number; all?: boolean }) {
   const total = Math.max(1, study + waste);
   return (

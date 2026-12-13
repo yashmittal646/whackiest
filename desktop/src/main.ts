@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { asBreak, type Voice, VOICES, VISIT_GAP_MS, breakLeft, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { asBreak, type Voice, VOICES, VISIT_GAP_MS, breakLeft, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, goalStreak, worstBest, hourAverages, change, shiftDay, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
@@ -63,7 +63,7 @@ const account = (): Account | null => {
 const keepAccount = (a: Account | null) => { saved.account = a ? safeStorage.encryptString(JSON.stringify(a)).toString("base64") : null; void save(); };
 
 // ---- Watching the active window -------------------------------------------------------------------
-interface Look { window: number; exe: string; title: string; idle: number; sound?: boolean }
+interface Look { window: number; exe: string; title: string; idle: number; sound?: boolean; game?: boolean }
 let helper: ChildProcessWithoutNullStreams | null = null;
 let now: { look: Look; act: Activity & { covered?: boolean } } | null = null;
 let before: Activity | null = null, lastStudy: { window: number; label: string } | null = null;
@@ -94,12 +94,12 @@ const tell = (cmd: string) => helper?.stdin.write(cmd + "\n");
 
 const mine = (l: Look) => l.exe.toLowerCase() === "electron.exe" || l.exe.toLowerCase() === "mirror.exe";
 
-let programs = new Map<string, { secs: number; title: string }>(), programsDay = "", lastSound = 0;
+let programs = new Map<string, { secs: number; title: string; game?: boolean }>(), wasters = new Map<string, number>(), programsDay = "", lastSound = 0;
 function see(look: Look): void {
-  if (programsDay !== dayKey(Date.now())) { programs = new Map(); programsDay = dayKey(Date.now()); }
+  if (programsDay !== dayKey(Date.now())) { programs = new Map(); wasters = new Map(); programsDay = dayKey(Date.now()); }
   breakEnded();
   if (mine(look)) return; // our own widget and card are not something you are doing
-  let act = desktopActivity(look.exe, look.title, saved.settings.chromeCovered, saved.rules ?? {});
+  let act = desktopActivity(look.exe, look.title, saved.settings.chromeCovered, saved.rules ?? {}, look.game);
   if (studyVisit && Date.now() - studyVisit.at >= VISIT_GAP_MS) studyVisit = null;
   if (studyVisit?.key === visitOf(look)) {
     act = { category: "neutral", kind: "study", label: "Studying: your window" };
@@ -109,7 +109,7 @@ function see(look: Look): void {
   episodeCheck(look, act);
   // Today's programs, for Teach Mirror. Names stay in memory only, and only for this session.
   const exe = look.exe.toLowerCase();
-  if (exe && (look.idle < IDLE_SEC || look.sound) && !act.covered) { const e = programs.get(exe) ?? { secs: 0, title: "" }; e.secs++; programs.set(exe, e); }
+  if (exe && (look.idle < IDLE_SEC || look.sound) && !act.covered) { const e = programs.get(exe) ?? { secs: 0, title: "" }; e.secs++; e.game = look.game; programs.set(exe, e); }
   // Study has to be done, not just open: no keyboard or mouse for 90 seconds stops it counting (videos excepted).
   // Reading, or writing on paper: no typing, but a camera on this laptop saw you at the desk a moment ago.
   const reading = act.kind === "study" && Date.now() - deskSeen("desktop", others, saved.posture?.last?.present ? saved.posture.last.at : 0) < SEEN_MS;
@@ -124,6 +124,8 @@ function see(look: Look): void {
     minute.active++;
     minute.cats.set(act.category, (minute.cats.get(act.category) ?? 0) + 1);
     if (act.kind === "study" || (act.kind === "waste" && !resting())) minute.kinds[act.kind]++;
+    // Today's top time-wasters on this computer, by name. In memory only, like the program list.
+    if (act.kind === "waste" && !resting()) wasters.set(act.label, (wasters.get(act.label) ?? 0) + 1);
   }
   if (look.window !== lastWindow) { if (lastWindow && !act.covered) minute.switches++; lastWindow = look.window; }
   if (act.kind === "study") { lastStudy = { window: look.window, label: act.label.replace(/^Studying: /, "") }; if (present) nudgeWorked(act); }
@@ -457,13 +459,24 @@ function weekInfo() {
   if (!w.days) return null;
   const byDay = now.map((r) => ({ date: r.date, m: wasted(r.all) ?? 0 })).sort((a, b) => a.m - b.m);
   const limit = saved.settings.limit ?? 60;
+  // Seven bars, oldest first, with empty days kept so the week reads left to right.
+  const today = dayKey(Date.now()), bars = Array.from({ length: 7 }, (_, i) => shiftDay(today, i - 6)).map((date) => {
+    const r = rows.find((x) => x.date === date);
+    return { date, study: r?.all.studyMin ?? 0, waste: r ? wasted(r.all) ?? 0 : 0, known: !!r };
+  });
+  const before = weekTotals(lastDays(rows, today, 7, 1)), perDay = (m: number | null, d: number) => (m === null || !d ? null : m / d);
+  const nudges = rows.find((r) => r.date === today)?.all;
   return { all: cloudDays.length > 0, days: w.days, wastePerDay: Math.round((w.doomMin ?? 0) / w.days), studyPerDay: Math.round((w.studyMin ?? 0) / w.days), screenPerDay: Math.round((w.screenMin ?? 0) / w.days),
-    best: byDay[0], worst: byDay.at(-1), under: now.filter((r) => (wasted(r.all) ?? 0) <= limit).length };
+    best: byDay[0], worst: byDay.at(-1), under: now.filter((r) => (wasted(r.all) ?? 0) <= limit).length, bars,
+    vsWaste: before.days >= 4 ? change(perDay(w.doomMin, w.days), perDay(before.doomMin, before.days)) : null,
+    vsStudy: before.days >= 4 ? change(perDay(w.studyMin, w.days), perDay(before.studyMin, before.days)) : null,
+    streak: goalStreak(now, limit).streak, worstHours: worstBest(hourAverages(now)),
+    nudgesToday: nudges ? { shown: nudges.nudges ?? 0, back: nudges.nudgeBack ?? 0 } : null };
 }
 /** Today's programs, longest first, with how Mirror sorts each (for Teach Mirror). */
 function programList() {
   return [...programs].filter(([, e]) => e.secs >= 60).sort((a, b) => b[1].secs - a[1].secs).slice(0, 15).map(([exe, e]) => {
-    const a = desktopActivity(exe, "", saved.settings.chromeCovered, saved.rules ?? {});
+    const a = desktopActivity(exe, "", saved.settings.chromeCovered, saved.rules ?? {}, e.game);
     // A browser is judged page by page, unless you set a rule for the whole program.
     const browser = !!BROWSERS[exe] && !saved.rules?.[exe];
     return { exe, min: Math.round(e.secs / 60), kind: browser ? "browser" : a.game ? "game" : a.kind, label: a.label, ruled: !!saved.rules?.[exe] };
@@ -479,9 +492,12 @@ function push(): void {
     account: a ? { email: a.session.email, lastSync: saved.lastSync, error: saved.syncError } : null,
     others: liveLines("desktop", others, Date.now()),
     hourly: day?.hourlyDoom ?? new Array<number>(24).fill(0),
+    band: { study: day?.hourlyStudy ?? new Array<number>(24).fill(0), waste: day?.hourlyWaste ?? new Array<number>(24).fill(0) },
+    wasters: [...wasters].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([label, secs]) => ({ label, min: Math.round(secs / 60) })).filter((x) => x.min >= 1),
+    nudges: { shown: day?.nudges ?? 0, back: day?.nudgeBack ?? 0 },
     week: weekInfo(), programs: programList(), version: app.getVersion(), update: updateNote,
     posture: { bases: saved.posture?.bases ?? [], last: saved.posture?.last ?? null, error: saved.posture?.error ?? "", hits: saved.posture?.follow && Date.now() <= saved.posture.follow.until ? saved.posture.follow.hits : 0,
-      today: day?.postureNudges ?? 0, log: (saved.posture?.log ?? []).slice(-5).reverse() },
+      today: day?.postureNudges ?? 0, sure: day?.sureHours ?? null, slouch: day?.slouchHours ?? null, log: (saved.posture?.log ?? []).slice(-5).reverse() },
   };
   for (const w of [widget, mainWin]) if (w && !w.isDestroyed()) w.webContents.send("state", state);
 }

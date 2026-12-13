@@ -8,14 +8,14 @@ import { SchibstedGrotesk_500Medium } from "@expo-google-fonts/schibsted-grotesk
 import { SchibstedGrotesk_800ExtraBold } from "@expo-google-fonts/schibsted-grotesk/800ExtraBold";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { BREAK_CHOICES, VOICES, buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, getVault, hourly, lastNight, MIN_NIGHTS, samplePackets, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
-import { deviceId, freshAccount, saveRule, unsorted, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
+import { appsToday, type DayBandData, deviceId, freshAccount, saveRule, unsorted, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
 import { Native } from "./native";
 import { SittingCheck } from "./Sitting";
 import { FaceCheck } from "./Face";
 import { DetailedReport } from "./Report";
 import { Setup } from "./Setup";
 import { Teach } from "./Teach";
-import { Band, Button, C, Copy, Count, Eye, F, Fine, Handoff, Line, Row, Small, Split, Tabs, Title, Toggle, Tunnel, Wobble, type Tab } from "./ui";
+import { Band, Button, C, Copy, Count, DayBand, Eye, F, Fine, Handoff, Line, Row, Small, Split, Tabs, Title, Toggle, Tunnel, Wobble, type Tab } from "./ui";
 
 export default function Main() { return <SafeAreaProvider><Mirror /></SafeAreaProvider>; }
 
@@ -42,6 +42,7 @@ function Mirror() {
     setBusy(false);
   }, []);
 
+  const [band, setBand] = useState<DayBandData | null>(null), [top, setTop] = useState<{ name: string; min: number }[]>([]);
   const remeasure = useCallback(async () => {
     setAccess(Native.hasUsageAccess());
     setLive(Native.watchOn());
@@ -50,6 +51,9 @@ function Mirror() {
     setSleep(m.sleep);
     setWatchOn(await useWatch());
     setKinds(m.kinds);
+    setBand(m.band ?? null);
+    // Today's top time-wasting apps: names come from Android and stay on this screen.
+    setTop(m.kinds ? (await appsToday()).filter((a) => a.kind === "waste").slice(0, 3) : []);
     setRest({ until: Native.breakUntil(), left: Native.breakLeft() });
     setAsk(m.kinds ? await unsorted() : null);
     setPerms({ overlay: Native.canOverlay(), media: Native.canSeeMedia(), alerts: Native.alertsOn(), voice: Native.voice() });
@@ -181,6 +185,23 @@ function Mirror() {
               {kinds ? <Split study={kinds.study} waste={kinds.waste} all={kinds.all} /> : null}
               {live ? null : <View style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.white, padding: 12 }}><View style={{ flex: 1 }}><Text style={{ fontFamily: F.strong, fontSize: 16, color: C.ink }}>Live nudges are off</Text><Fine>Turn them on to get a word while you scroll.</Fine></View><Small filled title="Turn on" disabled={busy} onPress={() => void attempt(async () => { const ok = await watch(); setLive(ok); if (!ok) throw new Error("Allow notifications for Mirror in Android settings."); })} /></View>}
             </Band>
+
+            {band ? <Band bg={C.white} top={22} bottom={22}>
+              <Title size={36}>Your day</Title>
+              <DayBand study={band.study} waste={band.waste} />
+              <Fine>This phone, 04:00 to 04:00.</Fine>
+              {top.length ? <View style={{ gap: 10, borderTopWidth: 3, borderColor: C.ink, paddingTop: 14 }}>
+                <Text style={{ fontFamily: F.tall, fontSize: 26, color: C.ink, textTransform: "uppercase" }}>Top time-wasters today</Text>
+                {top.map((a) => <View key={a.name} style={{ gap: 4 }} accessible accessibilityLabel={`${a.name}, ${a.min} minutes`}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Copy style={{ fontFamily: F.strong }}>{a.name}</Copy><Copy style={{ fontFamily: F.strong }}>{span(a.min).replace(/^0h /, "")}</Copy></View>
+                  <View style={{ height: 8, width: `${Math.max(4, (a.min / top[0]!.min) * 100)}%`, backgroundColor: C.tomato, borderRadius: 4 }} />
+                </View>)}
+              </View> : null}
+              {(() => { const n = dayRows(real).find((r) => r.date === todayKey)?.all; return n?.nudges ? <View style={{ flexDirection: "row", alignItems: "center", gap: 14, borderTopWidth: 3, borderColor: C.ink, paddingTop: 14 }}>
+                <Text style={{ fontFamily: F.tall, fontSize: 56, lineHeight: 56, color: C.ink }}>{n.nudges}</Text>
+                <Copy style={{ flex: 1 }}>{`${n.nudges === 1 ? "nudge" : "nudges"} today on all your devices. ${n.nudgeBack ?? 0} sent you back to study within 3 minutes.`}</Copy>
+              </View> : null; })()}
+            </Band> : null}
 
             <Band bg={C.mint} top={20} bottom={20}>
               <Text style={{ fontFamily: F.strong, fontSize: 18, color: C.ink }}>{rest.until > now ? `On a break until ${new Date(rest.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : rest.left ? "Take a break" : "You've used today's 2 hours of breaks"}</Text>

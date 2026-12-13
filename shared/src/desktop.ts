@@ -20,10 +20,16 @@ const WASTE_APPS: Record<string, [Activity["category"], string]> = {
   "discord.exe": ["social", "Discord"], "steam.exe": ["video", "Steam"], "steamwebhelper.exe": ["video", "Steam"], "epicgameslauncher.exe": ["video", "Epic Games"],
   "riotclientservices.exe": ["video", "Riot Client"], "netflix.exe": ["video", "Netflix"],   "battle.net.exe": ["video", "Battle.net"], "minecraft.exe": ["video", "Minecraft"], "javaw.exe": ["video", "A Java game"], "robloxplayerbeta.exe": ["video", "Roblox"],
   "valorant.exe": ["video", "Valorant"], "valorant-win64-shipping.exe": ["video", "Valorant"], "fortniteclient-win64-shipping.exe": ["video", "Fortnite"],
-  "gta5.exe": ["video", "GTA V"], "leagueclient.exe": ["video", "League of Legends"], "primevideo.exe": ["video", "Prime Video"], "instagram.exe": ["social", "Instagram"],
+  "gta5.exe": ["video", "GTA V"], "leagueclient.exe": ["video", "League of Legends"],
+  "xboxpcapp.exe": ["video", "Xbox"], "eadesktop.exe": ["video", "EA app"], "ubisoftconnect.exe": ["video", "Ubisoft Connect"], "goggalaxy.exe": ["video", "GOG Galaxy"],
+  "cs2.exe": ["video", "Counter-Strike 2"], "dota2.exe": ["video", "Dota 2"], "r5apex.exe": ["video", "Apex Legends"], "rocketleague.exe": ["video", "Rocket League"],
+  "overwatch.exe": ["video", "Overwatch"], "cod.exe": ["video", "Call of Duty"], "bgmi.exe": ["video", "BGMI"], "genshinimpact.exe": ["video", "Genshin Impact"], "primevideo.exe": ["video", "Prime Video"], "instagram.exe": ["social", "Instagram"],
 };
 // Games themselves (not their launchers, where you browse and buy): Mirror asks how long you want to play.
-const GAMES = new Set(["minecraft.exe", "javaw.exe", "robloxplayerbeta.exe", "valorant.exe", "valorant-win64-shipping.exe", "fortniteclient-win64-shipping.exe", "gta5.exe", "leagueclient.exe"]);
+const GAMES = new Set(["minecraft.exe", "javaw.exe", "robloxplayerbeta.exe", "valorant.exe", "valorant-win64-shipping.exe", "fortniteclient-win64-shipping.exe", "gta5.exe", "leagueclient.exe",
+  "cs2.exe", "dota2.exe", "r5apex.exe", "rocketleague.exe", "overwatch.exe", "cod.exe", "bgmi.exe", "genshinimpact.exe"]);
+// EA SPORTS FC and FIFA: one program per year (FC25.exe, FIFA23.exe).
+const YEARLY_GAME = /^(fc|fifa)\d{2}\.exe$/;
 // Chatting is not scrolling.
 const MESSAGE_APPS: Record<string, string> = {
   "whatsapp.exe": "WhatsApp", "whatsapp.root.exe": "WhatsApp", "telegram.exe": "Telegram", "signal.exe": "Signal", "outlook.exe": "Outlook", "olk.exe": "Outlook",
@@ -38,6 +44,12 @@ const WASTE_TITLES: [RegExp, Activity["category"], string][] = [
   [/\bInstagram\b/, "social", "Instagram"], [/\bTikTok\b/, "shortVideo", "TikTok"], [/\bReddit\b/, "social", "Reddit"], [/\bFacebook\b/, "social", "Facebook"],
   [/(^|[\s/] )X$|\bTwitter\b|\/ X$/, "social", "X"], [/\bThreads\b/, "social", "Threads"], [/\bPinterest\b/, "social", "Pinterest"], [/\b9GAG\b/i, "social", "9GAG"],
   [/\bNetflix\b/, "video", "Netflix"], [/\bPrime Video\b/, "video", "Prime Video"], [/\bHotstar\b/i, "video", "Hotstar"], [/\bTwitch\b/, "video", "Twitch"],
+  // Reddit posts are titled "Post title : r/india", with no "Reddit".
+  [/(^|\s:\s)r\/\w+$/, "social", "Reddit"],
+  // Not feeds, but easy hours (the same sites Chrome counts as browsing): shopping, scores, browser games.
+  [/\bAmazon\.(in|com)\b/i, "browse", "Shopping"], [/\bFlipkart\b/i, "browse", "Shopping"], [/\bMyntra\b/i, "browse", "Shopping"], [/\bMeesho\b/i, "browse", "Shopping"],
+  [/\bAJIO\b/, "browse", "Shopping"], [/\bNykaa\b/i, "browse", "Shopping"], [/\bCricbuzz\b/i, "browse", "Sports scores"], [/\bESPNcricinfo\b/i, "browse", "Sports scores"],
+  [/\bPoki\b/, "browse", "Online games"], [/\bCrazyGames\b/i, "browse", "Online games"], [/\bPinkvilla\b/i, "browse", "Celebrity news"],
   [/\bJioCinema\b/i, "video", "JioCinema"], [/\bSony ?LIV\b/i, "video", "SonyLIV"], [/\bZEE5\b/i, "video", "ZEE5"], [/\bCrunchyroll\b/, "video", "Crunchyroll"], [/\bMX Player\b/i, "video", "MX Player"], [/\bDisney\+/, "video", "Disney+"],
 ];
 const STUDY_TITLES: [RegExp, string][] = [
@@ -60,7 +72,8 @@ export function pageTitle(title: string): string {
 /** Your corrections on this computer, by program (exe): study, time-waster, neither, or a game. Never uploaded. */
 export type ExeRules = Record<string, "study" | "waste" | "other" | "game">;
 const PRETTY = (exe: string) => exe.replace(/\.exe$/i, "").replace(/^./, (c) => c.toUpperCase());
-export function desktopActivity(exe: string, title: string, chromeCovered: boolean, rules: ExeRules = {}): Activity & { covered?: boolean } {
+/** `gameFolder`: the program runs from a game library (Steam, Xbox, Epic, EA, Riot), so it's a game even if no list knows it. */
+export function desktopActivity(exe: string, title: string, chromeCovered: boolean, rules: ExeRules = {}, gameFolder = false): Activity & { covered?: boolean } {
   const app = exe.toLowerCase();
   const r = rules[app];
   if (r === "game") return { category: "video", kind: "waste", label: WASTE_APPS[app]?.[1] ?? PRETTY(exe), game: true };
@@ -88,6 +101,8 @@ export function desktopActivity(exe: string, title: string, chromeCovered: boole
     return judgeVideo(video);
   }
   for (const [re, name] of STUDY_TITLES) if (re.test(page)) return { category: "neutral", kind: "study", label: `Studying: ${name}` };
+  if (YEARLY_GAME.test(app)) return { category: "video", kind: "waste", label: app.startsWith("fc") ? `EA SPORTS FC ${app.slice(2, 4)}` : `FIFA ${app.slice(4, 6)}`, game: true };
+  if (gameFolder && !WASTE_APPS[app] && !BROWSERS[app]) return { category: "video", kind: "waste", label: PRETTY(exe), game: true };
   if (WASTE_APPS[app]) { const [category, name] = WASTE_APPS[app]; return { category, kind: "waste", label: name, ...(GAMES.has(app) ? { game: true } : name === "Netflix" || name === "Prime Video" ? { streaming: true } : {}) }; }
   const STREAM = new Set(["Netflix", "Prime Video", "Hotstar", "JioCinema", "SonyLIV", "ZEE5", "Crunchyroll", "MX Player", "Disney+"]);
   for (const [re, category, name] of WASTE_TITLES) if (re.test(page)) return { category, kind: "waste", label: browser ? `${name} in ${browser}` : name, ...(STREAM.has(name) ? { streaming: true } : {}) };

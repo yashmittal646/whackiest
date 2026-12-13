@@ -148,7 +148,9 @@ async function enrich(days: DevicePacket[], spans: Span[], from: number, now: nu
 }
 
 /** Recounts the last three days from Android's usage log. App names are dropped here. */
-export async function measure(): Promise<{ days: DevicePacket[]; sleep: Record<string, Sleep>; problem: string; kinds: { study: number; waste: number; all?: boolean } | null }> {
+/** Study and time-waste minutes on this phone today, by clock hour. Kept on the phone (not in packets). */
+export type DayBandData = { study: number[]; waste: number[] };
+export async function measure(): Promise<{ days: DevicePacket[]; sleep: Record<string, Sleep>; problem: string; kinds: { study: number; waste: number; all?: boolean } | null; band?: DayBandData }> {
   const stored = await loadDays(), now = Date.now(), { sleep, problem } = await readSleep(now);
   const join = (days: DevicePacket[]) => days.map((d) => ({ ...d, sleepMin: sleep[d.date]?.min ?? null }));
   if (!Native.hasUsageAccess()) return { days: join(stored), sleep, problem, kinds: null };
@@ -157,7 +159,8 @@ export async function measure(): Promise<{ days: DevicePacket[]; sleep: Record<s
   const spans = await Native.usage(from, now), track = trackPhone(spans, from, now, rules);
   const days = join(keepFuller(stored, await enrich(phonePackets(track, now), spans, from, now), now));
   await Storage.setItemAsync("days", JSON.stringify(days));
-  return { days, sleep, problem, kinds: await everywhere(kindMinutes(spans, dayStart(now), now, rules), now) };
+  const t = track.days[dayKey(now)], zero = () => new Array<number>(24).fill(0);
+  return { days, sleep, problem, kinds: await everywhere(kindMinutes(spans, dayStart(now), now, rules), now), band: { study: t?.hourlyStudy ?? zero(), waste: t?.hourlyWaste ?? zero() } };
 }
 
 /** Today's study and time-wasting on this phone plus what your laptop and computer reported (their live notes). */
