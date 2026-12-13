@@ -160,6 +160,61 @@ export function sleepSummary(nights: SleepNight[]): { avg: number; shortest: Sle
   return { avg: Math.round(avg(nights.map((n) => n.min))!), shortest: sorted[0]!, longest: sorted.at(-1)!, bedtimeSpread: spread, avgBed: at(mean), avgWake: at(avg(wakes)) };
 }
 
+// ---- What costs you sleep ----------------------------------------------------------------------------------------
+/** The hours that can eat into a night, in order. A day (04:00 to 04:00) ends with the night that follows it. */
+export const LATE_HOURS = [22, 23, 0, 1, 2, 3];
+/** Time-wasting after 23:00 that marks a night as a "late scrolling" one. */
+export const LATE_WASTE_MIN = 20;
+export interface SleepCost {
+  /** Nights with LATE_WASTE_MIN+ minutes of time-wasting after 23:00, and the rest: how many, and average sleep. */
+  late: { nights: number; sleep: number }; calm: { nights: number; sleep: number };
+  /** Average minutes of time-wasting in each late hour, on your shorter nights and on the others. */
+  hours: { hour: number; short: number; other: number }[];
+  /** The hour with the most extra time-wasting on shorter nights, if any stands out. */
+  worst: number | null;
+  nights: { date: string; sleep: number; lateWaste: number; lastUse: string | null }[];
+}
+/**
+ * Which late hours go with your shorter nights, from your own records: time-wasting by hour (all devices) next to the
+ * sleep that followed. Associated with, not proof: it needs 3+ nights on each side before it compares anything.
+ */
+export function sleepCost(rows: DayRow[], nights: SleepNight[]): SleepCost | null {
+  const slept = new Map(nights.map((n) => [n.date, n.min]));
+  const list = rows.flatMap((r) => {
+    const sleep = slept.get(r.date) ?? r.all.sleepMin;
+    if (sleep == null) return [];
+    const last = r.phone?.lastUse ?? null;
+    return [{ date: r.date, sleep, lateWaste: r.all.lateDoomMin, lastUse: last === null ? null : clock(last), hourly: r.all.hourlyDoom }];
+  });
+  if (list.length < 4) return null;
+  const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
+  const late = list.filter((n) => n.lateWaste >= LATE_WASTE_MIN), calm = list.filter((n) => n.lateWaste < LATE_WASTE_MIN);
+  const median = [...list].sort((a, b) => a.sleep - b.sleep)[Math.floor(list.length / 2)]!.sleep;
+  const short = list.filter((n) => n.sleep < median), other = list.filter((n) => n.sleep >= median);
+  const hours = LATE_HOURS.map((hour) => ({ hour, short: mean(short.map((n) => n.hourly[hour] ?? 0)), other: mean(other.map((n) => n.hourly[hour] ?? 0)) }));
+  const top = [...hours].sort((a, b) => b.short - b.other - (a.short - a.other))[0]!;
+  return {
+    late: { nights: late.length, sleep: mean(late.map((n) => n.sleep)) }, calm: { nights: calm.length, sleep: mean(calm.map((n) => n.sleep)) },
+    hours, worst: short.length >= 2 && top.short - top.other >= 3 ? top.hour : null,
+    nights: list.map(({ hourly: _, ...n }) => n),
+  };
+}
+/** The findings in plain words, strongest first. Empty when there's nothing to say yet. */
+export function sleepCostText(c: SleepCost): string[] {
+  const hm = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`, out: string[] = [];
+  if (c.late.nights >= 3 && c.calm.nights >= 3) {
+    const d = c.calm.sleep - c.late.sleep;
+    out.push(d >= 10
+      ? `On the ${c.late.nights} nights with ${LATE_WASTE_MIN}+ minutes on time-wasters after 23:00, you slept ${hm(d)} less on average (${hm(c.late.sleep)}) than on the other ${c.calm.nights} nights (${hm(c.calm.sleep)}). That's an association, not proof.`
+      : `Late time-wasting hasn't gone with shorter sleep so far: ${hm(c.late.sleep)} on the ${c.late.nights} late nights, ${hm(c.calm.sleep)} on the other ${c.calm.nights}.`);
+  }
+  if (c.worst !== null) {
+    const h = c.hours.find((x) => x.hour === c.worst)!, at = (x: number) => `${String(x).padStart(2, "0")}:00`;
+    out.push(`On your shorter nights, the hour from ${at(h.hour)} to ${at((h.hour + 1) % 24)} had the most extra time-wasting: ${h.short} min on average, against ${h.other} on your other nights.`);
+  }
+  return out;
+}
+
 /** The Sunday summary: the week in three lines, against the week before, with the best and worst day. */
 export function weeklyText(rows: DayRow[], end: string): { title: string; text: string } | null {
   const now = window(rows, end, 7), before = window(rows, end, 7, 1);

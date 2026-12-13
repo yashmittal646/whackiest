@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import Storage from "expo-sqlite/kv-store";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  change, clock, dayKey, dayRows, desk, deviceGap, faceSummary, goalStreak, hourAverages, nudgeStats, phoneUse, restlessness, sleepSummary,
+  change, clock, dayKey, sleepCost, sleepCostText, dayRows, desk, deviceGap, faceSummary, goalStreak, hourAverages, nudgeStats, phoneUse, restlessness, sleepSummary,
   wasteKinds, week, window, worstBest, type DayRow, type DevicePacket, type Sleep, type SleepNight,
   type PostureNudge, wasted, hourly,
 } from "@mirror/shared";
@@ -151,6 +151,8 @@ export function DetailedReport({ packets, sleep, sample }: { packets: DevicePack
     ? rows.filter((r) => r.all.sleepMin !== null).map((r) => ({ date: r.date, min: r.all.sleepMin!, from: "sample" }))
     : Object.entries(sleep).map(([date, s]) => ({ date, min: s.min, start: s.start, end: s.end, from: s.from })).sort((a, b) => (a.date < b.date ? -1 : 1));
   const recent = nights.slice(-7), sl = sleepSummary(recent);
+  // What costs you sleep: late time-wasting by hour next to the night that followed, over everything recorded.
+  const cost = sleepCost(rows, nights), costSays = cost ? sleepCostText(cost) : [];
   const from: Record<string, string> = { phone: "estimated from your phone", health: "from your watch", you: "typed in by you", sample: "sample" };
 
   return (
@@ -221,6 +223,10 @@ export function DetailedReport({ packets, sleep, sample }: { packets: DevicePack
             </Tiles>
           </>
         ) : <Copy>No nights measured yet.</Copy>}
+        {costSays.length ? <View style={{ gap: 6, marginTop: 4 }}>
+          <Copy style={{ fontFamily: F.strong }}>What costs you sleep</Copy>
+          {costSays.map((t) => <Copy key={t}>{t}</Copy>)}
+        </View> : cost ? <Fine>{`What costs you sleep: ${cost.nights.length} nights so far. Mirror compares once it has 3 nights with late time-wasting and 3 without.`}</Fine> : null}
         <Fine>{`${hm(w.lateMin)} on screens after 23:00 this week${use.days ? `; phone used past midnight on ${use.pastMidnight} of ${use.days} nights` : ""}.`}</Fine>
       </Card>
 

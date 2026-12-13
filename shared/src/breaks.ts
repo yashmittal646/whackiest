@@ -5,7 +5,9 @@ import type { Activity } from "./activity.ts";
  * your devices (the list travels in their live notes). Games keep their own rules. Kotlin: Breaks.kt.
  */
 export type Break = [from: number, until: number];
-export const BREAK_CHOICES = [15, 30, 60];
+/** Longer breaks, chosen in the apps. A nudge offers 1 to BREAK_PICK_MAX minutes on a wheel. */
+export const BREAK_CHOICES = [30, 60, 90, 120];
+export const BREAK_PICK_MAX = 30;
 /** Breaks a day, in all. Without a ceiling, "on a break" would switch Mirror off. */
 export const BREAK_DAY_MS = 120 * 60000;
 /** Kept long enough for the phone's recount of the last three days. */
@@ -15,8 +17,10 @@ const KEEP_MS = 4 * 86400000;
 export const breakUntil = (all: Break[], now: number): number => Math.max(0, ...all.filter(([a, b]) => a <= now && now < b).map(([, b]) => b));
 /** Minutes of break left today. */
 export const breakLeft = (all: Break[], now: number): number => Math.max(0, Math.floor((BREAK_DAY_MS - all.filter(([a]) => dayKey(a) === dayKey(now)).reduce((n, [a, b]) => n + b - a, 0)) / 60000));
+/** The longest break a nudge's wheel offers: 30 minutes, or whatever is left today (0: none, so no break button). */
+export const breakOffer = (all: Break[], now: number): number => Math.min(BREAK_PICK_MAX, breakLeft(all, now));
 export function startBreak(all: Break[], min: number, now: number): Break[] {
-  const ms = Math.min(min, 60, breakLeft(all, now)) * 60000;
+  const ms = Math.min(min, BREAK_DAY_MS / 60000, breakLeft(all, now)) * 60000;
   return breakUntil(all, now) || !(ms > 0) ? all : [...all, [now, now + ms]];
 }
 export const endBreak = (all: Break[], now: number): Break[] => all.map(([a, b]) => [a, a <= now && now < b ? now : b]);

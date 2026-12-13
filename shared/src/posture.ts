@@ -151,6 +151,13 @@ export function postureCoach(c: Coach | null | undefined, r: Reading, now: numbe
   return { coach: n, say: null };
 }
 /** True while posture nudges should stay quiet because the camera probably moved. */
+/**
+ * The wait before the next posture nudge. Each one you didn't follow (no "sitting well" since) doubles it: 15, 30,
+ * then 60 minutes. Nudging every 15 minutes all evening only taught people to ignore them.
+ */
+export const postureGapMs = (unheeded: number): number => 15 * 60000 * 2 ** Math.min(Math.max(unheeded - 1, 0), 2);
+/** How many posture nudges in a row went unheeded, after this reading (a sure "sitting well" starts over). */
+export const unheededAfter = (n: number | undefined, slouching: boolean | null, nudged: boolean): number => (slouching === false ? 0 : (n ?? 0) + (nudged ? 1 : 0));
 export const postureQuiet = (c: Coach | null | undefined): boolean => c?.told === "moved";
 
 /** One posture nudge, kept on the device that gave it, for the report. */

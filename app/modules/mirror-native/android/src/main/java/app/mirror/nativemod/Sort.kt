@@ -14,6 +14,23 @@ object Sort {
   private const val SAME_VISIT = 60_000L
   private const val NEAR_STUDY = 5 * 60_000L
 
+  /** "This is study" on a nudge covers one visit: being away this long ends it. TypeScript: VISIT_GAP_MS. */
+  const val VISIT_GAP = 2 * 60_000L
+  /** `marks`: when you pressed it, and in which app. The whole visit around it is tagged "#visit". */
+  fun visits(spans: List<Span>, marks: List<Pair<String, Long>>): List<Span> {
+    val mine = HashSet<Span>()
+    for ((pkg, at) in marks.groupBy({ it.first }, { it.second })) {
+      val visit = mutableListOf<Span>()
+      fun close() {
+        if (visit.isNotEmpty() && at.any { it >= visit.first().start && it < visit.last().end + VISIT_GAP }) mine.addAll(visit)
+        visit.clear()
+      }
+      for (s in spans.filter { it.pkg.substringBefore('#') == pkg }) { if (visit.isNotEmpty() && s.start - visit.last().end >= VISIT_GAP) close(); visit.add(s) }
+      close()
+    }
+    return spans.map { if (it in mine) it.copy(pkg = it.pkg.substringBefore('#') + "#visit") else it }
+  }
+
   fun tag(spans: List<Span>, videoApp: String, lectures: List<Pair<Long, Long>>, lecturesFrom: Long, depends: Set<String>, study: Set<String>, isGame: (String) -> Boolean): List<Span> {
     val studied = spans.filter { it.pkg in study }
     val long = HashSet<Span>()

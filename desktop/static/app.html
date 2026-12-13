@@ -16,7 +16,7 @@
       <p class="row-text"><b>Sign in</b> to see this computer with your phone and laptop in one report. <a href="#account">Sign in on the Account page</a>, or later.</p>
       <button id="setup-done" class="main">Done</button></div>
     <div class="hero-top"><div id="eye"></div><div><span id="score">0</span><p class="unit">min on time-wasters today</p><p id="limit-line"></p><p id="doing"></p><p id="paused" hidden>Nudges paused</p></div></div>
-    <div id="rest"><p id="rest-q"></p><div class="choices"><button data-min="15">15 min</button><button data-min="30">30 min</button><button data-min="60">1 hour</button><button data-min="0" hidden>End break</button></div></div>
+    <div id="rest"><p id="rest-q"></p><div class="choices"><button data-min="30">30 min</button><button data-min="60">1 hour</button><button data-min="90">1.5 hours</button><button data-min="120">2 hours</button><button data-min="0" hidden>End break</button></div></div>
     <div class="stats big"><div><b id="study">0</b><span id="study-note">min studying</span></div><div><b id="screen">0</b>screen min</div><div><b id="doom">0</b>doom-scrolling min</div><div><b id="live-score">0</b>score right now</div></div>
     <h2>Hour by hour</h2>
     <div id="hours" class="hours" role="img" aria-label="Doom-scrolling minutes by hour today"></div>
@@ -36,7 +36,7 @@
 
   <section id="nudges" class="page-sec pink"><h2>Nudges</h2>
     <div class="row"><span><b>Daily limit on time-wasters</b><small>Used by nudges ("8 minutes left today")</small></span><button id="limit-down">−15</button><b id="limit">60 min</b><button id="limit-up">+15</button></div>
-    <label class="row"><span><b>Tough-love nudges</b><small>Blunt words when you're wasting time</small></span><input id="blunt" type="checkbox"></label>
+    <label class="row"><span><b>Nudge voice</b><small>How nudges speak to you</small></span><select id="voice"><option value="plain">Plain</option><option value="blunt">Tough love</option><option value="friend">Friend (Hinglish)</option><option value="poet">Shayari</option></select></label>
     <label class="row"><span><b>Switch alerts</b><small>A word 25 seconds after you open a time-waster</small></span><input id="alerts" type="checkbox"></label>
     <label class="row"><span><b>Chrome has the Mirror extension</b><small>Leave Chrome to the extension, so nothing counts twice</small></span><input id="chrome" type="checkbox"></label>
     <label class="row"><span><b>Start with Windows</b><small>Mirror starts quietly in the corner when you sign in</small></span><input id="login" type="checkbox"></label>

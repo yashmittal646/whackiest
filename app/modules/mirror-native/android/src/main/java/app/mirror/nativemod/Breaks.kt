@@ -16,7 +16,7 @@ object Breaks {
     (mine + theirs).filter { it.second > now - KEEP_MS }.groupBy { it.first }.map { (a, l) -> Pair(a, l.minOf { it.second }) }.sortedBy { it.first }.takeLast(30)
   /** Time on a break is tagged "#break", so it doesn't count as wasted. Study videos stay study. */
   fun tag(spans: List<Span>, breaks: List<Pair<Long, Long>>): List<Span> = spans.flatMap { s ->
-    if (s.pkg.endsWith("#study")) return@flatMap listOf(s)
+    if (s.pkg.endsWith("#study") || s.pkg.endsWith("#visit")) return@flatMap listOf(s)
     val out = mutableListOf<Span>()
     var at = s.start
     for ((a, b) in breaks.sortedBy { it.first }) {
@@ -43,7 +43,7 @@ object Breaks {
   }
   @Synchronized fun start(c: Context, min: Int) {
     val now = System.currentTimeMillis()
-    val ms = minOf(min, 60, left(c)) * 60_000L
+    val ms = minOf(min, 120, left(c)) * 60_000L
     if (on(c) || ms <= 0) return
     save(c, all(c) + Pair(now, now + ms))
     prefs(c).edit().putLong("breakEnd", now + ms).apply()

@@ -51,8 +51,6 @@ interface Native {
   followCamera(until: number): void;
   /** When "I'm sitting fine" was pressed on a posture card (0 if not), once. */
   takePostureFine(): number;
-  /** "This is study" rules made from nudge cards, as JSON {package: "study"}, once. */
-  takeRules(): string;
   /** Your other devices' live notes as JSON (empty list when not signed in). */
   liveNotes(): Promise<string>;
   /** What nudges may mention: your daily limit, today's doom-scrolling (all devices) and last night's sleep. */
@@ -62,8 +60,9 @@ interface Native {
   appNames(pkgs: string): string;
   batteryFree(): boolean;
   openBatterySettings(): void;
-  /** Tough-love nudges: blunt words when wasting time. On unless switched off. */
-  bluntOn(): boolean;
+  /** How nudges speak: plain, blunt, friend or poet. */
+  voice(): string;
+  setVoice(voice: string): void;
   setBlunt(on: boolean): void;
 }
 export const Native = requireNativeModule<Native>("MirrorNative");

@@ -39,10 +39,6 @@ onState(async () => {
   $("screen").textContent = String(d.screenMin);
   $("doom").textContent = String(d.doomMin);
   $("late").textContent = String(d.lateNightMin);
-  const left = Math.ceil((t.intentUntil - now) / 60000);
-  const intent = $<HTMLButtonElement>("intent");
-  intent.disabled = left > 0;
-  intent.textContent = left > 0 ? `On purpose for ${left} more min: not counted as doom-scrolling` : "I'm here on purpose";
   const seen = (await loadPosture()).face, fresh = seen && Date.now() - seen.at < 30 * 60000;
   $("doing").textContent = [s.doing ? `Now: ${s.doing.label}` : "", fresh ? `Face: ${describe(seen)}` : ""].filter(Boolean).join("\n");
   $("doing").className = s.doing?.kind ?? "";
@@ -54,8 +50,9 @@ onState(async () => {
 });
 
 // Tough love: on unless switched off.
-void chrome.storage.local.get("blunt").then(({ blunt }) => { $<HTMLInputElement>("blunt").checked = blunt !== false; });
-$<HTMLInputElement>("blunt").onchange = (e) => void chrome.storage.local.set({ blunt: (e.target as HTMLInputElement).checked });
+// How nudges speak. The old tough-love switch (on unless turned off) becomes Tough love or Plain.
+void chrome.storage.local.get(["voice", "blunt"]).then(({ voice, blunt }) => { $<HTMLSelectElement>("voice").value = (voice as string | undefined) ?? (blunt === false ? "plain" : "blunt"); });
+$<HTMLSelectElement>("voice").onchange = (e) => void chrome.storage.local.set({ voice: (e.target as HTMLSelectElement).value });
 $<HTMLInputElement>("alerts").onchange = (e) => void send({ cmd: (e.target as HTMLInputElement).checked ? "alerts-on" : "alerts-off" });
 $("demo-stop").onclick = () => void send({ cmd: "demo-off" });
 void chrome.storage.local.get("account").then(({ account }) => { const a = account as { lastSync: number } | undefined; if (a && Date.now() - a.lastSync > 2 * 60000) void send({ cmd: "sync" }); });
@@ -67,7 +64,6 @@ void chrome.runtime.sendMessage({ cmd: "live" }).then((r: { lines: string[] | nu
 });
 for (const b of document.querySelectorAll<HTMLButtonElement>("#rest-row button")) b.onclick = () => void send({ cmd: "break", min: Number(b.dataset.min) });
 $("rest-end").onclick = () => void send({ cmd: "break", min: 0 });
-$("intent").onclick = () => void send({ cmd: "intent" });
 $("demo").onclick = async () => { await send({ cmd: (await load()).demo ? "demo-off" : "demo-on" }); };
 $("share").onclick = () => void chrome.tabs.create({ url: "account.html" });
 $("posture").onclick = () => void chrome.tabs.create({ url: "posture.html" });

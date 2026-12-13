@@ -11,7 +11,14 @@ import android.content.Intent
 class Restart : BroadcastReceiver() {
   override fun onReceive(c: Context, i: Intent) {
     if (i.action != Intent.ACTION_BOOT_COMPLETED && i.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-    if (!WatchService.prefs(c).getBoolean("on", false)) return
-    try { WatchService.start(c) } catch (e: Exception) { android.util.Log.w("Mirror", "Watcher could not restart", e) }
+    revive(c)
+  }
+
+  companion object {
+    /** Only when it isn't running: starting it again from the background would cost it the camera. */
+    fun revive(c: Context) {
+      if (WatchService.running || !WatchService.prefs(c).getBoolean("on", false)) return
+      try { WatchService.start(c) } catch (e: Exception) { android.util.Log.w("Mirror", "Watcher could not restart", e) }
+    }
   }
 }

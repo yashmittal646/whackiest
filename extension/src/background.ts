@@ -1,4 +1,4 @@
-import { asBreak, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
+import { asBreak, type Voice, postureGapMs, unheededAfter, visitKey, VISIT_GAP_MS, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
 import { clock, current, load, loadPosture, newState, type Command, type Message, type Posture, type State } from "./store.ts";
 import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
@@ -11,7 +11,6 @@ const IDLE_SEC = 120, STUDY_IDLE_SEC = 90;
 const CHECK_MS = { real: BURST_MIN * 60000, demo: 12000 };
 const BLINK_MS = BLINK_EVERY_MIN * 60000;
 /** At most one posture nudge every 15 minutes. */
-const POSTURE_GAP_MS = 15 * 60000;
 
 // All writes run one after another so events cannot overwrite each other.
 let queue: Promise<unknown> = Promise.resolve();
@@ -94,11 +93,25 @@ async function pageInfo(tab: chrome.tabs.Tab): Promise<PageInfo | null> {
 const CARD_HOSTS: string[] = ((chrome.runtime.getManifest().host_permissions ?? []) as string[]).map((p) => p.replace(/^https:\/\/(\*\.)?/, "").replace(/\/\*$/, ""));
 const cardSite = (url: string | undefined) => { try { const h = new URL(url ?? "").hostname; return CARD_HOSTS.some((d) => h === d || h.endsWith("." + d)); } catch { return false; } };
 
+/**
+ * "This is study" on a nudge: this tab counts as study until it goes somewhere else, or you've been away two minutes.
+ * The address is held in memory for the visit only.
+ */
+async function studying(tab: chrome.tabs.Tab | undefined, video: Video | null): Promise<boolean> {
+  const v = (await chrome.storage.session.get("studyVisit")).studyVisit as { tab: number; key: string; at: number } | undefined, now = Date.now();
+  if (!v) return false;
+  const same = tab?.id === v.tab, here = same && visitKey(tab?.url, video?.channel ?? null) === v.key && now - v.at < VISIT_GAP_MS;
+  if (!here) { if (same || now - v.at >= VISIT_GAP_MS) await chrome.storage.session.remove("studyVisit"); return false; }
+  // An open tab with nobody there isn't a visit.
+  if (tab?.audible || (await chrome.idle.queryState(IDLE_SEC)) === "active") await chrome.storage.session.set({ studyVisit: { ...v, at: now } });
+  return true;
+}
 /** The active tab, sorted into a kind of activity. The address and title are used here and dropped. */
 async function currentTab(): Promise<{ tab: chrome.tabs.Tab | undefined; act: Activity; video?: Video | null }> {
   const win = await chrome.windows.getLastFocused().catch(() => null);
   const [tab] = win ? await chrome.tabs.query({ active: true, windowId: win.id }) : [];
   const video = await videoInfo(tab);
+  if (await studying(tab, video)) return { tab, act: { category: "neutral", kind: "study", label: "Studying: your page" }, video };
   const act = activity(tab?.url, tab?.title ?? "", video, await loadRules());
   if (tab && unknownPage(tab.url, act)) {
     const info = await pageInfo(tab);
@@ -208,12 +221,14 @@ const keepReading = (m: Extract<Message, { cmd: "reading" }>) => update(async (s
     const step = postureStep(p.follow, m.reading, Date.now());
     p.follow = step.follow;
     if (step.follow) await chrome.alarms.create("posture-follow", { when: Date.now() + FOLLOW.everyMs });
-    const nudging = !!step.nudge && !kind && !postureQuiet(p.coach) && Date.now() - (p.lastPostureNudge ?? 0) >= POSTURE_GAP_MS && !(await muted("posture"));
+    const nudging = !!step.nudge && !kind && !postureQuiet(p.coach) && Date.now() - (p.lastPostureNudge ?? 0) >= postureGapMs(p.unheeded ?? 0) && !(await muted("posture"));
     // Unclear checks, a camera that moved, and one reminder after an ignored nudge.
     const coached = postureCoach(p.coach, m.reading, Date.now(), nudging);
     p.coach = coached.coach;
     if (coached.say && !kind) await notify("posture", !!s.demo, coached.say.text, coached.say.title, coached.say.kind === "moved" ? [{ label: "Set my good posture again", action: "posture-page", main: true }, { label: "Not now", action: "done" }] : coached.say.kind === "unclear" ? [{ label: "OK", action: "done", main: true, resume: true }] : undefined).catch((e) => console.error(e));
-    if (step.nudge && nudging) {
+    // Counted only when it was shown (the hourly limit or a break can hold it back).
+    const shown = !!step.nudge && nudging && (await notify("posture", !!s.demo, postureText(step.nudge.why)).catch((e) => { console.error(e); return false; }));
+    if (step.nudge && shown) {
       p.lastPostureNudge = Date.now();
       if (m.reading.pose) p.nudgePose = m.reading.pose;
       const day = (t.days[dayKey(now)] ??= newDay());
@@ -221,8 +236,8 @@ const keepReading = (m: Extract<Message, { cmd: "reading" }>) => update(async (s
       // The details stay in this browser; only the daily count syncs.
       const log = ((await chrome.storage.local.get("postureLog")).postureLog as PostureNudge[] | undefined) ?? [];
       await chrome.storage.local.set({ postureLog: [...log, nudgeDetail(step.nudge, Date.now(), "laptop")].slice(-50) });
-      await notify("posture", !!s.demo, postureText(step.nudge.why)).catch((e) => console.error(e));
     }
+    p.unheeded = unheededAfter(p.unheeded, m.reading.slouching, shown);
     if ((t.seat ?? 0) >= SEAT_MIN) kind = "stand";
   }
   if (kind && now >= t.intentUntil && now - t.lastNudge >= spec.nudge.cooldownMin * 60000) {
@@ -297,7 +312,7 @@ async function badge(score: number): Promise<void> {
 type Nudge = "doom" | "combined" | "eyes" | "stand" | "switch" | "drowsy" | "posture" | "blinky" | "welcome" | "episode" | "limit" | "break";
 const SAY: Record<Nudge, string> = {
   break: breakOver.text, episode: "Another episode?", limit: "You reached your daily limit on time-wasters.",
-  doom: "You've been scrolling for a while. Still what you came for?",
+  doom: "You've been scrolling for a while. Taking a break?",
   combined: "You've been hunched and scrolling. Quick reset?",
   eyes: "You're blinking less than usual. Look at something far away for 20 seconds.",
   stand: "You've been at the desk for 90 minutes. Stand up for a bit?",
@@ -323,36 +338,45 @@ async function mute(kind: string): Promise<void> {
 }
 
 type Button = { label: string; action: string; main?: boolean; resume?: boolean };
+/** Why a nudge was held back, the last 30, kept in this browser only: a quiet day can then be explained. */
+async function held(kind: string, why: string): Promise<false> {
+  const log = ((await chrome.storage.local.get("heldBack")).heldBack as [number, string, string][] | undefined) ?? [];
+  await chrome.storage.local.set({ heldBack: [...log, [Date.now(), kind, why]].slice(-30) });
+  return false;
+}
 const SCROLL = new Set<Nudge>(["doom", "combined", "switch"]);
 /** Shows a nudge; true if it was shown. `buttons` replace the usual ones (the first two also go on a notification). */
 async function notify(kind: Nudge, demo: boolean, say = SAY[kind], title = TITLE[kind], buttons?: Button[]): Promise<boolean> {
-  if (CARE.has(kind) && (await muted(kind))) return false;
+  if (CARE.has(kind) && (await muted(kind))) return held(kind, "muted for an hour");
   // Playing a game you chose to play: nothing may disturb you.
-  if ((await playing()) || (!demo && (await resting()))) return false;
+  if (await playing()) return held(kind, "playing a game");
+  if (!demo && (await resting())) return held(kind, "on a break");
   // Your phone or computer nudged you a moment ago: one nudge is enough.
-  if (SCROLL.has(kind) && !demo && nudgedElsewhere("browser", (await readOthers()) ?? [], Date.now())) return false;
+  if (SCROLL.has(kind) && !demo && nudgedElsewhere("browser", (await readOthers()) ?? [], Date.now())) return held(kind, "another device nudged you just now");
   // Posture nudges get "I'm sitting fine": a wrong nudge saves this pose as another good posture.
   if (kind === "posture" && !buttons) buttons = [{ label: "Done", action: "done", main: true, resume: true }, { label: "I'm sitting fine", action: "posture-fine", resume: true }, { label: "Not for an hour", action: "mute:posture", resume: true }];
-  // Three nudges an hour at most, of any kind.
-  const budget = nudgeBudget(((await chrome.storage.local.get("nudgeTimes")).nudgeTimes as number[] | undefined) ?? [], Date.now());
-  if (!budget.ok) return false;
-  await chrome.storage.local.set({ nudgeTimes: budget.times });
-  const { tab } = await currentTab(), study = (await chrome.storage.session.get("studyTab")).studyTab as number | undefined;
-  // After "I'm here on purpose" on a site, its scrolling nudges stay quiet until Chrome closes.
-  if (SCROLL.has(kind) && (await okayed(tab?.url))) return false;
+  // Three scrolling nudges an hour at most. Posture and eyes have their own waits, so they can't use these up.
+  if (SCROLL.has(kind)) {
+    const budget = nudgeBudget(((await chrome.storage.local.get("nudgeTimes")).nudgeTimes as number[] | undefined) ?? [], Date.now());
+    if (!budget.ok) return held(kind, "three nudges in the last hour");
+    await chrome.storage.local.set({ nudgeTimes: budget.times });
+  }
+  const { tab, act } = await currentTab(), rest = breakOffer(await loadBreaks(), Date.now()), study = (await chrome.storage.session.get("studyTab")).studyTab as number | undefined;
+  // After "Not now" on a site, its scrolling nudges stay quiet until Chrome closes.
+  if (SCROLL.has(kind) && (await okayed(tab?.url))) return held(kind, "you said Not now on this site");
   if (SCROLL.has(kind)) { await chrome.storage.session.set({ liveNudgedAt: Date.now() }); lastLive.sig = ""; }
   const back = study !== undefined && !!(await chrome.tabs.get(study).catch(() => null));
   // A card in a Chrome window that isn't in front would go unseen (you're in another program): use a notification then.
   const front = !!(await chrome.windows.getLastFocused().catch(() => null))?.focused;
   if (front && tab?.id && cardSite(tab.url)) try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showCard, args: [{ title, text: say, back: CARE.has(kind) ? false : back, demo, care: CARE.has(kind) ? kind : undefined, look: kind === "posture" ? "posture" : undefined, buttons }] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showCard, args: [{ title, text: say, back: CARE.has(kind) ? false : back, demo, care: CARE.has(kind) ? kind : undefined, look: kind === "posture" ? "posture" : undefined, buttons, rest }] });
     await chrome.notifications.clear("mirror-nudge");
     return true;
   } catch { /* not a site Mirror may draw on */ }
   await chrome.notifications.clear("mirror-nudge");
   // A posture or eye nudge as a notification: its button mutes that kind for an hour, not scrolling nudges.
   // The notification's buttons do what the card's would (it has room for two).
-  const actions = buttons ? buttons.filter((b) => b.action !== "done").slice(0, 2) : CARE.has(kind) ? [{ label: "Not for an hour", action: `mute:${kind}` }] : [{ label: "I'm here on purpose", action: "purpose" }, { label: "This is study", action: "study" }];
+  const actions = buttons ? buttons.filter((b) => b.action !== "done").slice(0, 2) : CARE.has(kind) ? [{ label: "Not for an hour", action: `mute:${kind}` }] : [rest ? { label: `I'm on a break (${Math.min(15, rest)} min)`, action: `break:${Math.min(15, rest)}` } : { label: "Not now", action: "purpose" }, { label: "This is study", action: "study" }];
   await chrome.storage.session.set({ noteActions: actions.map((b) => b.action) });
   await chrome.notifications.create("mirror-nudge", {
     type: "basic", iconUrl: "icon128.png", priority: 2,
@@ -363,7 +387,7 @@ async function notify(kind: Nudge, demo: boolean, say = SAY[kind], title = TITLE
   return true;
 }
 
-/** "I'm here on purpose": scrolling nudges stay away for a while; an hour on Netflix and other streaming. */
+/** "Not now", once today's breaks are used up: scrolling nudges stay away for a while; an hour on Netflix and other streaming. */
 const intent = async () => { const { act } = await currentTab(); await update((s) => { current(s).intentUntil = clock(s) + intentMinutes(!!act.streaming) * 60000; }); };
 
 // ---- Games: ask first, stay quiet, then time's up ----------------------------------------------------
@@ -436,7 +460,6 @@ const postureAdd = (b: Pose) => update(async () => { const p = await loadPosture
 const postureOn = async (base: Pose) => { await update(async () => setPosture({ ...(await loadPosture()), base, more: [], coach: undefined, old: false, last: null, tried: 0, error: "" })); await checkCamera(!!(await load()).demo); };
 
 async function command(cmd: Command): Promise<void> {
-  if (cmd === "intent") return intent();
   if (cmd === "sync") return sync();
   if (cmd === "unlink") return unlink();
   if (cmd === "posture-off") return postureOff();
@@ -502,7 +525,7 @@ async function message(act: Activity, elsewhere: string | null, st?: State): Pro
     app: act.label, hour: d.getHours(), minute: d.getMinutes(),
     minutesHere: r.wasteSince ? Math.round((now - r.wasteSince) / 60000) : null, wasteToday: day?.wasteMin ?? null,
     studyLabel: study ? studyPhrase(study.label) : null, studyMin: study ? Math.max(1, Math.round((study.last - study.start) / 60000)) : null, studyAgoMin: study ? Math.round((now - study.last) / 60000) : null,
-    elsewhere, nudgesToday: day?.nudges ?? 0, blunt: (await chrome.storage.local.get("blunt")).blunt !== false,
+    elsewhere, nudgesToday: day?.nudges ?? 0, voice: await chrome.storage.local.get(["voice", "blunt"]).then(({ voice, blunt }) => (voice as Voice | undefined) ?? (blunt === false ? "plain" : "blunt")),
     stats: ((await chrome.storage.local.get("lineStats")).lineStats as Record<string, [number, number]> | undefined) ?? {},
   });
 }
@@ -553,8 +576,10 @@ async function confirmSwitch(): Promise<void> {
   const { tab, act } = await currentTab(), win = await chrome.windows.getLastFocused().catch(() => null);
   if (!win?.focused || tab?.id !== p.tabId || act.kind !== "waste") return;
   const s = await load(), t = current(s), a = await loadAlerts(), now = Date.now();
-  if ((await okayed(tab?.url)) || (await resting())) return;
-  if (clock(s) < t.intentUntil || now - a.last < ALERT_GAP_MS) return;
+  if (await okayed(tab?.url)) return void held("switch", "you said Not now on this site");
+  if (await resting()) return void held("switch", "on a break");
+  if (clock(s) < t.intentUntil) return void held("switch", "Not now, a few minutes ago");
+  if (now - a.last < ALERT_GAP_MS) return void held("switch", "another nudge under 2 minutes ago");
   await chrome.storage.local.set({ alerts: { ...a, last: now } });
   // What your other devices were doing says more than this tab alone.
   const elsewhere = crossContext("browser", (await readOthers()) ?? [], now);
@@ -584,13 +609,16 @@ async function episodeCheck(tabId: number, title: string): Promise<void> {
   if (tab?.id !== tabId || act.kind !== "waste") return;
   await notify("episode", false, next.text, next.title, [{ label: "Stop here", action: "close", main: true }, { label: "One more", action: "done", resume: true }]);
 }
-/** "This is study" on a nudge: the rule for this site or channel, and this stretch's minutes back from time-wasting. */
+/** "This is study" on a nudge: this visit only (rules are made in the popup), and this stretch's minutes back from time-wasting. */
 async function thisIsStudy(): Promise<void> {
-  const r = ((await chrome.storage.session.get("runs")).runs as Runs | undefined) ?? {}, { act } = await currentTab();
-  await setRule("study");
+  const r = ((await chrome.storage.session.get("runs")).runs as Runs | undefined) ?? {}, { tab, act, video } = await currentTab(), key = visitKey(tab?.url, video?.channel ?? null);
+  if (tab?.id === undefined || !key) return;
+  await chrome.storage.session.set({ studyVisit: { tab: tab.id, key, at: Date.now() } });
+  before = (await currentTab()).act;
   const min = r.wasteSince ? Math.ceil((Date.now() - r.wasteSince) / 60000) : 0;
   delete r.wasteSince;
   await chrome.storage.session.set({ runs: r });
+  await update((s) => { s.doing = { label: before!.label, kind: "study" }; });
   if (min) await update((s) => { const t = current(s), k = dayKey(clock(s)); if (t.days[k]) t.days[k] = reclaim(t.days[k]!, min, act.category, new Date(clock(s)).getHours()); });
 }
 /** Daily limit: once a day, when today's time-wasting on all your devices reaches it. Looked at every 5 minutes. */
@@ -627,8 +655,8 @@ chrome.notifications.onButtonClicked.addListener((id, i) => {
   void chrome.storage.session.get("noteActions").then(async ({ noteActions }) => { const a = (noteActions as string[] | undefined)?.[i]; if (a) await card(a, (await currentTab()).tab); });
   void chrome.notifications.clear(id);
 });
-/** A choice made on the nudge card. The page itself can only ask for these things: back, close, purpose, done, mute. */
-/** Sites you said you are on on purpose, this browser session only. Held in memory, never written to disk. */
+/** A choice made on the nudge card. The page itself can only ask for these things: back, close, break, purpose ("Not now"), done, mute. */
+/** Sites you said "Not now" on, this browser session only. Held in memory, never written to disk. */
 const site = (url: string | undefined) => { try { return new URL(url ?? "").hostname; } catch { return ""; } };
 async function okayed(url: string | undefined): Promise<boolean> {
   return (((await chrome.storage.session.get("okay")).okay as string[] | undefined) ?? []).includes(site(url));
@@ -638,6 +666,8 @@ async function card(action: string, tab: chrome.tabs.Tab | undefined): Promise<v
   if (action.startsWith("mute:")) return mute(action.slice(5));
   if (action.startsWith("play:") || action === "more") return playChoice(action, tab);
   if (action === "done") return;
+  // In the demo, a break isn't real.
+  if (action.startsWith("break:")) return (await load()).demo ? intent() : takeBreak(Number(action.slice(6)) || 15);
   if (action === "posture-fine") return update(async () => { const p = await loadPosture(); if (p.base && p.nudgePose) await setPosture({ ...p, more: [...(p.more ?? []), p.nudgePose].slice(-4), nudgePose: undefined, coach: undefined, follow: null }); });
   if (action === "posture-page") { await chrome.tabs.create({ url: "posture.html" }); return; }
   if (action === "study") return thisIsStudy();
@@ -668,6 +698,7 @@ async function ruleHere(): Promise<{ target: { type: "site" | "channel"; key: st
 async function setRule(kind: Kind | null): Promise<void> {
   const { tab, video } = await currentTab(), target = ruleTarget(tab?.url, video?.channel ?? null);
   if (!target) return;
+  await chrome.storage.session.remove("studyVisit");
   const rules = await loadRules(), list = target.type === "site" ? rules.sites : rules.channels;
   if (kind) list[target.key] = kind; else delete list[target.key];
   // At most 300 rules: they are a short list of corrections, not a history.

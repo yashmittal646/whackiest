@@ -31,6 +31,7 @@ class AppsTest {
     assertEquals("study", a.kind("com.google.android.youtube#study", null).kind)
     val r = Apps(JSONObject(shared("phone-apps.json")), JSONObject(), JSONObject("""{"com.whatsapp":"auto","com.chess":"study"}"""))
     assertEquals(listOf("other", "waste", "study"), listOf("com.whatsapp", "com.whatsapp#waste", "com.chess#game").map { r.kind(it, null).kind })
+    assertEquals("study", r.kind("com.instagram.android#visit", null).kind)
     assertEquals(listOf("other", "study"), listOf("com.instagram.android#break", "com.chess#break").map { r.kind(it, null).kind })
   }
 

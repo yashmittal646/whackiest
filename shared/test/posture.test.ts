@@ -126,3 +126,11 @@ test("the coach: unclear checks, a camera that moved, and one reminder after an 
 test("a check keeps its middle pose for \"I'm sitting fine\"", () => {
   assert.ok(judge(looks(body({ down: 0.1 })), base).pose);
 });
+test("ignored posture nudges back off to an hour; sitting well starts over", async () => {
+  const { postureGapMs, unheededAfter } = await import("@mirror/shared");
+  assert.deepEqual([0, 1, 2, 3, 9].map((n) => postureGapMs(n) / 60000), [15, 15, 30, 60, 60]);
+  assert.equal(unheededAfter(undefined, true, true), 1);
+  assert.equal(unheededAfter(2, true, false), 2, "a slouch without a nudge changes nothing");
+  assert.equal(unheededAfter(3, false, false), 0, "sitting well");
+  assert.equal(unheededAfter(3, null, false), 3, "an unclear check changes nothing");
+});

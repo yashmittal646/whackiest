@@ -6,7 +6,7 @@ export interface State {
   /** studyAll: this computer plus what your other devices reported today. */
   today: { screen: number; doom: number; study: number; waste: number; studyAll: number };
   hourly: number[];
-  settings: { alerts: boolean; chromeCovered: boolean; atLogin: boolean; mini?: boolean; blunt?: boolean; limit?: number; setupSeen?: boolean };
+  settings: { alerts: boolean; chromeCovered: boolean; atLogin: boolean; mini?: boolean; blunt?: boolean; voice?: string; limit?: number; setupSeen?: boolean };
   account: { email: string; lastSync: number; error: string } | null;
   others: string[];
   week: { all: boolean; days: number; wastePerDay: number; studyPerDay: number; screenPerDay: number; best?: { date: string; m: number }; worst?: { date: string; m: number }; under: number } | null;

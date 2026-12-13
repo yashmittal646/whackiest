@@ -20,7 +20,7 @@ Screen-time tools count minutes on one device. That misses the pattern we kept s
 
 - Gives each minute a **doom score from 0 to 100**, based on what kind of page you're on, how often you switch tabs, how long you've been on feeds, the time of night, and posture.
 - Tells **studying** from **time-wasting**. PDFs, Google Docs and Drive, course sites, GitHub, Stack Overflow and Wikipedia count as studying. Feeds, Shorts and streaming count as time-wasting. YouTube is sorted by the video's own category: Education, Science & Technology and How-to count as learning, Music counts as listening, and Gaming or Entertainment count as time-wasting.
-- If you switch to a time-wasting site and stay **25 seconds**, it covers the page with a card. The card pauses the video and gives three choices: go back to what you were studying, close the tab, or say you're there on purpose (which quiets it for that site).
+- If you switch to a time-wasting site and stay **25 seconds**, it covers the page with a card. The card pauses the video and gives three choices: go back to what you were studying, close the tab, or say you're on a break (no nudges, and nothing counts as wasted until it ends).
 - Other nudges: after a long scroll, when you're slouching (two checks in a row), when you blink much less or much more than usual, when you look drowsy, and after 90 minutes at the desk.
 - **Posture** (optional): you show it your good posture once, then it checks for 6 seconds every 5 minutes. It notices your head dropping, leaning into the screen, your head bending down, hunched shoulders and tilt. There's a live view so you can see what it tracks, and a strictness setting.
 - **Eyes and face** (optional): every 20 minutes, 20 seconds of blink rate, drowsiness (eyes closing, yawning), whether you're facing the screen, and restlessness. Facial expression (smiling, frowning, neutral) is a separate opt-in, and it's reported as an expression, not a feeling.
@@ -30,7 +30,7 @@ Screen-time tools count minutes on one device. That misses the pattern we kept s
 
 - Reads which app is open (through Android's usage access) and turns it into daily totals. App names aren't stored.
 - Shows today's doom minutes, screen time, minutes after 23:00, and a bar of time spent studying against time on time-wasters. A Mirror day runs from 04:00 to 04:00, so 1 AM still counts towards the day before.
-- Checks every few seconds while the screen is on. If you open Instagram, Reddit, Snapchat or similar and stay 25 seconds, it draws a card over the app with **Back to Google Drive** (or whichever study app you were in), **Close this app** and **I'm here on purpose**.
+- Checks every few seconds while the screen is on. If you open Instagram, Reddit, Snapchat or similar and stay 25 seconds, it draws a card over the app with **Back to Google Drive** (or whichever study app you were in), **Close this app** and **I'm on a break**.
 - YouTube is judged by the title of the video that's playing. This is optional and needs notification access; without it YouTube never triggers a nudge.
 - Sleep comes from Health Connect, or you can type it in.
 - A 10-second posture check and a 20-second eyes-and-face check, both with a live camera view.
@@ -41,7 +41,7 @@ A small companion app for everything outside Chrome. It sits in the system tray 
 
 - Once a second it asks Windows which window is in front and how long since you last touched the keyboard or mouse. That covers every app (Discord, games, VS Code, Word) and every browser, including Edge, Firefox and private windows.
 - Browsers are judged by the page title Windows shows, since there's no web address to read. Chrome is left to the extension, so nothing is counted twice.
-- The same nudges, as a card on top of every window: **Back to** the study window you were in, **Minimise this window**, or **I'm here on purpose**.
+- The same nudges, as a card on top of every window: **Back to** the study window you were in, **Minimise this window**, or **I'm on a break**.
 - Joins the same account and syncs as part of the laptop.
 - Window titles are sorted in memory and dropped. Only daily totals and settings are saved, and the account is protected with Windows' own per-user encryption.
 

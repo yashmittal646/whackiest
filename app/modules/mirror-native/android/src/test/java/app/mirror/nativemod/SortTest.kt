@@ -16,6 +16,14 @@ class SortTest {
     assertEquals("before lectures were noted, it isn't judged", listOf(s("yt", 0, 4), s("yt#waste", 4, 6)), tag(s("yt", 0, 6), from = 4 * 60_000L))
   }
 
+  @Test fun oneVisitIsStudy() {
+    val marks = listOf("insta" to 4 * 60_000L)
+    assertEquals("the whole visit, across a short gap", listOf(s("insta#visit", 0, 5), s("notes", 5, 6), s("insta#visit", 6, 10)), Sort.visits(listOf(s("insta", 0, 5), s("notes", 5, 6), s("insta", 6, 10)), marks))
+    assertEquals("not the next one", listOf(s("insta#visit", 0, 5), s("insta", 7, 60)), Sort.visits(listOf(s("insta", 0, 5), s("insta", 7, 60)), marks))
+    assertEquals("not other apps", listOf(s("reddit", 0, 5)), Sort.visits(listOf(s("reddit", 0, 5)), marks))
+    assertEquals("a break doesn't undo it", listOf(s("insta#visit", 0, 5)), Breaks.tag(listOf(s("insta#visit", 0, 5)), listOf(0L to 300_000L)))
+  }
+
   @Test fun breaks() {
     val b = listOf(5 * 60_000L to 10 * 60_000L)
     assertEquals(listOf(s("insta", 0, 5), s("insta#break", 5, 10), s("insta", 10, 12)), Breaks.tag(listOf(s("insta", 0, 12)), b))

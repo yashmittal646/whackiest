@@ -19,6 +19,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.NumberPicker
 import android.widget.TextView
 
 /**
@@ -54,7 +55,7 @@ object Card {
     focus = null
   }
 
-  /** `back` is the study app to return to, if there was one. `onPurpose` pauses nudges. Returns false if not allowed. */
+  /** `back` is the study app to return to, if there was one. `pause` is the button that quiets nudges ("I'm on a break"), and `onPause` does it. Returns false if not allowed. */
   /** `care`: a nudge about you (posture, eyes); it gets "Done" and "Not for an hour" (which calls `care`). */
   /** A button on a card with its own choices (asking how long you'll play, or time's up). */
   class Choice(val label: String, val main: Boolean, val leaves: Boolean, val act: () -> Unit)
@@ -70,7 +71,7 @@ object Card {
     "timeup" to Look("#FFC4B5", "#B81F05", "TIME'S UP"),
   )
 
-  fun show(c: Context, title: String, text: String, back: String?, backName: String?, test: Boolean, care: (() -> Unit)? = null, choices: List<Choice>? = null, look: String = "scroll", fine: (() -> Unit)? = null, study: (() -> Unit)? = null, onPurpose: () -> Unit): Boolean {
+  fun show(c: Context, title: String, text: String, back: String?, backName: String?, test: Boolean, care: (() -> Unit)? = null, choices: List<Choice>? = null, look: String = "scroll", fine: (() -> Unit)? = null, study: (() -> Unit)? = null, breakMax: Int = 0, onBreak: (Int) -> Unit = {}, onNotNow: () -> Unit): Boolean {
     if (!allowed(c)) return false
     main.post {
       hide(c)
@@ -95,11 +96,12 @@ object Card {
       card.addView(text(title.uppercase(), 34f, true, 10).apply { setLineSpacing(0f, 0.9f) })
       card.addView(text(text, 17f, false, 20))
       // Leaving the app: give the sound back only once it is off screen, so its audio doesn't blip.
-      fun button(label: String, filled: Boolean, leaves: Boolean = true, act: () -> Unit) = Button(c).apply {
+      // `stay`: the card stays up (the break wheel, and back from it).
+      fun button(label: String, filled: Boolean, leaves: Boolean = true, stay: Boolean = false, act: () -> Unit) = Button(c).apply {
         this.text = label; isAllCaps = false; setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f); typeface = Typeface.DEFAULT_BOLD
         setTextColor(if (filled) Color.WHITE else ink)
         background = GradientDrawable().apply { setColor(if (filled) ink else Color.TRANSPARENT); setStroke(dp(3), ink) }
-        setOnClickListener { if (leaves) { act(); hide(c, 1200) } else { hide(c); act() } }
+        setOnClickListener { if (stay) act() else if (leaves) { act(); hide(c, 1200) } else { hide(c); act() } }
         card.addView(this, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(10) })
       }
       val home = { c.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -111,13 +113,35 @@ object Card {
         if (fine != null) button("I'm sitting fine", false, leaves = false) { fine() }
         button("Not for an hour", false, leaves = false) { care() }
       } else {
-        // Brings the study app back the way its icon does: to where you left it, not a fresh start.
-        val open = back?.let { c.packageManager.getLaunchIntentForPackage(it) }
-        if (open != null) button("Back to ${backName ?: "studying"}", true) { c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
-        button("Close this app", open == null) { home() }
-        button("I'm here on purpose", false, leaves = false) { onPurpose() }
-        // Mirror got it wrong: a rule for this app (its minutes are recounted as study).
-        if (study != null) button("This is study", false, leaves = false) { study() }
+        val top = card.childCount
+        val clear = { while (card.childCount > top) card.removeViewAt(top) }
+        lateinit var choose: () -> Unit
+        // "I'm on a break": how long is picked on a wheel, 1 to 30 minutes (longer ones in the app).
+        val wheel = {
+          clear()
+          val pick = NumberPicker(c).apply {
+            minValue = 1; maxValue = breakMax; displayedValues = Array(breakMax) { "${it + 1} min" }
+            value = minOf(15, breakMax); wrapSelectorWheel = false
+            descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
+            contentDescription = "Break length in minutes"
+            if (android.os.Build.VERSION.SDK_INT >= 29) { textColor = ink; textSize = dp(30).toFloat() }
+          }
+          card.addView(pick, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(170)))
+          button("Start break", true, leaves = false) { onBreak(pick.value) }
+          button("Back", false, stay = true) { choose() }
+        }
+        choose = {
+          clear()
+          // Brings the study app back the way its icon does: to where you left it, not a fresh start.
+          val open = back?.let { c.packageManager.getLaunchIntentForPackage(it) }
+          if (open != null) button("Back to ${backName ?: "studying"}", true) { c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
+          button("Close this app", open == null) { home() }
+          if (breakMax > 0) button("I'm on a break", false, stay = true) { wheel() }
+          button("Not now", false, leaves = false) { onNotNow() }
+          // Mirror got it wrong: this is study, for this visit.
+          if (study != null) button("This is study", false, leaves = false) { study() }
+        }
+        choose()
       }
       dim.addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { setMargins(dp(20), 0, dp(20), 0) })
       card.scaleX = 0.7f; card.scaleY = 0.7f; card.alpha = 0f
@@ -135,6 +159,9 @@ object Card {
   /** Home, once the card is up: Android only lets an app do this from the background while it shows something. */
   fun sendHome(c: Context) { main.postDelayed({ try { goHome(c) } catch (e: Exception) { android.util.Log.w("Mirror", "Going home failed", e) } }, 400) }
   fun goHome(c: Context) = c.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+  /** Takes a scrolling nudge away (from any thread) once you've left the app it came up on. */
+  fun leftApp(c: Context) = main.post { if (showing == "scroll") hide(c) }
 
   fun hide(c: Context, soundAfterMs: Long = 0) {
     if (soundAfterMs > 0) main.postDelayed({ if (shown == null) unquiet(c) }, soundAfterMs) else unquiet(c)

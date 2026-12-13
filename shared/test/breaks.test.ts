@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { breakLeft, breakUntil, endBreak, kindMinutes, mergeBreaks, newTrack, startBreak, step, trackPhone, validLive } from "@mirror/shared";
+import { breakLeft, breakOffer, breakUntil, endBreak, kindMinutes, mergeBreaks, newTrack, startBreak, step, trackPhone, validLive } from "@mirror/shared";
 
 const noon = new Date(2026, 11, 10, 12).getTime(), min = 60000;
 
@@ -12,6 +12,8 @@ test("a break lasts as long as you chose, up to two hours a day", () => {
   const two = startBreak(startBreak(one, 60, noon + 60 * min), 60, noon + 180 * min);
   assert.equal(breakUntil(two, noon + 181 * min), noon + 210 * min, "30 minutes were left");
   assert.equal(startBreak(two, 15, noon + 300 * min), two, "none left");
+  assert.deepEqual([breakOffer([], noon), breakOffer(two, noon + 300 * min)], [30, 0], "the longest a nudge's wheel offers");
+  assert.equal(breakUntil(startBreak([], 120, noon), noon), noon + 120 * min, "the app can start a two-hour break");
   assert.equal(breakLeft(two, noon + 24 * 60 * min), 120, "tomorrow is new");
 });
 test("ending early gives the rest back, and ends it on every device", () => {

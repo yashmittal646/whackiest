@@ -12,6 +12,9 @@ import android.service.notification.NotificationListenerService
  * this listener. It ignores every notification; it exists only so the playing video's title can be read.
  */
 class MediaWatch : NotificationListenerService() {
+  /** Android starts this again after an update or restart, even when it skips telling Restart.kt about one (seen 2026-12-11). */
+  override fun onListenerConnected() = Restart.revive(this)
+
   companion object {
     fun allowed(c: Context): Boolean =
       Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners")?.contains(ComponentName(c, MediaWatch::class.java).flattenToString()) == true

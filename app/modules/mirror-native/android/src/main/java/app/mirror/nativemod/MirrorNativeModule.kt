@@ -106,8 +106,8 @@ class MirrorNativeModule : Module() {
     Function("setCameraEvery") { min: Int -> WatchService.prefs(context).edit().putInt("cameraEvery", min).apply() }
     Function("cameraPaused") { WatchService.prefs(context).getBoolean("cameraPaused", false) }
     Function("followCamera") { until: Double -> WatchService.prefs(context).edit().putLong("followUntil", until.toLong()).apply() }
-    Function("bluntOn") { WatchService.prefs(context).getBoolean("blunt", true) }
-    Function("setBlunt") { on: Boolean -> WatchService.prefs(context).edit().putBoolean("blunt", on).apply() }
+    Function("voice") { WatchService.voice(context) }
+    Function("setVoice") { v: String -> WatchService.prefs(context).edit().putString("voice", v).apply() }
     Function("appNames") { json: String ->
       val pkgs = org.json.JSONArray(json)
       val out = JSONObject()
@@ -124,8 +124,6 @@ class MirrorNativeModule : Module() {
     Function("card") { kind: String, title: String, text: String -> WatchService.card(context, kind, title, text) }
     // "I'm sitting fine" on a posture card: when it was pressed (0 if not), once.
     Function("takePostureFine") { val p = WatchService.prefs(context); val v = p.getLong("postureFine", 0); p.edit().remove("postureFine").apply(); v.toDouble() }
-    // "This is study" rules made from nudges, as JSON {package: "study"}, once.
-    Function("takeRules") { val p = WatchService.prefs(context); val v = p.getString("newRules", "{}"); p.edit().remove("newRules").apply(); v }
     Function("watchOn") { WatchService.prefs(context).getBoolean("on", false) }
     Function("testNudge") { WatchService.testNudge(context) }
     Function("canOverlay") { Card.allowed(context) }

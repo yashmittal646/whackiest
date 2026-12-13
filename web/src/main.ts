@@ -1,4 +1,4 @@
-import { dayRows, desk, faceSummary, nudgeStats, phoneUse, wasteKinds, week as weekTotals, window as lastDays, changeWords, deleteOrphans, orphanRecords, readDevices, removeDevice, type Device, liveLines, readLive, buildReport, deleteAccount, download, fresh, getVault, hourly, MIN_NIGHTS, parsePacket, samplePackets, setUpVault, signIn, signOut, signUp, unlock, type CloudConfig, type DevicePacket, type Session, type Unlocked, type Vault } from "@mirror/shared";
+import { sleepCost, sleepCostText, dayRows, desk, faceSummary, nudgeStats, phoneUse, wasteKinds, week as weekTotals, window as lastDays, changeWords, deleteOrphans, orphanRecords, readDevices, removeDevice, type Device, liveLines, readLive, buildReport, deleteAccount, download, fresh, getVault, hourly, MIN_NIGHTS, parsePacket, samplePackets, setUpVault, signIn, signOut, signUp, unlock, type CloudConfig, type DevicePacket, type Session, type Unlocked, type Vault } from "@mirror/shared";
 import { startLanding } from "./landing.ts";
 import { hours, nightEye } from "./moon.ts";
 import { drawHandoff, hourLabel, HOURS, minutes } from "./chart.ts";
@@ -183,6 +183,9 @@ function render(): void {
   $("chart-empty").hidden = !!(l || p);
   drawHandoff($("chart"), $("tip"), l, p);
   $("table").replaceChildren(table(["Hour", "Laptop", "Phone"], HOURS.map((h) => [hourLabel(h), minutes(l?.[h] ?? null), minutes(p?.[h] ?? null)])));
+  // What costs you sleep: from the daily records' sleep lengths (exact times stay on the phone).
+  const cost = sleepCost(dayRows(ps), []), says = cost ? sleepCostText(cost) : [];
+  $("sleepcost").replaceChildren(...(says.length ? [Object.assign(document.createElement("h3"), { textContent: "What costs you sleep" }), ...says.map((t) => Object.assign(document.createElement("p"), { textContent: t }))] : []));
   $("moons").replaceChildren(...[...r.nights].reverse().map((n, i) => {
     const b = document.createElement("button"), t = document.createElement("b");
     b.style.setProperty("--i", String(i));

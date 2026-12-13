@@ -7,7 +7,7 @@ import Storage from "expo-sqlite/kv-store";
 import { SchibstedGrotesk_500Medium } from "@expo-google-fonts/schibsted-grotesk/500Medium";
 import { SchibstedGrotesk_800ExtraBold } from "@expo-google-fonts/schibsted-grotesk/800ExtraBold";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { BREAK_CHOICES, buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, getVault, hourly, lastNight, MIN_NIGHTS, samplePackets, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
+import { BREAK_CHOICES, VOICES, buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, getVault, hourly, lastNight, MIN_NIGHTS, samplePackets, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
 import { deviceId, freshAccount, saveRule, unsorted, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
 import { Native } from "./native";
 import { SittingCheck } from "./Sitting";
@@ -22,7 +22,7 @@ export default function Main() { return <SafeAreaProvider><Mirror /></SafeAreaPr
 function Mirror() {
   const [fonts] = useFonts({ AnybodyWide: require("../assets/fonts/AnybodyWide.ttf"), AnybodyTall: require("../assets/fonts/AnybodyTall.ttf"), AnybodyBold: require("../assets/fonts/AnybodyBold.ttf"), SchibstedGrotesk_500Medium, SchibstedGrotesk_800ExtraBold });
   const inset = useSafeAreaInsets(), { width } = useWindowDimensions(), scroller = useRef<ScrollViewInstance>(null);
-  const [fixing, setFixing] = useState(false), [watchOn, setWatchOn] = useState(false), [tab, setTab] = useState<Tab>("tonight"), [inside, setInside] = useState(false), [live, setLive] = useState(false), [rest, setRest] = useState({ until: 0, left: 0 }), [ask, setAsk] = useState<Awaited<ReturnType<typeof unsorted>>>(null), [kinds, setKinds] = useState<{ study: number; waste: number; all?: boolean } | null>(null), [perms, setPerms] = useState({ overlay: false, media: false, alerts: true, blunt: true }), [sleep, setSleep] = useState<Record<string, Sleep>>({}), [typed, setTyped] = useState(420), [sitting, setSitting] = useState<Sitting>({ base: null, log: [] });
+  const [fixing, setFixing] = useState(false), [watchOn, setWatchOn] = useState(false), [tab, setTab] = useState<Tab>("tonight"), [inside, setInside] = useState(false), [live, setLive] = useState(false), [rest, setRest] = useState({ until: 0, left: 0 }), [ask, setAsk] = useState<Awaited<ReturnType<typeof unsorted>>>(null), [kinds, setKinds] = useState<{ study: number; waste: number; all?: boolean } | null>(null), [perms, setPerms] = useState({ overlay: false, media: false, alerts: true, voice: "blunt" }), [sleep, setSleep] = useState<Record<string, Sleep>>({}), [typed, setTyped] = useState(420), [sitting, setSitting] = useState<Sitting>({ base: null, log: [] });
   const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [account, setAccount] = useState<Account | null>(null), [session, setSession] = useState<Session | null>(null), [vault, setVault] = useState<Vault | null>(null);
   const [made, setMade] = useState<{ phrase: string; key: string } | null>(null);
@@ -52,7 +52,7 @@ function Mirror() {
     setKinds(m.kinds);
     setRest({ until: Native.breakUntil(), left: Native.breakLeft() });
     setAsk(m.kinds ? await unsorted() : null);
-    setPerms({ overlay: Native.canOverlay(), media: Native.canSeeMedia(), alerts: Native.alertsOn(), blunt: Native.bluntOn() });
+    setPerms({ overlay: Native.canOverlay(), media: Native.canSeeMedia(), alerts: Native.alertsOn(), voice: Native.voice() });
     setSitting(await loadSitting());
     if (m.problem) setError(m.problem);
     return m.days;
@@ -184,7 +184,7 @@ function Mirror() {
 
             <Band bg={C.mint} top={20} bottom={20}>
               <Text style={{ fontFamily: F.strong, fontSize: 18, color: C.ink }}>{rest.until > now ? `On a break until ${new Date(rest.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : rest.left ? "Take a break" : "You've used today's 2 hours of breaks"}</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{rest.until > now ? <Small title="End break" onPress={() => { Native.endBreak(); void attempt(async () => { await remeasure(); }); }} /> : rest.left ? BREAK_CHOICES.map((m) => <Small key={m} title={m === 60 ? "1 hour" : `${m} min`} onPress={() => { Native.startBreak(m); void attempt(async () => { await remeasure(); }); }} />) : null}</View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{rest.until > now ? <Small title="End break" onPress={() => { Native.endBreak(); void attempt(async () => { await remeasure(); }); }} /> : rest.left ? BREAK_CHOICES.map((m) => <Small key={m} title={m < 60 ? `${m} min` : `${m / 60} hour${m > 60 ? "s" : ""}`} onPress={() => { Native.startBreak(m); void attempt(async () => { await remeasure(); }); }} />) : null}</View>
               <Fine>{rest.until > now || rest.left ? `No nudges, and nothing counts as wasted, on all your devices. ${rest.left} min left today. Games keep their own timer.` : "You get a fresh 2 hours at 04:00."}</Fine>
             </Band>
 
@@ -270,8 +270,8 @@ function Mirror() {
                 <Row label="Live nudges" note={live ? "Checks every minute while the screen is on" : "Off: no nudges on this phone"}>
                   <Toggle label="Live nudges" on={live} disabled={busy} onChange={(on) => void attempt(async () => { if (on) { const ok = await watch(); setLive(ok); if (!ok) throw new Error("Allow notifications for Mirror in Android settings."); } else { await Native.stopWatch(false); setLive(false); } })} />
                 </Row>
-                <Row label="Tough-love nudges" note="Blunt words when you're wasting time">
-                  <Toggle label="Tough-love nudges" on={perms.blunt} disabled={!live} onChange={(on) => { Native.setBlunt(on); setPerms({ ...perms, blunt: on }); }} />
+                <Row label="Nudge voice" note="How nudges speak to you">
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, maxWidth: 200, justifyContent: "flex-end" }}>{VOICES.map(([v, name]) => <Small key={v} title={name} filled={perms.voice === v} disabled={!live} onPress={() => { Native.setVoice(v); setPerms({ ...perms, voice: v }); }} />)}</View>
                 </Row>
                 <Row label="Switch alerts" note="A word 25 s after you open a time-waster">
                   <Toggle label="Switch alerts" on={perms.alerts} disabled={!live} onChange={(on) => { Native.setAlerts(on); setPerms({ ...perms, alerts: on }); }} />

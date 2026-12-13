@@ -55,7 +55,15 @@ object Usage {
     fun ruled(kind: String) = rules.keys().asSequence().filter { rules.getString(it) == kind }.toSet()
     val study = phone.getJSONObject("study").keys().asSequence().toSet() + ruled("study")
     val sorted = Sort.tag(all, phone.getString("videoApp"), lectures(c), p.getLong("lecturesFrom", Long.MAX_VALUE), ruled("auto"), study) { Games.isGame(c, it) }
-    return Breaks.tag(sorted, Breaks.all(c))
+    return Breaks.tag(Sort.visits(sorted, visits(c)), Breaks.all(c))
+  }
+
+  fun visits(c: Context): List<Pair<String, Long>> =
+    JSONArray(WatchService.prefs(c).getString("visits", "[]")).let { a -> (0 until a.length()).map { a.getJSONArray(it).let { x -> Pair(x.getString(0), x.getLong(1)) } } }
+  /** "This is study", pressed in `pkg` now. Kept 4 days, on this phone only. */
+  fun noteVisit(c: Context, pkg: String, now: Long) {
+    val all = visits(c).filter { it.second > now - 4 * 86_400_000L } + Pair(pkg, now)
+    WatchService.prefs(c).edit().putString("visits", JSONArray(all.map { JSONArray(listOf(it.first, it.second)) }).toString()).apply()
   }
 
   private fun lectures(c: Context): List<Pair<Long, Long>> =

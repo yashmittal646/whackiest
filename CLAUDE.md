@@ -79,7 +79,7 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
 - 2026-12-03, user's chosen rules (all devices unless noted): posture cards get "I'm sitting fine" (saves that check's
   median pose as another good posture); postureCoach: "can't see you" after 10 unclear checks, "camera moved?" after 30 sure
   slouches with no sitting well (posture nudges paused until then), one "still slouching" 5 min after a nudge. Scroll
-  nudges get "This is study" (rule + reclaim() moves the stretch's minutes to study; phone recounts from usage with rules).
+  nudges get "This is study" (one visit since 2026-12-11, see below; reclaim() moves the stretch's minutes to study; phone recounts from usage with rules).
   No double nudges: live notes carry nudgedAt, others hold back 2 min. "Another episode?" when the next episode of a
   show starts (laptop/Windows only: the phone has no titles). Daily limit card once a day across devices (live wasteToday
   + limitDay). Extension limit defaults to 60 (no UI yet). Versions: Windows 0.1.3, phone 0.2.0 (code 2), extension 0.3.0.
@@ -97,7 +97,29 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
 - 2026-12-10, user's request ("not everything can be work"): "I'm on a break" (shared/src/breaks.ts, Kotlin Breaks.kt):
   15/30/60 min, at most 2 h a day, on all devices via live notes. No nudges or camera checks, and time-wasters don't
   count (phone spans tagged "#break"); study still counts. Games keep their own timer and lock.
+  2026-12-11: it replaces "I'm here on purpose" on nudge cards ("not everything needs a purpose"): 15 min, or 60 on
+  streaming; "Not now" (the old pause) once today's breaks are used up.
   Windows 0.1.5, phone 0.2.3 (code 5), extension 0.3.2.
+- 2026-12-11, user's choice: "This is study" on a nudge covers that visit only, on every device (it used to make a permanent
+  rule: one press hid an app for good, and on Shorts all of YouTube). Two minutes away ends it (VISIT_GAP_MS; phone spans
+  "#visit", Sort.visits). Permanent rules are made only in Teach Mirror or the Chrome popup.
+- 2026-12-13, user reported nudges during lectures and study time too low: CS/coding topic words added (phone-apps.json, so the
+  phone too); YouTube Education / Science & Technology videos with an unclear title count as neither (not waste, no nudge);
+  local dev servers and coding consoles (localhost, Vercel, Supabase, Neon, cloud consoles, AI Studio…) count as study.
+- 2026-12-13, user saw time-waste nudges on the phone's home screen: nudge cards sit on top of everything, so one you left
+  stayed there. A scrolling nudge now goes once a non-time-waster is in front (phone Card.leftApp, Windows cardScroll);
+  the daily-limit card waits until a time-waster is in front. Background apps were checked: none count as in front.
+- 2026-12-13, user's request: "I'm on a break" on a nudge opens an alarm-style wheel, 1-30 min (default 15; Android NumberPicker);
+  longer breaks (30 min to 2 h, BREAK_CHOICES) only from the apps (Chrome popup, Windows Today, phone home). Daily cap still 2 h.
+  Also: "Not now" (old pause) always on scroll nudges; posture nudges have their own allowance (not the 3-an-hour scroll budget) and
+  back off when ignored (postureGapMs: 15, 15, 30, 60 min); why a nudge was held back is noted (Chrome storage heldBack, Windows
+  heldBack, phone logcat "Nudge held back").
+- 2026-12-13, user's request ("nudges with personality"): a nudge voice replaces the tough-love switch: plain, blunt (mixes with plain),
+  friend (casual Hinglish) or poet (shayari); friend/poet lines are used instead of plain ones whenever one fits (nudge-lines.json `tone`).
+  The ranking by what worked for you stays. Old setting carries over (blunt off = plain).
+- 2026-12-13, user's request ("smart sleep report"): sleepCost/sleepCostText in summary.ts: nights with 20+ min of time-wasting after
+  23:00 against the rest (3+ of each), and the late hour with the most extra time-wasting on shorter nights. Phone Nights card and
+  website. Associated with, not proof. Windows 0.1.6, phone 0.2.4 (code 6), extension 0.3.3.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

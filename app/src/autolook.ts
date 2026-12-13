@@ -1,5 +1,5 @@
 import Storage from "expo-sqlite/kv-store";
-import { postureCoach, postureQuiet, type Coach, type Pose, addFace, addReading, BLINK_SEC, blinkRate, blinkTrend, dayKey, faceFrame, faceState, FOLLOW, judge, newDay, newTrack, nudgeDetail, pose, postureStep, postureText, usable, type EyeFrame, type Follow, type Point, type PostureNudge, type Reading, type Track } from "@mirror/shared";
+import { postureCoach, postureQuiet, postureGapMs, unheededAfter, type Coach, type Pose, addFace, addReading, BLINK_SEC, blinkRate, blinkTrend, dayKey, faceFrame, faceState, FOLLOW, judge, newDay, newTrack, nudgeDetail, pose, postureStep, postureText, usable, type EyeFrame, type Follow, type Point, type PostureNudge, type Reading, type Track } from "@mirror/shared";
 import { loadSitting, saveMorePose } from "./data";
 import { Native, type FaceLook, type Look } from "./native";
 
@@ -8,7 +8,7 @@ const read = async <T,>(key: string, empty: T): Promise<T> => { try { return JSO
 /** What the last automatic check found, for the app to show. Counts only. */
 export interface AutoResult { at: number; present: boolean; slouching: boolean | null; drowsy: boolean | null; focus: number | null; blinks: number | null }
 
-const DROWSY_GAP_MS = 30 * 60000, POSTURE_GAP_MS = 15 * 60000;
+const DROWSY_GAP_MS = 30 * 60000;
 /** Recent posture nudges on this phone, with their details, for the report. Only the daily count syncs. */
 export const postureLog = () => read<PostureNudge[]>("postureLog", []);
 
@@ -47,12 +47,15 @@ export async function judgeLook(r: { looks: Look[]; faces: FaceLook[]; seconds: 
   await Storage.setItemAsync("follow", JSON.stringify(step.follow));
   Native.followCamera(step.follow ? step.follow.until : 0);
   const coach = await read<Coach | null>("coach", null);
-  const nudging = !!step.nudge && !postureQuiet(coach) && now - Number((await Storage.getItemAsync("postureAt")) ?? 0) >= POSTURE_GAP_MS;
+  const unheeded = Number((await Storage.getItemAsync("unheeded")) ?? 0);
+  const nudging = !!step.nudge && !postureQuiet(coach) && now - Number((await Storage.getItemAsync("postureAt")) ?? 0) >= postureGapMs(unheeded);
   // Unclear checks, a camera that moved, and one reminder after an ignored nudge.
   const coached = postureCoach(coach, reading, now, nudging);
   await Storage.setItemAsync("coach", JSON.stringify(coached.coach));
   if (coached.say) Native.card("posture", coached.say.title, coached.say.kind === "moved" ? `${coached.say.text} Open Mirror → How are you sitting → Set my good posture again, or press "I'm sitting fine".` : coached.say.text);
-  if (step.nudge && nudging && Native.card("posture", "Sit up", postureText(step.nudge.why))) {
+  const shown = !!step.nudge && nudging && Native.card("posture", "Sit up", postureText(step.nudge.why));
+  await Storage.setItemAsync("unheeded", String(unheededAfter(unheeded, reading.slouching, shown)));
+  if (step.nudge && shown) {
     await Storage.setItemAsync("postureAt", String(now));
     if (reading.pose) await Storage.setItemAsync("nudgePose", JSON.stringify(reading.pose));
     const d = (t.days[dayKey(now)] ??= newDay());

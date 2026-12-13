@@ -27,6 +27,7 @@ class Apps(private val phone: JSONObject, private val categories: JSONObject, pr
     val tag = tagged.substringAfter('#', "")
     val auto = rules.optString(pkg) == "auto"
     // Your corrections win (made in the app's Teach Mirror screen).
+    if (tag == "visit") return Act("study", "Studying: ${names.optString(pkg, "this app")}")
     if (tag == "break" && rules.optString(pkg) != "study" && !study.has(pkg)) return Act("other", "On a break")
     if (rules.has(pkg) && !auto) return Act(rules.getString(pkg), "${names.optString(pkg).ifEmpty { study.optString(pkg).ifEmpty { "This app" } }} (your rule)")
     if (study.has(pkg)) return Act("study", "Studying: ${study.getString(pkg)}")

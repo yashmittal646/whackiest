@@ -56,3 +56,9 @@ test("tagged spans: games, YouTube and apps that depend on how you use them", as
   const day = Object.values(trackPhone(spans, 0, 42 * 60000, { "com.whatsapp": "auto" }).days)[0]!;
   assert.deepEqual([day.wasteMin, day.studyMin, day.switches], [33, 7, 3], "a lecture ending isn't an app switch");
 });
+
+test("a visit you said was study counts as study, whatever the app usually is", async () => {
+  const { kindMinutes } = await import("@mirror/shared");
+  const ig = "com.instagram.android", m = (a: number, b: number, pkg: string) => ({ pkg, start: a * 60000, end: b * 60000 });
+  assert.deepEqual(kindMinutes([m(0, 10, ig + "#visit"), m(30, 90, ig)], 0, 90 * 60000, { [ig]: "waste" }), { study: 10, waste: 60 });
+});

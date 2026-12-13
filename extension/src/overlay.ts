@@ -1,8 +1,9 @@
 // Drawn into a time-wasting page by the background, with chrome.scripting. It must not use anything from
 // outside this function: it is copied into the page on its own. It reads nothing from the page.
 /** `care`: a nudge about you (posture, eyes, drowsiness), named so "Not for an hour" mutes that kind. */
+/** `rest`: the longest break to offer on the wheel; 0 when today's are used up. */
 /** `look`: scroll, posture, eyes, game or timeup, each with its own colours and label. */
-export interface Card { title: string; text: string; back: boolean; demo: boolean; care?: string; look?: string; buttons?: { label: string; action: string; main?: boolean; resume?: boolean }[] }
+export interface Card { title: string; text: string; back: boolean; demo: boolean; care?: string; look?: string; rest?: number; buttons?: { label: string; action: string; main?: boolean; resume?: boolean }[] }
 
 export function showCard(card: Card): void {
   document.getElementById("mirror-nudge-card")?.remove();
@@ -23,6 +24,9 @@ export function showCard(card: Card): void {
     button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:15px 18px;font:800 17px/1.1 system-ui,sans-serif;box-shadow:inset 0 0 0 3px #17101f;color:#17101f;transition:transform .2s}
     button:hover{transform:scale(1.02)}button:focus-visible{outline:3px solid #2536e8;outline-offset:3px}
     button.main{background:#17101f;color:#fff;box-shadow:none}
+    .wheel{height:156px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;padding:52px 0;box-sizing:border-box;outline:none;background:linear-gradient(transparent 52px,rgba(23,16,31,.13) 52px,rgba(23,16,31,.13) 104px,transparent 104px);-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+    .wheel::-webkit-scrollbar{display:none}.wheel div{height:52px;scroll-snap-align:center;display:grid;place-items:center;font:900 30px/1 system-ui,sans-serif}
+    .wheel:focus-visible{box-shadow:inset 0 0 0 3px #2536e8}
     @keyframes pop{from{transform:scale(.6) rotate(-3deg);opacity:0}}@keyframes fade{from{opacity:0}}
     @media (prefers-reduced-motion:reduce){.back,.card{animation:none}}
   </style>
@@ -49,7 +53,7 @@ export function showCard(card: Card): void {
     root.querySelector(".buttons")!.append(b);
     return b;
   };
-  // Posture, eyes and drowsiness are about you, not the page: no "close this tab" or "on purpose" for those.
+  // Posture, eyes and drowsiness are about you, not the page: no "close this tab" or "on a break" for those.
   // Asking how long you'll play, or saying time's up: the buttons come with the card.
   if (card.buttons) {
     const made = card.buttons.map((b) => add(b.label, b.action, !!b.main, !!b.resume));
@@ -64,11 +68,37 @@ export function showCard(card: Card): void {
     ok.focus();
     return;
   }
-  const first = card.back ? add("Back to studying", "back", true) : add("Close this tab", "close", true);
-  if (card.back) add("Close this tab", "close");
-  add("I'm here on purpose", "purpose", false, true);
-  // Mirror got it wrong: this is study. Makes the rule and takes back the minutes.
-  add("This is study", "study", false, true);
+  const list = root.querySelector(".buttons")!;
+  const choices = () => {
+    list.replaceChildren();
+    const first = card.back ? add("Back to studying", "back", true) : add("Close this tab", "close", true);
+    if (card.back) add("Close this tab", "close");
+    // A break: how long is picked on a wheel, 1 to 30 minutes (longer ones from the Mirror popup).
+    if (card.rest) add("I'm on a break", "").onclick = () => wheel(card.rest!);
+    add("Not now", "purpose", false, true);
+    // Mirror got it wrong: this is study, for this visit.
+    add("This is study", "study", false, true);
+    return first;
+  };
+  const wheel = (max: number) => {
+    list.replaceChildren();
+    const H = 52, w = document.createElement("div");
+    w.className = "wheel"; w.tabIndex = 0; w.setAttribute("role", "spinbutton"); w.setAttribute("aria-label", "Break length in minutes");
+    w.setAttribute("aria-valuemin", "1"); w.setAttribute("aria-valuemax", String(max));
+    for (let i = 1; i <= max; i++) { const o = document.createElement("div"); o.textContent = `${i} min`; w.append(o); }
+    const at = () => Math.min(max, Math.max(1, Math.round(w.scrollTop / H) + 1));
+    w.onscroll = () => w.setAttribute("aria-valuenow", String(at()));
+    w.onkeydown = (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); w.scrollBy({ top: e.key === "ArrowDown" ? H : -H, behavior: "smooth" }); }
+      if (e.key === "Enter") done(`break:${at()}`, true);
+    };
+    list.append(w);
+    w.scrollTop = (Math.min(15, max) - 1) * H; w.setAttribute("aria-valuenow", String(at()));
+    add("Start break", "", true).onclick = () => done(`break:${at()}`, true);
+    add("Back", "").onclick = () => choices().focus();
+    w.focus();
+  };
+  const first = choices();
   document.documentElement.append(host);
   first.focus();
 }

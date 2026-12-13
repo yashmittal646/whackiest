@@ -52,6 +52,8 @@ export function judgeVideo(title: string, v: Video = {}): Activity {
   if (verdict === "waste") return { category: "video", kind: "waste", label: "YouTube: entertainment" };
   // Unsure from the title: only a long Education video still counts as learning.
   if (cat === "Education" && len !== null && len >= LONG_SEC) return learn(" (a long Education video)");
+  // Short or unclear Education / Science & Technology videos: not counted either way, so no nudge in a lecture.
+  if (cat === "Education" || cat === "Science & Technology") return { category: "neutral", kind: "other", label: `YouTube: ${cat}` };
   if (cat && FUN.has(cat)) return { category: "video", kind: "waste", label: `YouTube: ${cat}` };
   return { category: "video", kind: "waste", label: cat ? `YouTube: ${cat}, nothing says it's study` : "Watching YouTube" };
 }
@@ -65,6 +67,11 @@ const STUDY_SITES: [string, string][] = [
   ["developer.mozilla.org", "MDN"], ["office.com", "Office"], ["sharepoint.com", "Office"], ["onedrive.live.com", "OneDrive"], ["chatgpt.com", "ChatGPT"],
   ["claude.ai", "Claude"], ["wolframalpha.com", "Wolfram Alpha"], ["desmos.com", "Desmos"], ["byjus.com", "BYJU'S"], ["pw.live", "Physics Wallah"],
   ["unacademy.com", "Unacademy"], ["brilliant.org", "Brilliant"], ["codeforces.com", "Codeforces"], ["hackerrank.com", "HackerRank"], ["codechef.com", "CodeChef"],
+  // Building and running your own code.
+  ["localhost", "your project"], ["127.0.0.1", "your project"], ["gitlab.com", "GitLab"], ["vercel.com", "Vercel"], ["netlify.com", "Netlify"],
+  ["supabase.com", "Supabase"], ["neon.tech", "Neon"], ["console.cloud.google.com", "Google Cloud"], ["console.aws.amazon.com", "AWS"], ["portal.azure.com", "Azure"],
+  ["platform.claude.com", "Claude Console"], ["console.anthropic.com", "Claude Console"], ["aistudio.google.com", "Google AI Studio"], ["platform.openai.com", "OpenAI Platform"],
+  ["colab.research.google.com", "Colab"], ["kaggle.com", "Kaggle"], ["replit.com", "Replit"], ["codepen.io", "CodePen"],
 ];
 const NAMES: [string, string][] = [
   ["instagram.com", "Instagram"], ["tiktok.com", "TikTok"], ["x.com", "X"], ["twitter.com", "X"], ["reddit.com", "Reddit"], ["facebook.com", "Facebook"],
@@ -97,6 +104,16 @@ const kindOf = (c: Category): Kind => (c === "news" ? "news" : c === "neutral" ?
 
 /** Your own corrections, kept on this device only: a site (hostname) or a YouTube channel, and what it is. */
 export interface Rules { sites: Record<string, Kind>; channels: Record<string, Kind> }
+/** "This is study" on a nudge covers one visit: being away this long ends it. Kotlin: Sort.VISIT_GAP. */
+export const VISIT_GAP_MS = 2 * 60000;
+/**
+ * What a visit is to: the video's channel or the site. A YouTube page whose channel isn't known (Shorts, the home
+ * feed) is its own address, so one study Short doesn't cover the rest.
+ */
+export function visitKey(url: string | undefined, channel: string | null): string | null {
+  const t = ruleTarget(url, channel);
+  return t?.type === "site" && /(^|\.)youtube\.com$/.test(t.key) ? url! : t?.key ?? null;
+}
 export const noRules = (): Rules => ({ sites: {}, channels: {} });
 const ruled = (kind: Kind, label: string): Activity => ({ category: kind === "waste" ? "video" : kind === "news" ? "news" : "neutral", kind, label: `${label} (your rule)` });
 /** The place a rule is about: the YouTube channel for a video, otherwise the site. */

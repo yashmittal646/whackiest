@@ -24,6 +24,7 @@ class NudgeTextTest {
         f.getString("app"), f.getInt("hour"), f.getInt("minute"), int("minutesHere"), int("wasteToday"),
         f.optString("studyLabel").ifEmpty { null }, int("studyMin"), int("studyAgoMin"), int("limit"), int("usedToday"), int("sleepMin"),
         f.optString("elsewhere").ifEmpty { null }, int("nudgesToday"), f.optBoolean("blunt", false),
+        f.optString("voice").ifEmpty { null },
         f.optJSONObject("stats")?.let { s -> s.keys().asSequence().associateWith { k -> s.getJSONArray(k).let { Pair(it.getInt(0), it.getInt(1)) } } },
       )
       val e = c.getJSONObject("expect")

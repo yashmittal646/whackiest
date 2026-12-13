@@ -15,7 +15,12 @@
     ["Best fails 2026", "waste"],
     ["Daily vlog: a day in my life", "waste"],
     ["Lofi beats to relax", "unsure"],
-    ["Mock test 12 full solutions", "study"]
+    ["Mock test 12 full solutions", "study"],
+    ["Normalization in DBMS | 1NF 2NF 3NF in Hindi", "study"],
+    ["Deadlock in Operating System", "study"],
+    ["Build a REST API with Node and Express", "study"],
+    ["React in 100 Seconds", "unsure"],
+    ["MrBeast reacts to fans", "waste"]
   ],
   "phone": [
     ["Thermodynamics Lecture 3 | JEE", "study", "Learning on YouTube"],

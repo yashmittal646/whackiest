@@ -26,13 +26,18 @@ export interface NudgeFacts {
   elsewhere?: string | null;
   /** What has worked for you: per line id, [times shown, times it sent you back to study within 3 minutes]. */
   stats?: Record<string, [number, number]> | null;
-  /** Tough love: also use the blunt lines. */
+  /** Tough love: also use the blunt lines. Older setting; `voice` wins when given. */
   blunt?: boolean;
+  /** The nudge voice: plain, blunt (tough love), friend (casual Hinglish) or poet (shayari). */
+  voice?: Voice;
   /** How many nudges today so far: rotates the wording. */
   nudgesToday?: number | null;
 }
 /** The shared line list, also handed to the phone's watcher. */
 export const NUDGE_LINES = LINES;
+/** How nudges speak, chosen in each app's settings. */
+export type Voice = "plain" | "blunt" | "friend" | "poet";
+export const VOICES: [Voice, string][] = [["plain", "Plain"], ["blunt", "Tough love"], ["friend", "Friend (Hinglish)"], ["poet", "Shayari"]];
 interface Line { id: string; tone?: string; needs: Record<string, number>; title: string; text: string }
 
 const hm = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`);
@@ -59,10 +64,14 @@ export function nudgeFields(f: NudgeFacts): Record<string, string | number | nul
  */
 export function nudgeText(f: NudgeFacts): { title: string; text: string; id: string } {
   const v = nudgeFields(f);
-  const fits = (LINES.lines as Line[]).filter((l) => (l.tone !== "blunt" || f.blunt) && Object.entries(l.needs).every(([k, min]) => {
+  const voice = f.voice ?? (f.blunt ? "blunt" : "plain");
+  const all = (LINES.lines as Line[]).filter((l) => (!l.tone || l.tone === voice) && Object.entries(l.needs).every(([k, min]) => {
     const x = v[k];
     return x !== null && x !== undefined && (typeof x !== "number" || x >= min);
   }));
+  // Tough love mixes in with the plain lines; a friend or a poet speaks in their own words whenever one fits.
+  const own = voice === "friend" || voice === "poet" ? all.filter((l) => l.tone === voice) : [];
+  const fits = own.length ? own : all;
   // Lines that have sent you back to study rank higher. Each starts as an even bet, (worked + 1) / (shown + 2), so new
   // ones still get tried; the original strength order is a small tie-break.
   const rate = (l: Line, i: number) => { const [shown, worked] = f.stats?.[l.id] ?? [0, 0]; return (worked + 1) / (shown + 2) + (0.05 * (fits.length - i)) / fits.length; };

@@ -206,16 +206,7 @@ export async function setAutoCamera(min: number): Promise<boolean> {
 }
 
 /** Your corrections ("this app is study"), on this phone only. */
-export async function loadRules(): Promise<AppRules> {
-  const r = await read<AppRules>("appRules", {});
-  // "This is study" pressed on a nudge: the watcher kept it; it joins your rules, and the minutes are recounted as study.
-  let added: AppRules = {};
-  try { added = JSON.parse(Native.takeRules() || "{}") as AppRules; } catch { /* none */ }
-  if (!Object.keys(added).length) return r;
-  Object.assign(r, added);
-  await Storage.setItemAsync("appRules", JSON.stringify(r));
-  return r;
-}
+export const loadRules = () => read<AppRules>("appRules", {});
 export async function saveRule(pkg: string, kind: AppRules[string] | null): Promise<void> {
   const r = await loadRules();
   if (kind) r[pkg] = kind; else delete r[pkg];
@@ -226,8 +217,8 @@ export async function saveRule(pkg: string, kind: AppRules[string] | null): Prom
 /** Apps used today, longest first, with how Mirror sorts each (names only in memory, for this screen). */
 export async function appsToday(): Promise<{ pkg: string; name: string; min: number; kind: string; label: string; ruled: boolean }[]> {
   const now = Date.now(), rules = await loadRules(), mins = new Map<string, number>();
-  // Time on a break says nothing about what an app is for.
-  for (const s of await Native.usage(dayStart(now), now)) if (!s.pkg.endsWith("#break")) mins.set(s.pkg, (mins.get(s.pkg) ?? 0) + Math.min(s.end, now) - Math.max(s.start, dayStart(now)));
+  // Time on a break, or one visit you said was study, says nothing about what an app usually is.
+  for (const s of await Native.usage(dayStart(now), now)) if (!/#(break|visit)$/.test(s.pkg)) mins.set(s.pkg, (mins.get(s.pkg) ?? 0) + Math.min(s.end, now) - Math.max(s.start, dayStart(now)));
   // One line per app, sorted by what most of its time was.
   const by = new Map<string, { ms: number; main: string }>();
   for (const [pkg, ms] of [...mins].sort((a, b) => b[1] - a[1])) { const b = by.get(baseApp(pkg)); if (b) b.ms += ms; else by.set(baseApp(pkg), { ms, main: pkg }); }

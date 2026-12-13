@@ -35,11 +35,12 @@ const study = PHONE.study as Record<string, string>, names = PHONE.names as Reco
 export type AppRules = Record<string, "study" | "waste" | "other" | "auto">;
 /**
  * Spans come from the phone with a tag after the app's package, worked out there visit by visit (Sort.kt):
- * "#game", "#break" while you were on a break, "#study" or "#waste" for YouTube (by the video's title) and for apps you said depend on how you use them ("auto").
+ * "#game", "#visit" when you said a visit was study, "#break" while you were on a break, "#study" or "#waste" for YouTube (by the video's title) and for apps you said depend on how you use them ("auto").
  */
 export const baseApp = (pkg: string): string => pkg.split("#")[0]!;
 export function phoneActivity(tagged: string, title: string | null = null, rules: AppRules = {}): Activity {
   const pkg = baseApp(tagged), tag = tagged.split("#")[1], r = rules[pkg];
+  if (tag === "visit") return { category: "neutral", kind: "study", label: `Studying: ${names[pkg] ?? "this app"}` };
   if (tag === "break" && r !== "study" && !(pkg in PHONE.study)) return { category: "neutral", kind: "other", label: "On a break" };
   if (r && r !== "auto") return { category: r === "waste" ? "browse" : "neutral", kind: r, label: `${names[pkg] ?? study[pkg] ?? "This app"} (your rule)` };
   if (study[pkg]) return { category: "neutral", kind: "study", label: `Studying: ${study[pkg]}` };

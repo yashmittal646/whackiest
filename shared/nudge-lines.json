@@ -1,5 +1,5 @@
 {
-  "comment": "Nudge lines, shared by the Chrome extension, the Windows app and the phone (Kotlin NudgeText.kt reads this file too). A line is used only when every field in `needs` is known and at least the number given. Earlier lines are stronger; the engine rotates among the strongest few so the words don't repeat. Facts only, never shaming. Lines with \"tone\": \"blunt\" are tough love, used only when the tough-love setting is on (default on).",
+  "comment": "Nudge lines, shared by the Chrome extension, the Windows app and the phone (Kotlin NudgeText.kt reads this file too). A line is used only when every field in `needs` is known and at least the number given. Earlier lines are stronger; the engine rotates among the strongest few so the words don't repeat. Facts only, never shaming. The nudge voice picks the tone: plain lines always fit; \"blunt\" (tough love) lines mix in with them; \"friend\" (casual Hinglish) and \"poet\" (shayari) lines are used instead of plain ones whenever one fits.",
   "lines": [
     {
       "id": "lecture",
@@ -83,7 +83,7 @@
       "needs": {
         "elsewhere": 0
       },
-      "title": "Still what you came for?",
+      "title": "Taking a break?",
       "text": "{elsewhere} Pick that back up while it's fresh."
     },
     {
@@ -123,7 +123,7 @@
     {
       "id": "small",
       "needs": {},
-      "title": "Still what you came for?",
+      "title": "Taking a break?",
       "text": "Close {app} for ten minutes. If you still want it after, it'll still be there."
     },
     {
@@ -132,6 +132,92 @@
       "needs": {},
       "title": "{app} again?",
       "text": "This is exactly the habit you installed Mirror to break. Close it."
+    },
+    {
+      "id": "friendStudy",
+      "tone": "friend",
+      "needs": {
+        "studyMin": 5
+      },
+      "title": "Arre, beech mein hi?",
+      "text": "{studyLabel}: {studyMin} minute ho gaye the. {app} baad mein bhi yahin milega, pakka."
+    },
+    {
+      "id": "friendOver",
+      "tone": "friend",
+      "needs": {
+        "over": 1
+      },
+      "title": "Limit cross ho gayi yaar",
+      "text": "Aaj {usedToday} minute ho gaye, limit {limit} ki thi. Yahin rok dete hain?"
+    },
+    {
+      "id": "friendLate",
+      "tone": "friend",
+      "needs": {
+        "late": 1
+      },
+      "title": "{clock} baj gaye!",
+      "text": "Kal subah ki neend abhi bacha le. {app} kal bhi yahin milega."
+    },
+    {
+      "id": "friendHere",
+      "tone": "friend",
+      "needs": {
+        "minutesHere": 10
+      },
+      "title": "{minutesHere} minute ho gaye",
+      "text": "{app} pe {minutesHere} minute nikal gaye. Ek glass paani pee le, phir sochna."
+    },
+    {
+      "id": "friendAny",
+      "tone": "friend",
+      "needs": {},
+      "title": "Ek second ruk",
+      "text": "Sach mein {app} chahiye abhi, ya bas haath chala gaya?"
+    },
+    {
+      "id": "poetStudy",
+      "tone": "poet",
+      "needs": {
+        "studyMin": 5
+      },
+      "title": "Adhoori kitaab",
+      "text": "{studyMin} minute ki mehnat thi, dhyaan bhi kaam pe tha; {app} ne aake pukaara, aur kaam wahin adhoora tha."
+    },
+    {
+      "id": "poetOver",
+      "tone": "poet",
+      "needs": {
+        "over": 1
+      },
+      "title": "Vaada {limit} minute ka",
+      "text": "Khud se vaada tha {limit} minute ka, ab {usedToday} ho chale; jo aaj rukna seekh liya, toh kal ke din behtar chale."
+    },
+    {
+      "id": "poetLate",
+      "tone": "poet",
+      "needs": {
+        "late": 1
+      },
+      "title": "Raat ke {clock}",
+      "text": "Chaand bhi so gaya, taare bhi thak gaye; {app} ke chakkar mein hum hi jaagte reh gaye."
+    },
+    {
+      "id": "poetHere",
+      "tone": "poet",
+      "needs": {
+        "minutesHere": 10
+      },
+      "title": "Waqt ki ret",
+      "text": "Mutthi se ret ki tarah {minutesHere} minute fisal gaye; {app} toh wahin ka wahin hai, din hi aage nikal gaye."
+    },
+    {
+      "id": "poetAny",
+      "tone": "poet",
+      "needs": {},
+      "title": "Do pal ruko",
+      "text": "Scroll ki in raahon ki koi manzil nahin hoti; jo pal yahan beet gaye, unki wapsi nahin hoti."
     }
   ]
 }

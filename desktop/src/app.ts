@@ -48,7 +48,7 @@ mirror.on("state", (s: State) => {
   HOURS.forEach((h, i) => { const v = s.hourly[h] ?? 0; bars[i]!.style.height = `${(v / top) * 100}%`; bars[i]!.title = `${String(h).padStart(2, "0")}:00 · ${v} min`; });
   $("others").replaceChildren(...(s.others.length ? s.others : ["Sign in on your other devices to see them here."]).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   $<HTMLInputElement>("alerts").checked = s.settings.alerts;
-  $<HTMLInputElement>("blunt").checked = s.settings.blunt !== false;
+  $<HTMLSelectElement>("voice").value = s.settings.voice ?? (s.settings.blunt === false ? "plain" : "blunt");
   $<HTMLInputElement>("chrome").checked = s.settings.chromeCovered;
   $<HTMLInputElement>("login").checked = s.settings.atLogin;
   $<HTMLInputElement>("mini-on").checked = s.settings.mini !== false;
@@ -103,7 +103,8 @@ $("mini").onclick = () => void mirror.send({ cmd: "show-mini" });
 for (const b of document.querySelectorAll<HTMLButtonElement>("#rest button")) b.onclick = () => void mirror.send({ cmd: "break", min: Number(b.dataset.min) });
 $("pause").onclick = () => void mirror.send({ cmd: "pause" });
 $("test").onclick = () => void mirror.send({ cmd: "test" });
-for (const id of ["alerts", "chrome", "login", "blunt"]) $<HTMLInputElement>(id).onchange = (e) => void mirror.send({ cmd: id, on: (e.target as HTMLInputElement).checked });
+$<HTMLSelectElement>("voice").onchange = (e) => void mirror.send({ cmd: "voice", voice: (e.target as HTMLSelectElement).value });
+for (const id of ["alerts", "chrome", "login"]) $<HTMLInputElement>(id).onchange = (e) => void mirror.send({ cmd: id, on: (e.target as HTMLInputElement).checked });
 $<HTMLInputElement>("mini-on").onchange = (e) => void mirror.send({ cmd: "mini", on: (e.target as HTMLInputElement).checked });
 $<HTMLFormElement>("signin").onsubmit = (e) => {
   e.preventDefault();

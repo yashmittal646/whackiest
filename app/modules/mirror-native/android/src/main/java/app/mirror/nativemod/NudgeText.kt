@@ -13,6 +13,8 @@ class NudgeText(private val lines: JSONObject) {
     val studyLabel: String? = null, val studyMin: Int? = null, val studyAgoMin: Int? = null,
     val limit: Int? = null, val usedToday: Int? = null, val sleepMin: Int? = null,
     val elsewhere: String? = null, val nudgesToday: Int? = null, val blunt: Boolean = false,
+    /** plain, blunt, friend or poet; null: from `blunt`. */
+    val voice: String? = null,
     /** Per line id: times shown, times it sent you back to study. */
     val stats: Map<String, Pair<Int, Int>>? = null,
   )
@@ -41,9 +43,13 @@ class NudgeText(private val lines: JSONObject) {
   fun pick(f: Facts): Text {
     val v = fields(f)
     val all = lines.getJSONArray("lines")
-    val fits = (0 until all.length()).map { all.getJSONObject(it) }.filter { l -> (l.optString("tone") != "blunt" || f.blunt) &&
+    val voice = f.voice ?: if (f.blunt) "blunt" else "plain"
+    val ok = (0 until all.length()).map { all.getJSONObject(it) }.filter { l -> l.optString("tone").let { it.isEmpty() || it == voice } &&
       l.getJSONObject("needs").let { needs -> needs.keys().asSequence().all { k -> val x = v[k]; x != null && (x !is Number || x.toDouble() >= needs.getDouble(k)) } }
     }
+    // Tough love mixes in with the plain lines; a friend or a poet speaks in their own words whenever one fits.
+    val own = if (voice == "friend" || voice == "poet") ok.filter { it.optString("tone") == voice } else emptyList()
+    val fits = own.ifEmpty { ok }
     // Lines that have worked for you rank higher; each starts as an even bet. Same as nudgetext.ts.
     val ranked = if (f.stats == null) fits else fits.mapIndexed { i, l ->
       val (shown, worked) = f.stats[l.getString("id")] ?: Pair(0, 0)

@@ -53,3 +53,21 @@ test("phone use, face and sleep summaries", () => {
   assert.equal(s.avgWake, "07:30");
   assert.equal(s.bedtimeSpread, 24);
 });
+
+test("what costs you sleep: late time-wasting next to the night that followed", async () => {
+  const { sleepCost, sleepCostText } = await import("@mirror/shared");
+  const base = samplePackets(Date.UTC(2026, 10, 25, 12), 1).find((p) => p.device === "phone")!;
+  // Six nights: three with 40 minutes on time-wasters at 00:00-01:00 and 6 h of sleep, three calm ones with 8 h.
+  const ps: DevicePacket[] = [0, 1, 2, 3, 4, 5].map((i) => {
+    const late = i % 2 === 0, hourlyDoom = new Array<number>(24).fill(0);
+    if (late) hourlyDoom[0] = 40;
+    return { ...base, date: `2026-11-1${i}`, hourlyDoom, doomMin: late ? 40 : 0, lateDoomMin: late ? 40 : 0, lateNightMin: late ? 40 : 0, sleepMin: late ? 360 : 480 };
+  });
+  const c = sleepCost(dayRows(ps), [])!;
+  assert.deepEqual([c.late, c.calm], [{ nights: 3, sleep: 360 }, { nights: 3, sleep: 480 }]);
+  assert.equal(c.worst, 0, "00:00 is the hour");
+  const t = sleepCostText(c);
+  assert.match(t[0]!, /3 nights with 20\+ minutes .* slept 2h 00m less/);
+  assert.match(t[1]!, /00:00 to 01:00/);
+  assert.equal(sleepCost(dayRows(ps.slice(0, 3)), []), null, "too few nights to say anything");
+});

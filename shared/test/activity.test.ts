@@ -18,8 +18,9 @@ test("phone and Windows see only titles, and unsure is not study", () => {
 
 test("YouTube: category, length and title together", () => {
   assert.equal(k(W, "Rotational Motion | Lecture 4 | JEE Physics - YouTube", { category: "Education", lengthSec: 3600 }), "study/neutral/Learning on YouTube (Education)");
-  // Education alone is not enough for a short clip with nothing study-like in the title.
-  assert.equal(k(W, "10 facts that will blow your mind", { category: "Education", lengthSec: 300 }), "waste/video/YouTube: Education, nothing says it's study");
+  // Education alone is not enough for a short clip with nothing study-like in the title, but it isn't time-wasting either.
+  assert.equal(k(W, "10 facts that will blow your mind", { category: "Education", lengthSec: 300 }), "other/neutral/YouTube: Education");
+  assert.equal(k(W, "How does HTTPS actually work?", { category: "Science & Technology", lengthSec: 400 }), "other/neutral/YouTube: Science & Technology");
   assert.equal(k(W, "The story of the Roman Empire", { category: "Education", lengthSec: 2400 }), "study/neutral/Learning on YouTube (a long Education video)");
   // Science & Technology is often gadget reviews.
   assert.equal(k(W, "iPhone 18 unboxing", { category: "Science & Technology", lengthSec: 900 }), "waste/video/YouTube: entertainment");
@@ -44,6 +45,8 @@ test("PDFs, Drive and course sites are study; their browsing corners are not", (
   assert.equal(k("https://www.coursera.org/learn/ml"), "study/neutral/Studying: Coursera");
   assert.equal(k("https://github.com/trending"), "other/neutral/Browsing GitHub");
   assert.equal(k("https://github.com/me/project"), "study/neutral/Studying: GitHub");
+  assert.equal(k("http://localhost:5173/"), "study/neutral/Studying: your project");
+  assert.equal(k("https://console.aws.amazon.com/ec2"), "study/neutral/Studying: AWS");
 });
 test("feeds, streaming, shopping and games are time-wasters; messages and ordinary sites are not", () => {
   assert.equal(k("https://www.instagram.com/"), "waste/social/Instagram");
@@ -109,4 +112,12 @@ test("the next episode of the same show is noticed; other changes are not", asyn
   assert.equal(nextEpisode("Panchayat S03E02", "Panchayat S03E02"), null, "same episode");
   assert.equal(nextEpisode("Panchayat S03E02", "Mirzapur S01E01"), null, "another show");
   assert.equal(nextEpisode("Cats - YouTube", "Panchayat S03E02"), null);
+});
+
+test("\"This is study\" covers a channel or a site, but only one Short", async () => {
+  const { visitKey } = await import("@mirror/shared");
+  assert.equal(visitKey("https://www.youtube.com/watch?v=a", "UC1"), visitKey("https://www.youtube.com/watch?v=b", "UC1"));
+  assert.notEqual(visitKey("https://www.youtube.com/shorts/a", null), visitKey("https://www.youtube.com/shorts/b", null));
+  assert.equal(visitKey("https://www.instagram.com/p/1", null), visitKey("https://www.instagram.com/p/2", null));
+  assert.equal(visitKey("chrome://newtab", null), null);
 });

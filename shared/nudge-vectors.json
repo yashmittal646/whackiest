@@ -126,7 +126,7 @@
     "elsewhere": "Your laptop was on a lecture 2 minutes ago."
    },
    "expect": {
-    "title": "Still what you came for?",
+    "title": "Taking a break?",
     "text": "Your laptop was on a lecture 2 minutes ago. Pick that back up while it's fresh.",
     "id": "elsewhere"
    }
@@ -139,7 +139,7 @@
     "minutesHere": 2
    },
    "expect": {
-    "title": "Still what you came for?",
+    "title": "Taking a break?",
     "text": "Close this for ten minutes. If you still want it after, it'll still be there.",
     "id": "small"
    }
@@ -285,6 +285,79 @@
     "title": "50 minutes today",
     "text": "That's how long time-wasters have had you today, as long as a lecture. Close Instagram and keep the rest of the day.",
     "id": "wasteDay"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "voice": "friend",
+    "studyLabel": "your lecture on YouTube",
+    "studyMin": 18,
+    "studyAgoMin": 1
+   },
+   "expect": {
+    "title": "Arre, beech mein hi?",
+    "text": "Your lecture on YouTube: 18 minute ho gaye the. Instagram baad mein bhi yahin milega, pakka.",
+    "id": "friendStudy"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 23,
+    "minute": 40,
+    "voice": "poet",
+    "wasteToday": 40
+   },
+   "expect": {
+    "title": "Raat ke 23:40",
+    "text": "Chaand bhi so gaya, taare bhi thak gaye; Instagram ke chakkar mein hum hi jaagte reh gaye.",
+    "id": "poetLate"
+   }
+  },
+  {
+   "facts": {
+    "app": "Reddit",
+    "hour": 14,
+    "minute": 5,
+    "voice": "poet",
+    "limit": 60,
+    "usedToday": 75,
+    "nudgesToday": 0
+   },
+   "expect": {
+    "title": "Vaada 60 minute ka",
+    "text": "Khud se vaada tha 60 minute ka, ab 75 ho chale; jo aaj rukna seekh liya, toh kal ke din behtar chale.",
+    "id": "poetOver"
+   }
+  },
+  {
+   "facts": {
+    "app": "Hotstar",
+    "hour": 16,
+    "minute": 0,
+    "voice": "friend"
+   },
+   "expect": {
+    "title": "Ek second ruk",
+    "text": "Sach mein Hotstar chahiye abhi, ya bas haath chala gaya?",
+    "id": "friendAny"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 16,
+    "minute": 0,
+    "voice": "plain",
+    "minutesHere": 12
+   },
+   "expect": {
+    "title": "12 minutes on Instagram",
+    "text": "Was it worth 12 minutes? If not, the next ten won't be either.",
+    "id": "here"
    }
   }
  ]
