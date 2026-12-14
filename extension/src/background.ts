@@ -3,7 +3,7 @@ import { clock, current, load, loadPosture, newState, type Command, type Message
 import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
 import { newTrack, step } from "./tracker.ts";
-import { addFace, newDay } from "@mirror/shared";
+import { addFace, newDay, offState, mergeSession, offTrack, offCredit, closeGaps, addOff, canAdd, dayStart, type OffSession, type OffNote, type Gap, type Track as SharedTrack } from "@mirror/shared";
 
 const DEMO_MS = 2000; // one demo minute
 const DEMO_LIMIT_MS = 15 * 60000; // a demo that is left on stops by itself
@@ -270,6 +270,7 @@ async function tick(s: State): Promise<void> {
   else if (nudge) await notify(nudge, !!s.demo).catch((e) => console.error(e));
   if (!s.demo && seen.active && act) await noteRun(act);
   if (!s.demo) await limitCheck(s);
+  if (!s.demo) await offMinute(seen.active ? act : null, track);
   if (!s.demo) void tellOthers(seen.active ? act : null, track, false);
   // A new day (04:00): send the finished one straight away.
   if (!s.demo && lastDay && lastDay !== dayKey(Date.now())) void sync();
@@ -290,7 +291,8 @@ async function tellOthers(act: Activity | null, t: { score: number; days: Record
   lastLive = { sig, at: now };
   const day = t.days[dayKey(now)] as { doomMin: number; wasteMin?: number; studyMin?: number } | undefined, extra = (await chrome.storage.session.get("liveNudgedAt")).liveNudgedAt as number | undefined, told = (await chrome.storage.local.get("limitDay")).limitDay as string | undefined;
   const seen = (await chrome.storage.session.get("seenAt")).seenAt as number | undefined;
-  const live: Live = { live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: day?.wasteMin ?? day?.doomMin ?? 0, studyToday: day?.studyMin ?? 0, at: now, ...(seen ? { seenAt: seen } : {}), ...(extra ? { nudgedAt: extra } : {}), ...(told ? { limitDay: told } : {}), breaks: await loadBreaks() };
+  const off = await loadOff(), offStudy = off.s && now - (off.s.endedAt ?? now) < 3600000 ? { offStudy: { d: "browser" as const, s: off.s, gaps: off.gaps, at: now } } : {};
+  const live: Live = { ...offStudy, live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: day?.wasteMin ?? day?.doomMin ?? 0, studyToday: day?.studyMin ?? 0, at: now, ...(seen ? { seenAt: seen } : {}), ...(extra ? { nudgedAt: extra } : {}), ...(told ? { limitDay: told } : {}), breaks: await loadBreaks() };
   await shareLive(live);
   // And hear of a break started or ended on another device.
   await readOthers();
@@ -400,12 +402,61 @@ async function playing(): Promise<boolean> {
   return !!act.game && phase(lastPlay(await loadPlays()), Date.now()) === "play";
 }
 
+// ---- Studying off-screen (shared/src/offstudy.ts): one session on all your devices, paused by what's in front ----
+type Off = { s: OffSession | null; gaps: Gap[]; credited: number[]; other?: number; asked?: number; told?: number };
+const loadOff = async (): Promise<Off> => ((await chrome.storage.local.get("off")).off as Off | undefined) ?? { s: null, gaps: [], credited: [] };
+async function offNotes(o: Off): Promise<OffNote[]> {
+  const others = ((await chrome.storage.session.get("others")).others as Live[] | undefined) ?? [];
+  return [...(o.s ? [{ d: "browser" as const, s: o.s, gaps: o.gaps, at: Date.now() }] : []), ...others.flatMap((l) => (l.offStudy && l.device !== "browser" ? [l.offStudy] : []))];
+}
+async function offSet(on: boolean): Promise<void> {
+  const o = await loadOff(), now = Date.now();
+  if (on) Object.assign(o, { s: { since: now, by: "browser" }, gaps: [], other: 0, asked: 0 });
+  else if (o.s) { o.s = { ...o.s, endedAt: now }; o.gaps = closeGaps(o.gaps, now); }
+  await chrome.storage.local.set({ off: o });
+  lastLive.sig = "";
+}
+async function offOk(): Promise<void> {
+  const o = await loadOff();
+  if (o.s) { o.s = { ...o.s, okAt: Date.now() }; await chrome.storage.local.set({ off: o }); lastLive.sig = ""; }
+}
+/** Every minute: learn the session from your other devices, pause it for what's in front here, credit it when it ends, ask "Still studying?". */
+async function offMinute(act: Activity | null, t: SharedTrack): Promise<void> {
+  const o = await loadOff(), now = Date.now(), notes = await offNotes(o);
+  const m = notes.reduce<OffSession | null>((a, n) => mergeSession(a, n.s), null);
+  if (!m) return;
+  if (m.since !== o.s?.since) Object.assign(o, { gaps: [], other: 0, asked: 0 });
+  o.s = m;
+  const st = offState(await offNotes(o), await loadBreaks(), now);
+  if (!st) return;
+  if (st.running) {
+    const kind = act ? (act.kind === "study" || act.kind === "waste" ? act.kind : "other") : null;
+    o.other = kind === "other" ? o.other || now : 0;
+    o.gaps = offTrack(o.gaps, kind, now, o.other);
+  }
+  const c = offCredit(st, "browser", now, o.credited);
+  if (c) {
+    if (c.min) t.days[dayKey(c.since)] = addOff(t.days[dayKey(c.since)] ?? newDay(), c.min);
+    o.credited = [...o.credited, c.since].slice(-20);
+  }
+  if (st.s.by === "browser" && st.running && st.askAt && now >= st.askAt && o.asked !== st.askAt) {
+    o.asked = st.askAt;
+    await chrome.notifications.create("mirror-off", { type: "basic", iconUrl: "icon128.png", priority: 2, requireInteraction: true, title: "Still studying?", message: `Your off-screen study timer has run ${st.min} minutes. With no answer in 10 minutes it stops at this point.`, buttons: [{ title: "Still studying" }, { title: "Stop" }] });
+  }
+  if (st.s.by === "browser" && !st.running && st.why === "paused" && o.told !== st.s.since && now - st.endAt! < 30 * 60000) {
+    o.told = st.s.since;
+    await chrome.notifications.create(`mirror-off-end-${now}`, { type: "basic", iconUrl: "icon128.png", priority: 0, title: "Back to studying?", message: `Your off-screen study stopped after a 20-minute pause (${st.min} min counted). Start it again from Mirror's button when you're back.` });
+  }
+  await chrome.storage.local.set({ off: o });
+}
+
 // ---- "I'm on a break": no nudges, and time-wasters don't count (shared/src/breaks.ts) ----------------
 const loadBreaks = async (): Promise<Break[]> => ((await chrome.storage.local.get("breaks")).breaks as Break[] | undefined) ?? [];
 const resting = async (): Promise<boolean> => breakUntil(await loadBreaks(), Date.now()) > 0;
 /** Your other devices' live notes, remembering any breaks in them. */
 async function readOthers(): Promise<Live[] | null> {
   const all = await othersLive();
+  if (all) await chrome.storage.session.set({ others: all });
   if (all?.some((l) => l.breaks?.length)) await chrome.storage.local.set({ breaks: mergeBreaks(await loadBreaks(), all.flatMap((l) => l.breaks ?? []), Date.now()) });
   return all;
 }
@@ -468,7 +519,7 @@ async function command(cmd: Command): Promise<void> {
   if (cmd === "expr-on" || cmd === "expr-off") return update(async () => setPosture({ ...(await loadPosture()), expressions: cmd === "expr-on" }));
   if (cmd === "alerts-on" || cmd === "alerts-off") { await chrome.storage.local.set({ alerts: { ...(await loadAlerts()), on: cmd === "alerts-on" } }); return; }
   if (cmd === "blink-now") return checkCamera(!!(await load()).demo, true);
-  if (cmd === "wipe") { await postureOff(); await chrome.storage.local.remove(["rules", "breaks"]); await chrome.alarms.clear("break-end"); }
+  if (cmd === "wipe") { await postureOff(); await chrome.storage.local.remove(["rules", "breaks", "off"]); await chrome.alarms.clear("break-end"); }
   await update((s) => {
     if (cmd === "wipe") return newState();
     s.pendingSwitches = 0;
@@ -651,6 +702,7 @@ chrome.alarms.onAlarm.addListener((a) => {
   void loadAccount().then((a) => { if (a && syncDue(a, Date.now())) return sync(); });
 });
 chrome.notifications.onButtonClicked.addListener((id, i) => {
+  if (id === "mirror-off") { void chrome.notifications.clear(id); void (i === 0 ? offOk() : offSet(false)); return; }
   if (id !== "mirror-nudge") return;
   void chrome.storage.session.get("noteActions").then(async ({ noteActions }) => { const a = (noteActions as string[] | undefined)?.[i]; if (a) await card(a, (await currentTab()).tab); });
   void chrome.notifications.clear(id);
@@ -719,6 +771,16 @@ chrome.runtime.onMessage.addListener((msg: Message, sender, reply) => {
   }
   if (msg.cmd === "live") { void readOthers().then((all) => reply({ ok: true, lines: all ? liveLines("browser", all, Date.now()) : null })); return true; }
   if (msg.cmd === "card") return;
+  if (msg.cmd === "off") { void offSet(msg.on).then(() => reply({ ok: true })); return true; }
+  if (msg.cmd === "off-add") {
+    let added = 0;
+    void update((s) => {
+      const key = dayKey(msg.yesterday ? dayStart(Date.now()) - 1 : Date.now()), d = s.real.days[key] ?? newDay();
+      added = canAdd(msg.min, d.offMin ?? 0, d.screenMin, 0);
+      if (added) s.real.days[key] = addOff(d, added);
+    }).then(() => reply({ added }));
+    return true;
+  }
   if (msg.cmd === "rule-target") { void ruleHere().then((r) => reply(r)); return true; }
   if (msg.cmd === "rule") { void setRule(msg.kind).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (msg.cmd === "rules-clear") { void chrome.storage.local.remove("rules").then(() => update((s) => { s.doing = null; })).then(() => reply({ ok: true })); return true; }

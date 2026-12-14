@@ -1,4 +1,4 @@
-import { type Break, breakLeft, breakUntil, dayKey, describe, spec, type ScoreParts } from "@mirror/shared";
+import { type Break, type Live, type OffNote, type OffSession, type Gap, offState, offWords, breakLeft, breakUntil, dayKey, describe, spec, type ScoreParts } from "@mirror/shared";
 import { eye, setEye, watch } from "../../ui/eye.ts";
 import { $, el, onState } from "./dom.ts";
 import { clock, current, load, loadPosture, send } from "./store.ts";
@@ -29,6 +29,13 @@ onState(async () => {
   $("rest-q").textContent = until ? `On a break until ${new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. No nudges, and nothing counts as wasted.` : spare ? `Take a break (${spare} min left today):` : "You've used today's 2 hours of breaks.";
   $("rest-row").hidden = !!until || !spare;
   $("rest-end").hidden = !until;
+  // Studying off-screen: the session your devices share, as the background last saw it.
+  const off = (await chrome.storage.local.get("off")).off as { s: OffSession | null; gaps: Gap[] } | undefined, others = ((await chrome.storage.session.get("others")).others as Live[] | undefined) ?? [];
+  const notes: OffNote[] = [...(off?.s ? [{ d: "browser" as const, s: off.s, gaps: off.gaps, at: Date.now() }] : []), ...others.flatMap((l) => (l.offStudy && l.device !== "browser" ? [l.offStudy] : []))];
+  const st = offState(notes, breaks, Date.now()), show = st && (st.running || Date.now() - (st.endAt ?? 0) < 30 * 60000) && st.endAt !== st.s.since;
+  offRunning = !!st?.running;
+  $("off-q").textContent = show ? `Off-screen study: ${st.min} min. ${offWords(st, notes)}.` : (d.offMin ? `${d.offMin} min off-screen today. ` : "") + "Studying from books or notes?";
+  $("off-go").textContent = offRunning ? "Stop" : "Start off-screen study";
   const asleep = t.parts === null || t.intentUntil > now || until > 0;
   setEye(face, asleep ? 1 : Math.max(0, 0.34 * (1 - t.score / 40)), Math.min(1, Math.max(0, (t.score - 35) / 45)));
   document.body.classList.toggle("warm", t.score >= 35 && !high);
@@ -64,6 +71,13 @@ void chrome.runtime.sendMessage({ cmd: "live" }).then((r: { lines: string[] | nu
 });
 for (const b of document.querySelectorAll<HTMLButtonElement>("#rest-row button")) b.onclick = () => void send({ cmd: "break", min: Number(b.dataset.min) });
 $("rest-end").onclick = () => void send({ cmd: "break", min: 0 });
+let offRunning = false;
+$("off-go").onclick = () => void send({ cmd: "off", on: !offRunning });
+$("off-add").onclick = async () => {
+  const yesterday = $<HTMLSelectElement>("off-day").value === "1", min = Number($<HTMLSelectElement>("off-min").value);
+  const r = (await send({ cmd: "off-add", yesterday, min })) as { added?: number } | undefined, added = r?.added ?? 0, day = yesterday ? "yesterday" : "today";
+  $("off-added").textContent = added === min ? `Added ${added} min to ${day}.` : added ? `Added ${added} min: at most 12 hours a day, and never more than your time off this laptop.` : `Nothing added: ${day} is full.`;
+};
 $("demo").onclick = async () => { await send({ cmd: (await load()).demo ? "demo-off" : "demo-on" }); };
 $("share").onclick = () => void chrome.tabs.create({ url: "account.html" });
 $("posture").onclick = () => void chrome.tabs.create({ url: "posture.html" });
