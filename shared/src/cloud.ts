@@ -194,3 +194,32 @@ export async function download(c: CloudConfig, u: Unlocked): Promise<Download> {
     if (rows.length < PAGE) return out;
   }
 }
+
+// Weekly report: the phone uploads the finished PDF under a one-time code; the WhatsApp bot (supabase/functions/whatsapp)
+// sends it to whoever messages that code, then deletes it. Nobody can read or list the bucket except the bot.
+const CODE_LETTERS = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
+export function reportCode(): string {
+  const out: string[] = [];
+  while (out.length < 8) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 240 && out.length < 8) out.push(CODE_LETTERS[b % 30]!);
+  return `${out.slice(0, 4).join("")}-${out.slice(4).join("")}`;
+}
+export const REPORT_MAX = 2 * 1024 * 1024;
+export async function uploadReport(c: CloudConfig, u: Unlocked, pdf: Uint8Array): Promise<string> {
+  if (pdf.byteLength > REPORT_MAX) throw new CloudError("The report is too large.", 0);
+  const code = reportCode();
+  let r: Response;
+  try {
+    r = await fetch(`${c.url}/storage/v1/object/reports/${code.replace("-", "")}.pdf`, {
+      method: "POST", credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(30_000),
+      headers: { apikey: c.key, authorization: `Bearer ${u.session.access}`, "content-type": "application/pdf", "x-upsert": "false" },
+      body: pdf as BodyInit,
+    });
+  } catch { throw new CloudError("Could not reach the sync server.", 0); }
+  if (!r.ok) {
+    const text = await r.text();
+    // The storage policy allows one upload per person every 10 minutes (supabase/schema.sql).
+    if (/row-level security/i.test(text)) throw new CloudError("You can send one report every 10 minutes. Try again in a few minutes.", r.status);
+    throw new CloudError(`Could not upload the report (server error ${r.status}).`, r.status);
+  }
+  return code;
+}

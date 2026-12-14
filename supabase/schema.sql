@@ -42,3 +42,20 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.delete_me() from public, anon;
 grant execute on function public.delete_me() to authenticated;
+
+-- Weekly report PDFs, kept at most 30 minutes (the whatsapp function sends and deletes them).
+-- Signed-in users may upload, one every 10 minutes; nobody may read, list, change or delete (only the function, with the service key).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('reports', 'reports', false, 2097152, array['application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = 2097152, allowed_mime_types = array['application/pdf'];
+
+create or replace function public.report_recently() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from storage.objects where bucket_id = 'reports' and owner = (select auth.uid()) and created_at > now() - interval '10 minutes');
+$$;
+revoke all on function public.report_recently() from public, anon;
+grant execute on function public.report_recently() to authenticated;
+
+drop policy if exists "upload a report" on storage.objects;
+create policy "upload a report" on storage.objects for insert to authenticated
+  with check (bucket_id = 'reports' and not (select public.report_recently()));
