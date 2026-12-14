@@ -1,7 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import Storage from "expo-sqlite/kv-store";
 import { PermissionsAndroid, Platform } from "react-native";
-import { baseApp, allToday, validLive, type Live, NUDGE_LINES, phoneActivity, type AppRules, addFace, dayKey, newTrack, toPacket, type FaceState, type Span, type Track, CloudError, touchDevice, toB64, estimateSleep, APPS, PHONE, kindMinutes, dayStart, session, typical, unsteady, usable, type Pose, lastNight, sleepByDay, spec, fresh, keepFuller, phonePackets, phoneWindow, trackPhone, upload, type CloudConfig, type DevicePacket, type Sleep, type Unlocked } from "@mirror/shared";
+import { offWords, freeStretches, type OffState, type OffNote, baseApp, allToday, validLive, type Live, NUDGE_LINES, phoneActivity, type AppRules, addFace, dayKey, newTrack, toPacket, type FaceState, type Span, type Track, CloudError, touchDevice, toB64, estimateSleep, APPS, PHONE, kindMinutes, dayStart, session, typical, unsteady, usable, type Pose, lastNight, sleepByDay, spec, fresh, keepFuller, phonePackets, phoneWindow, trackPhone, upload, type CloudConfig, type DevicePacket, type Sleep, type Unlocked } from "@mirror/shared";
 import { Native } from "./native";
 import config from "./config.gen.json";
 
@@ -124,7 +124,7 @@ async function enrich(days: DevicePacket[], spans: Span[], from: number, now: nu
   const screens = unlocks.length ? [] : (await Native.screen(from, now).catch(() => [])).filter((s, i, all) => i === 0 || s.start - all[i - 1]!.end >= 60000);
   let nudges: Record<string, [number, number]> = {};
   try { nudges = JSON.parse(Native.nudgeLog()) as Record<string, [number, number]>; } catch { /* none yet */ }
-  const face = (await read<Track>("faceTrack", newTrack())).days;
+  const face = (await read<Track>("faceTrack", newTrack())).days, off = offDays();
   return days.map((p) => {
     const start = dayStart(new Date(`${p.date}T12:00:00`).getTime()), end = start + 86400000;
     const inDay = spans.filter((s) => s.end > start && s.start < end && s.end - s.start >= 5000);
@@ -138,6 +138,8 @@ async function enrich(days: DevicePacket[], spans: Span[], from: number, now: nu
       firstUse: inDay.length ? mins(Math.max(start, Math.min(...inDay.map((s) => s.start)))) : null,
       lastUse: inDay.length ? mins(Math.min(end - 1, Math.max(...inDay.map((s) => s.end)))) : null,
       nudges: n ? n[0] : 0, nudgeBack: n ? Math.min(n[1], n[0]) : 0,
+      // Off-screen study credited on this phone counts as study (the split stays on the phone).
+      studyMin: off[p.date] ? Math.min(1440, (p.studyMin ?? 0) + off[p.date]!) : p.studyMin,
       face: fromFace?.face ?? null,
       blinkPerMin: fromFace?.blinkPerMin ?? p.blinkPerMin,
       // Posture from the camera checks on this phone, when there were any.
@@ -160,7 +162,24 @@ export async function measure(): Promise<{ days: DevicePacket[]; sleep: Record<s
   const days = join(keepFuller(stored, await enrich(phonePackets(track, now), spans, from, now), now));
   await Storage.setItemAsync("days", JSON.stringify(days));
   const t = track.days[dayKey(now)], zero = () => new Array<number>(24).fill(0);
-  return { days, sleep, problem, kinds: await everywhere(kindMinutes(spans, dayStart(now), now, rules), now), band: { study: t?.hourlyStudy ?? zero(), waste: t?.hourlyWaste ?? zero() } };
+  return { days, sleep, problem, kinds: await everywhere((({ study, waste }) => ({ study: study + (offDays()[dayKey(now)] ?? 0), waste }))(kindMinutes(spans, dayStart(now), now, rules)), now), band: { study: t?.hourlyStudy ?? zero(), waste: t?.hourlyWaste ?? zero() } };
+}
+
+/** Off-screen study credited on this phone, minutes per day. */
+export function offDays(): Record<string, number> {
+  try { return JSON.parse(Native.offDays()) as Record<string, number>; } catch { return {}; }
+}
+/** The off-screen session to show (null: none, or ended over 30 minutes ago), in words. */
+export function offNow(now = Date.now()): { running: boolean; min: number; words: string; ask: boolean } | null {
+  try {
+    const raw = Native.offState(), st = raw ? (JSON.parse(raw) as OffState) : null;
+    if (!st || (!st.running && now - (st.endAt ?? 0) >= 30 * 60000) || st.endAt === st.s.since) return null;
+    return { running: st.running, min: st.min, words: offWords(st, JSON.parse(Native.offNotes()) as OffNote[]), ask: st.askAt !== null && now >= st.askAt };
+  } catch { return null; }
+}
+/** For the evening question: today's stretches of 45+ minutes with the phone unused (08:00-22:00). */
+export async function phoneFree(now = Date.now()): Promise<{ from: number; to: number }[]> {
+  return freeStretches(await Native.usage(dayStart(now), now), now);
 }
 
 /** Today's study and time-wasting on this phone plus what your laptop and computer reported (their live notes). */

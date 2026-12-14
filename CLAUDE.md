@@ -127,6 +127,14 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   "Your day", top 3 apps and nudges; its Report tab already had the week. Windows gaps fixed: shopping/scores/Reddit-post titles in
   any browser, Xbox/EA/Ubisoft/GOG launchers, FC/FIFA yearly exes, and any exe in a game library folder (watch.ps1 reports only
   `game: true/false`, never the path). Windows 0.1.7, phone 0.2.5 (code 7).
+- 2026-12-14, user's request (general users who study from books, not only screens): "Studying off-screen" (shared/src/offstudy.ts, phone
+  OffStudy.kt, parity via shared/offstudy-vectors.json). One session on all devices via live notes (`offStudy`); each device records its own pauses
+  (time-waster in front at once, another app after 2 min, screen study = "measured", camera lost you = "away"); a 20+ min pause ends it, "Still
+  studying?" at 90 min then hourly (no answer in 10 min ends it), ends at 04:00; the starting device credits minutes 10 min after the end into
+  studyMin and local offMin (never in packets). "Add afterwards" (15-min steps, max 12 h/day, never more than time off screens). Phone asks in the
+  evening about 45+ min phone-free stretches (tick to count). Windows camera setting Ask me / Start the timer for me / Off (8 of 10 checks at the
+  desk, no input, phone unused; auto sessions end when the camera loses you; >30% rejected of 5+ switches back to Ask). Packets: unknown fields
+  are now dropped, not rejected. Accuracy ideas (study pose, hands/face, phone-in-hand, motion sensors) deferred. Windows 0.1.8, phone 0.2.6 (code 8), extension 0.3.4.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

@@ -154,6 +154,7 @@ object Cloud {
       try { JSONObject(Seal.open(a.key, user, r.getString("id"), r.getString("data"))).takeIf { it.optInt("live") == 1 } } catch (e: Exception) { null }
     }
     Breaks.learn(c, notes)
+    OffStudy.learn(c, notes)
     return notes
   }
 }

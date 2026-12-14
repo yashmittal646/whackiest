@@ -97,6 +97,17 @@ class MirrorNativeModule : Module() {
     // Your other devices' live notes (decrypted), as a JSON list; empty when not signed in. Network, so not on the UI thread.
     AsyncFunction("liveNotes") { if (Build.VERSION.SDK_INT >= 26 && Cloud.linked(context)) org.json.JSONArray(Cloud.read(context)).toString() else "[]" }
     // "I'm on a break" (shared/src/breaks.ts).
+    Function("offStart") { OffStudy.start(context) }
+    Function("offStop") { OffStudy.stop(context) }
+    Function("offOk") { OffStudy.ok(context) }
+    /** This phone's note and the others' last notes, for the app to work out the state with shared/src/offstudy.ts. */
+    Function("offNotes") { org.json.JSONArray(OffStudy.notes(context).map { OffStudy.noteJson(it) }).toString() }
+    /** The session's state, worked out like shared/src/offstudy.ts (null: none). */
+    Function("offState") { OffStudy.now(context)?.let { st -> org.json.JSONObject().put("s", OffStudy.json(st.s)).put("running", st.running).put("paused", st.paused ?: org.json.JSONObject.NULL).put("endAt", st.endAt ?: org.json.JSONObject.NULL).put("why", st.why ?: org.json.JSONObject.NULL).put("min", st.min).put("askAt", st.askAt ?: org.json.JSONObject.NULL).toString() } }
+    Function("offDays") { OffStudy.days(context).toString() }
+    Function("offAdd") { yesterday: Boolean, min: Int, screenMin: Int -> OffStudy.add(context, yesterday, min, screenMin) }
+    Function("eveningAsk") { WatchService.prefs(context).getBoolean("eveningAsk", true) }
+    Function("setEveningAsk") { on: Boolean -> WatchService.prefs(context).edit().putBoolean("eveningAsk", on).apply() }
     Function("breakUntil") { Breaks.until(context).toDouble() }
     Function("breakLeft") { Breaks.left(context) }
     Function("startBreak") { min: Int -> Breaks.start(context, min) }

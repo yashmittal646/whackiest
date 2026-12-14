@@ -37,6 +37,16 @@ interface Native {
   breakLeft(): number;
   startBreak(min: number): void;
   endBreak(): void;
+  /** Studying off-screen (OffStudy.kt): start, stop, "still studying", the state and notes as JSON, minutes credited per day, and adding afterwards. */
+  offStart(): void;
+  offStop(): void;
+  offOk(): void;
+  offState(): string | null;
+  offNotes(): string;
+  offDays(): string;
+  offAdd(yesterday: boolean, min: number, screenMin: number): number;
+  eveningAsk(): boolean;
+  setEveningAsk(on: boolean): void;
   /** Per day: [scrolling nudges, nudges followed by a study app within 3 minutes]. */
   nudgeLog(): string;
   /** Minutes between automatic camera checks (0 = off, -1 = not chosen yet), and whether they wait for Mirror to be opened. */

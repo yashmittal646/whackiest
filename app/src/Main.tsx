@@ -8,7 +8,7 @@ import { SchibstedGrotesk_500Medium } from "@expo-google-fonts/schibsted-grotesk
 import { SchibstedGrotesk_800ExtraBold } from "@expo-google-fonts/schibsted-grotesk/800ExtraBold";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { BREAK_CHOICES, VOICES, buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, getVault, hourly, lastNight, MIN_NIGHTS, samplePackets, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
-import { appsToday, type DayBandData, deviceId, freshAccount, saveRule, unsorted, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
+import { offNow, offDays, phoneFree, appsToday, type DayBandData, deviceId, freshAccount, saveRule, unsorted, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
 import { Native } from "./native";
 import { SittingCheck } from "./Sitting";
 import { FaceCheck } from "./Face";
@@ -43,6 +43,9 @@ function Mirror() {
   }, []);
 
   const [band, setBand] = useState<DayBandData | null>(null), [top, setTop] = useState<{ name: string; min: number }[]>([]);
+  // Studying off-screen: the session, adding afterwards, and the evening's phone-free stretches (ticked ones count).
+  const [off, setOff] = useState<ReturnType<typeof offNow>>(null), [offToday, setOffToday] = useState(0), [offYesterday, setOffYesterday] = useState(false), [offNote, setOffNote] = useState("");
+  const [free, setFree] = useState<{ from: number; to: number }[]>([]), [picked, setPicked] = useState<number[]>([]), [evening, setEvening] = useState(true);
   const remeasure = useCallback(async () => {
     setAccess(Native.hasUsageAccess());
     setLive(Native.watchOn());
@@ -52,6 +55,10 @@ function Mirror() {
     setWatchOn(await useWatch());
     setKinds(m.kinds);
     setBand(m.band ?? null);
+    setOff(offNow()); setOffToday(offDays()[dayKey(Date.now())] ?? 0); setEvening(Native.eveningAsk());
+    // In the evening, with little study today: the stretches the phone sat unused, unless already answered today.
+    const hour = new Date().getHours(), answered = (await Storage.getItemAsync("offReviewed")) === dayKey(Date.now());
+    setFree(Native.eveningAsk() && (hour >= 20 || hour < 4) && !answered && (m.kinds?.study ?? 0) < 60 ? await phoneFree().catch(() => []) : []);
     // Today's top time-wasting apps: names come from Android and stay on this screen.
     setTop(m.kinds ? (await appsToday()).filter((a) => a.kind === "waste").slice(0, 3) : []);
     setRest({ until: Native.breakUntil(), left: Native.breakLeft() });
@@ -203,6 +210,44 @@ function Mirror() {
               </View> : null; })()}
             </Band> : null}
 
+            <Band bg={C.white} top={20} bottom={20}>
+              <Title size={30}>Studying off-screen</Title>
+              {off ? <View accessible accessibilityLabel={`Off-screen study: ${off.min} minutes. ${off.words}`} style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+                <Text style={{ fontFamily: F.tall, fontSize: 56, lineHeight: 56, color: C.ink }}>{off.min}</Text><Copy style={{ flex: 1 }}>{`min. ${off.words}`}</Copy>
+              </View> : <Copy>{offToday ? `${offToday} min off-screen today. ` : ""}Studying from books, notes or a class? Start the timer.</Copy>}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {off?.ask ? <Small title="Still studying" filled onPress={() => { Native.offOk(); void attempt(async () => { await remeasure(); }); }} /> : null}
+                <Small title={off?.running ? "Stop" : "Start the timer"} filled={!off?.running} onPress={() => { if (off?.running) Native.offStop(); else Native.offStart(); void attempt(async () => { await remeasure(); }); }} />
+              </View>
+              <Fine>It pauses by itself while a time-waster or another app is in front on any of your devices. What's left counts as study.</Fine>
+              <View style={{ gap: 8, borderTopWidth: 3, borderColor: C.ink, paddingTop: 12 }}>
+                <Text style={{ fontFamily: F.strong, fontSize: 16, color: C.ink }}>Add off-screen study afterwards</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  <Small title="Today" filled={!offYesterday} onPress={() => setOffYesterday(false)} /><Small title="Yesterday" filled={offYesterday} onPress={() => setOffYesterday(true)} />
+                  {[15, 30, 60, 120].map((m) => <Small key={m} title={`+${m < 60 ? `${m} min` : `${m / 60} h`}`} onPress={() => {
+                    const added = Native.offAdd(offYesterday, m, (offYesterday ? days.find((d) => d.date === dayKey(Date.now() - 86400000)) : today)?.screenMin ?? 0), day = offYesterday ? "yesterday" : "today";
+                    setOffNote(added === m ? `Added ${m} min to ${day}.` : added ? `Added ${added} min: at most 12 hours a day, and never more than your time off the phone.` : `Nothing added: ${day} is full.`);
+                    void attempt(async () => { await remeasure(); });
+                  }} />)}
+                </View>
+                {offNote ? <Fine>{offNote}</Fine> : null}
+              </View>
+              {free.length ? <View style={{ gap: 8, borderTopWidth: 3, borderColor: C.ink, paddingTop: 12 }}>
+                <Text style={{ fontFamily: F.strong, fontSize: 16, color: C.ink }}>Were you studying off-screen at these times? Your phone sat unused.</Text>
+                {free.map((f) => { const t = (x: number) => new Date(x).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), on = picked.includes(f.from); return (
+                  <Small key={f.from} title={`${on ? "✓ " : ""}${t(f.from)}-${t(f.to)} (${Math.round((f.to - f.from) / 60000)} min)`} filled={on} onPress={() => setPicked(on ? picked.filter((x) => x !== f.from) : [...picked, f.from])} />); })}
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  <Small title="Count the ticked ones" filled disabled={!picked.length} onPress={() => {
+                    const min = free.filter((f) => picked.includes(f.from)).reduce((a, f) => a + Math.round((f.to - f.from) / 60000), 0), added = Native.offAdd(false, min, today?.screenMin ?? 0);
+                    setOffNote(`Counted ${added} min of off-screen study today.`); setPicked([]);
+                    void attempt(async () => { await Storage.setItemAsync("offReviewed", dayKey(Date.now())); await remeasure(); });
+                  }} />
+                  <Small title="None of them" onPress={() => { setPicked([]); void attempt(async () => { await Storage.setItemAsync("offReviewed", dayKey(Date.now())); await remeasure(); }); }} />
+                </View>
+                <Fine>Nothing counts unless you tick it. Mirror only knows your phone wasn't used.</Fine>
+              </View> : null}
+            </Band>
+
             <Band bg={C.mint} top={20} bottom={20}>
               <Text style={{ fontFamily: F.strong, fontSize: 18, color: C.ink }}>{rest.until > now ? `On a break until ${new Date(rest.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : rest.left ? "Take a break" : "You've used today's 2 hours of breaks"}</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{rest.until > now ? <Small title="End break" onPress={() => { Native.endBreak(); void attempt(async () => { await remeasure(); }); }} /> : rest.left ? BREAK_CHOICES.map((m) => <Small key={m} title={m < 60 ? `${m} min` : `${m / 60} hour${m > 60 ? "s" : ""}`} onPress={() => { Native.startBreak(m); void attempt(async () => { await remeasure(); }); }} />) : null}</View>
@@ -293,6 +338,9 @@ function Mirror() {
                 </Row>
                 <Row label="Nudge voice" note="How nudges speak to you">
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, maxWidth: 200, justifyContent: "flex-end" }}>{VOICES.map(([v, name]) => <Small key={v} title={name} filled={perms.voice === v} disabled={!live} onPress={() => { Native.setVoice(v); setPerms({ ...perms, voice: v }); }} />)}</View>
+                </Row>
+                <Row label="Ask about off-screen study" note="In the evening, when study is low and your phone sat unused for long stretches">
+                  <Toggle label="Ask about off-screen study" on={evening} onChange={(on) => { Native.setEveningAsk(on); setEvening(on); }} />
                 </Row>
                 <Row label="Switch alerts" note="A word 25 s after you open a time-waster">
                   <Toggle label="Switch alerts" on={perms.alerts} disabled={!live} onChange={(on) => { Native.setAlerts(on); setPerms({ ...perms, alerts: on }); }} />

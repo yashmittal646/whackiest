@@ -251,6 +251,7 @@ class WatchService : Service() {
     override fun run() {
       try { check() } catch (e: Exception) { Log.e("Mirror", "Check failed", e) }
       try { limitCheck() } catch (e: Exception) { Log.w("Mirror", "Limit check failed", e) }
+      try { OffStudy.minute(this@WatchService); evening() } catch (e: Exception) { Log.w("Mirror", "Off-screen study failed", e) }
       // Auto sync while the phone is in use (SyncTask decides whether one is due).
       if (getSystemService(android.os.PowerManager::class.java).isInteractive) SyncTask.kick(this@WatchService)
       try { cameraCheck() } catch (e: Exception) { Log.w("Mirror", "Camera check failed", e) }
@@ -496,16 +497,46 @@ class WatchService : Service() {
     channels(this).notify(NUDGE + 3, Notification.Builder(this, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle(title).setContentText(text).setContentIntent(open(this)).setAutoCancel(true).build())
   }
 
+  /**
+   * Once a day, 20:00-22:00: if today's study is under an hour and the phone sat unused for 45+ minutes at a stretch
+   * (08:00-22:00), ask whether that was off-screen study. The app lists the stretches; nothing counts unless ticked.
+   */
+  private fun evening() {
+    val now = System.currentTimeMillis()
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+    val h = cal.get(java.util.Calendar.HOUR_OF_DAY)
+    val p = prefs(this)
+    if (h !in 20..21 || p.getString("eveningAsked", "") == dayKey(now) || !p.getBoolean("eveningAsk", true) || !Usage.allowed(this)) return
+    val a = apps() ?: return
+    val from = cal.apply { set(java.util.Calendar.HOUR_OF_DAY, 8); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }.timeInMillis
+    val spans = Usage.spans(this, from - 6 * 3_600_000L, now)
+    val study = spans.filter { it.end > from && a.kind(it.pkg, null).kind == "study" }.sumOf { it.end - maxOf(it.start, from) } / 60_000 + OffStudy.today(this)
+    if (study >= 60 || OffStudy.now(this)?.running == true) return
+    var at = from
+    var free = false
+    for (sp in spans.sortedBy { it.start } + Span("", now, now)) { if (sp.start - at >= 45 * 60_000) free = true; at = maxOf(at, sp.end) }
+    if (!free) return
+    p.edit().putString("eveningAsked", dayKey(now)).apply()
+    val text = "Your phone sat unused for long stretches today. If you were studying from books or notes then, Mirror can count it."
+    val open = PendingIntent.getActivity(this, 8, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    channels(this).notify(NUDGE + 7, Notification.Builder(this, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle("Studied off-screen today?").setContentText(text)
+      .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build())
+  }
+
   /** Publishes what the phone is doing when it changes, every two minutes while in use, and "away" when the screen goes off. */
   private fun tellOthers() {
-    if (Build.VERSION.SDK_INT < 26 || !Cloud.linked(this) || !Usage.allowed(this)) return
+    if (Build.VERSION.SDK_INT < 26 || !Usage.allowed(this)) return
     val a = apps() ?: return
     val now = System.currentTimeMillis()
     val on = getSystemService(PowerManager::class.java).isInteractive
     val spans = if (on) Usage.spans(this, now - 15 * 60_000, now) else emptyList()
     val cur = spans.lastOrNull()?.takeIf { it.end >= now - 2_000 && it.pkg != packageName }
     val act = if (!on) Act("away", "") else cur?.let { a.kind(if (studying(it.pkg, now)) "${it.pkg}#visit" else if (Games.isGame(this, it.pkg)) "${it.pkg}#game" else it.pkg, if (it.pkg == a.videoApp) MediaWatch.title(this, it.pkg) else null) }?.let { if (it.kind != "study" && Breaks.on(this)) Act("other", "On a break") else it } ?: Act("other", "")
-    val sig = "${act.kind}|${act.label}|${Breaks.json(this)}"
+    // Off-screen study: what's in front pauses it (works signed out too, on this phone alone).
+    OffStudy.step(this, if (act.kind == "away") null else if (act.kind == "study" || act.kind == "waste") act.kind else "other")
+    if (!Cloud.linked(this)) return
+    val off = OffStudy.liveJson(this)
+    val sig = "${act.kind}|${act.label}|${Breaks.json(this)}|${off?.let { JSONObject(it.toString()).apply { remove("at") } }}"
     val nudgedAt = prefs(this).getLong("liveNudgedAt", 0)
     if (sig == liveSig && nudgedAt <= liveAt && (act.kind == "away" || now - liveAt < Live.HEARTBEAT_MS)) return
     liveSig = sig; liveAt = now
@@ -517,8 +548,11 @@ class WatchService : Service() {
     val today = Usage.sorted(this, day, now)
     val waste = today.filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
     val study = today.filter { a.kind(it.pkg, null).kind == "study" }.sumOf { it.end - it.start } / 60_000
-    Cloud.publish(this, org.json.JSONObject().put("live", 1).put("device", "phone").put("kind", act.kind).put("label", act.label).put("score", 0).put("wasteToday", waste).put("studyToday", study).put("at", now)
+    Cloud.publish(this, org.json.JSONObject().put("live", 1).put("device", "phone").put("kind", act.kind).put("label", act.label).put("score", 0).put("wasteToday", waste).put("studyToday", study + OffStudy.today(this)).put("at", now)
       .put("breaks", Breaks.json(this))
+      .apply { if (off != null) put("offStudy", off) }
       .apply { if (nudgedAt > 0) put("nudgedAt", nudgedAt); prefs(this@WatchService).getString("limitDay", null)?.let { put("limitDay", it) } })
+    // Hear of a session started, stopped or paused on another device.
+    if (on) try { Cloud.read(this) } catch (e: Exception) { Log.w("Mirror", "Live read failed", e) }
   }
 }
