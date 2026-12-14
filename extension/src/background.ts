@@ -283,7 +283,8 @@ let lastLive = { sig: "", at: 0 }, wasActive = true, lastDay = "";
 async function tellOthers(act: Activity | null, t: { score: number; days: Record<string, { doomMin: number }> }, force: boolean): Promise<void> {
   const kind = act ? act.kind : "away", sig = `${kind}|${act?.label ?? ""}`, now = Date.now();
   // Coming back after a while away: say what the other devices did meanwhile.
-  if (act && !wasActive) void greet();
+  // Only when you come back to a time-waster: coming back to study, it's an interruption.
+  if (act && !wasActive) void greet(act.kind === "waste");
   // Stepping away: sync now, so your other devices and the report have the latest before you pick them up.
   if (!act && wasActive) { void sync(); const before = await readOthers(); if (before) await chrome.storage.session.set({ liveAtLeave: before, leftAt: now }); }
   wasActive = !!act;
@@ -297,10 +298,10 @@ async function tellOthers(act: Activity | null, t: { score: number; days: Record
   // And hear of a break started or ended on another device.
   await readOthers();
 }
-async function greet(): Promise<void> {
+async function greet(wasting: boolean): Promise<void> {
   const { liveAtLeave, leftAt } = (await chrome.storage.session.get(["liveAtLeave", "leftAt"])) as { liveAtLeave?: Live[]; leftAt?: number };
   await chrome.storage.session.remove(["liveAtLeave", "leftAt"]);
-  if (!liveAtLeave || !leftAt || Date.now() - leftAt < 10 * 60000) return;
+  if (!wasting || !liveAtLeave || !leftAt || Date.now() - leftAt < 10 * 60000) return;
   const now = await readOthers();
   const say = now && welcomeBack("browser", liveAtLeave, now, Date.now());
   if (say) await notify("welcome", false, say);

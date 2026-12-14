@@ -207,7 +207,9 @@ function online<T>(fn: (u: { session: Session; key: string }) => Promise<T>): Pr
 }
 async function tellOthers(act: Activity | null): Promise<void> {
   const t = Date.now(), kind = act ? act.kind : "away", sig = `${kind}|${act?.label ?? ""}`;
-  if (act && !wasActive && liveAtLeave && t - liveAtLeave.at >= 10 * 60000) {
+  // Back after 10+ minutes: what your other devices did meanwhile, but only if you came back to a time-waster.
+  // Coming back to study (or anything else) it was an interruption, and it looked like a scrolling nudge.
+  if (act?.kind === "waste" && !wasActive && liveAtLeave && t - liveAtLeave.at >= 10 * 60000) {
     const back = await online((u) => readLive(CONFIG, u)), say = back && welcomeBack("desktop", liveAtLeave.notes, back, t);
     if (say) card("Welcome back", say);
   }

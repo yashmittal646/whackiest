@@ -134,7 +134,8 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   studyMin and local offMin (never in packets). "Add afterwards" (15-min steps, max 12 h/day, never more than time off screens). Phone asks in the
   evening about 45+ min phone-free stretches (tick to count). Windows camera setting Ask me / Start the timer for me / Off (8 of 10 checks at the
   desk, no input, phone unused; auto sessions end when the camera loses you; >30% rejected of 5+ switches back to Ask). Packets: unknown fields
-  are now dropped, not rejected. Accuracy ideas (study pose, hands/face, phone-in-hand, motion sensors) deferred. Windows 0.1.8, phone 0.2.6 (code 8), extension 0.3.4.
+  are now dropped, not rejected. Accuracy ideas (study pose, hands/face, phone-in-hand, motion sensors) deferred.
+  User reported "Welcome back" interrupting study: it now shows only when you come back to a time-waster (Windows, Chrome). Windows 0.1.8, phone 0.2.6 (code 8), extension 0.3.4.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";
