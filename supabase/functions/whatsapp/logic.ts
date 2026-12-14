@@ -31,6 +31,19 @@ export function incoming(payload: unknown): { from: string; text: string }[] {
   return out;
 }
 
+/** Messages the bot sent that WhatsApp couldn't deliver: Meta's error code and title (no phone numbers, so they can be logged). */
+export function failures(payload: unknown): { code: number; title: string }[] {
+  const out: { code: number; title: string }[] = [];
+  const entries = (payload as { entry?: unknown[] } | null)?.entry;
+  for (const e of Array.isArray(entries) ? entries : [])
+    for (const ch of ((e as { changes?: unknown[] }).changes ?? []))
+      for (const st of ((ch as { value?: { statuses?: unknown[] } }).value?.statuses ?? [])) {
+        const x = st as { status?: unknown; errors?: { code?: unknown; title?: unknown }[] };
+        if (x.status === "failed") for (const er of x.errors ?? [{}]) out.push({ code: Number(er.code ?? 0), title: String(er.title ?? "unknown") });
+      }
+  return out;
+}
+
 export const REPLY = {
   expired: "That code has expired or was already used. Open Mirror and tap Get my report on WhatsApp again.",
   help: "Hi! Open Mirror and tap Get my report on WhatsApp. I'll send your week here.",

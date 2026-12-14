@@ -2,7 +2,7 @@
 // every POST is checked against Meta's signature instead). Secrets: WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_APP_SECRET,
 // WHATSAPP_VERIFY_TOKEN; SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 // It only relays a PDF the user's own phone made; it never reads Mirror's records (they are end-to-end encrypted anyway).
-import { CODE_MINUTES, findCode, incoming, REPLY, validSignature } from "./logic.ts";
+import { CODE_MINUTES, failures, findCode, incoming, REPLY, validSignature } from "./logic.ts";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -13,7 +13,7 @@ const send = (to: string, message: Record<string, unknown>) =>
     method: "POST", headers: { authorization: `Bearer ${env("WHATSAPP_TOKEN")}`, "content-type": "application/json" },
     body: JSON.stringify({ messaging_product: "whatsapp", to, ...message }),
   });
-const say = (to: string, body: string) => send(to, { type: "text", text: { body } });
+const say = async (to: string, body: string) => { const r = await send(to, { type: "text", text: { body } }); if (!r.ok) console.error("reply failed", r.status, (await r.text()).slice(0, 300)); return r; };
 
 /** Report files in the bucket with their upload times. */
 async function reports(): Promise<{ name: string; created: number }[]> {
@@ -36,7 +36,7 @@ async function deliver(to: string, code: string, files: { name: string; created:
   if (!id) { console.error("media upload failed", up.status); return say(to, "Sorry, I couldn't send the report just now. Please send the code again in a minute."); }
   const sent = await send(to, { type: "document", document: { id, filename: "Mirror weekly report.pdf", caption: "Your week from Mirror." } });
   if (sent.ok) await remove([f.name]);
-  else console.error("send failed", sent.status);
+  else console.error("send failed", sent.status, (await sent.text()).slice(0, 300));
 }
 
 Deno.serve(async (req) => {
@@ -52,6 +52,7 @@ Deno.serve(async (req) => {
   try { payload = JSON.parse(body); } catch { /* answered 200 below; Meta retries otherwise */ }
   const files = await reports();
   await remove(files.filter((f) => Date.now() - f.created >= CODE_MINUTES * 60_000).map((f) => f.name));
+  for (const f of failures(payload)) console.error(`WhatsApp could not deliver: ${f.code} ${f.title}`);
   for (const m of incoming(payload)) {
     const code = findCode(m.text);
     try { await (code ? deliver(m.from, code, files) : say(m.from, REPLY.help)); } catch (e) { console.error("reply failed", String(e)); }
