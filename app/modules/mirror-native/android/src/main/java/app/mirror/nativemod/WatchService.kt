@@ -257,6 +257,7 @@ class WatchService : Service() {
       try { cameraCheck() } catch (e: Exception) { Log.w("Mirror", "Camera check failed", e) }
       // The home-screen widget, and on Sunday evening the weekly summary.
       try { if (getSystemService(android.os.PowerManager::class.java).isInteractive) MirrorWidget.refresh(this@WatchService); weekly(this@WatchService) } catch (e: Exception) { Log.w("Mirror", "Widget or summary failed", e) }
+      try { weeklyReport() } catch (e: Exception) { Log.w("Mirror", "Weekly report ask failed", e) }
       handler.postDelayed(this, 60_000)
     }
   }
@@ -521,6 +522,30 @@ class WatchService : Service() {
     val open = PendingIntent.getActivity(this, 8, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     channels(this).notify(NUDGE + 7, Notification.Builder(this, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle("Studied off-screen today?").setContentText(text)
       .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build())
+  }
+
+  /** Sunday evening: offer the weekly report on WhatsApp (WeeklyAsk decides when). Only when signed in: the report is sent through the account. */
+  private fun weeklyReport() {
+    val p = prefs(this)
+    val now = System.currentTimeMillis()
+    val ask = WeeklyAsk.due(now, p.getLong("reportMadeAt", 0), p.getLong("reportShownAt", 0), p.getBoolean("reportOn", true))
+    if (ask == WeeklyAsk.Ask.NONE || !Cloud.linked(this)) return
+    val title = "Your week is ready"
+    val text = "See it on WhatsApp: your days, nights and next week's challenge."
+    if (ask == WeeklyAsk.Ask.CARD) {
+      // Like the daily-limit card: only over a time-waster, never over study or the home screen.
+      val a = apps() ?: return
+      if (!getSystemService(PowerManager::class.java).isInteractive || Breaks.on(this)) return
+      val front = Usage.spans(this, now - 15 * 60_000, now).lastOrNull()
+      if (front == null || front.end < now - 2_000 || a.kind(front.pkg, null).kind != "waste") return
+      if (Card.show(this, title, text, null, null, false, choices = listOf(Card.Choice("Get my report", true, true) { WeeklyAsk.open(this) }, Card.Choice("Later", false, false) {}), look = "report") {})
+        p.edit().putLong("reportShownAt", now).apply()
+      return
+    }
+    p.edit().putLong("reportShownAt", now).apply()
+    val tap = PendingIntent.getActivity(this, 9, Intent(this, ReportActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    channels(this).notify(NUDGE + 8, Notification.Builder(this, "praise").setSmallIcon(R.drawable.mirror_eye).setContentTitle(title).setContentText(text)
+      .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(tap).setAutoCancel(true).build())
   }
 
   /** Publishes what the phone is doing when it changes, every two minutes while in use, and "away" when the screen goes off. */

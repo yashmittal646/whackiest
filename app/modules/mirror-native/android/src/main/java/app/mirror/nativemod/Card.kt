@@ -69,6 +69,7 @@ object Card {
     "game" to Look("#E6D9FF", "#6B2FD9", "GAME TIME"),
     "break" to Look("#BFECCB", "#1E7A4A", "BREAK"),
     "timeup" to Look("#FFC4B5", "#B81F05", "TIME'S UP"),
+    "report" to Look("#FFD447", "#17101F", "YOUR WEEK"),
   )
 
   fun show(c: Context, title: String, text: String, back: String?, backName: String?, test: Boolean, care: (() -> Unit)? = null, choices: List<Choice>? = null, look: String = "scroll", fine: (() -> Unit)? = null, study: (() -> Unit)? = null, breakMax: Int = 0, onBreak: (Int) -> Unit = {}, onNotNow: () -> Unit): Boolean {
