@@ -20,4 +20,5 @@ export * from "./summary.ts";
 export * from "./sessions.ts";
 export * from "./breaks.ts";
 export * from "./offstudy.ts";
+export * from "./weekly.ts";
 export * from "./nudgetext.ts";

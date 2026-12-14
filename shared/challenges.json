@@ -1,0 +1,10 @@
+{
+  "comment": "Next week's challenge on the weekly report: the first that fits the week's data is picked, and the next report checks it. Facts only, never shaming.",
+  "challenges": [
+    { "id": "phoneDown23", "title": "Phone down by 23:00", "why": "Late phone use showed up on {n} nights this week, and late phone time shortens sleep." },
+    { "id": "underLimit", "title": "Time-wasters under {limit} minutes a day", "why": "{n} days went over your limit this week." },
+    { "id": "sitUp", "title": "Sit up: under 30% slouching", "why": "The camera saw you slouching in {n}% of its checks this week." },
+    { "id": "deskBreaks", "title": "A desk break every hour", "why": "Most laptop days had fewer than 4 breaks from the desk." },
+    { "id": "keepGoing", "title": "Study at least 30 minutes every day", "why": "Keep the habit going: small daily study adds up." }
+  ]
+}
