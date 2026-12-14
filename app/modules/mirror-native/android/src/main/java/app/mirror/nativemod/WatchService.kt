@@ -94,7 +94,11 @@ class WatchService : Service() {
     } catch (e: Exception) { Log.w("Mirror", "Nudge words failed", e); null }
     /** The phone's app sorting, from the settings the app handed over. */
     /** How nudges speak; the old tough-love switch (on unless turned off) becomes blunt or plain. */
-    fun voice(c: Context): String = prefs(c).getString("voice", null) ?: if (prefs(c).getBoolean("blunt", true)) "blunt" else "plain"
+    fun voice(c: Context): String = when (val v = prefs(c).getString("voice", null)) {
+      null -> if (prefs(c).getBoolean("blunt", true)) "blunt" else "plain"
+      "plain", "blunt", "friend" -> v
+      else -> "plain" // shayari, removed 2026-12-14
+    }
     /** Why a nudge was held back, to the phone's log (adb logcat -s Mirror). No app names. Once a minute per reason. */
     private val heldAt = HashMap<String, Long>()
     fun held(c: Context, kind: String, why: String): Boolean {
@@ -267,6 +271,7 @@ class WatchService : Service() {
       try { switchCheck() } catch (e: Exception) { Log.e("Mirror", "Switch check failed", e) }
       try { if (Breaks.justEnded(this@WatchService)) breakOver() } catch (e: Exception) { Log.w("Mirror", "Break end failed", e) }
       try { tellOthers() } catch (e: Exception) { Log.e("Mirror", "Live status failed", e) }
+      try { Breaks.idle(this@WatchService, wasteNow) } catch (e: Exception) { Log.w("Mirror", "Break check failed", e) }
       // While games are locked, look more often, so a reopened game closes at once.
       handler.postDelayed(this, if (Games.locked(this@WatchService)) 2_000 else 5_000)
     }
@@ -549,15 +554,20 @@ class WatchService : Service() {
       .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(tap).setAutoCancel(true).build())
   }
 
+  /** Whether a time-waster is in front now (null: screen off or unknown), for ending a break you've left (Breaks.idle). */
+  private var wasteNow: Boolean? = null
   /** Publishes what the phone is doing when it changes, every two minutes while in use, and "away" when the screen goes off. */
   private fun tellOthers() {
+    wasteNow = null
     if (Build.VERSION.SDK_INT < 26 || !Usage.allowed(this)) return
     val a = apps() ?: return
     val now = System.currentTimeMillis()
     val on = getSystemService(PowerManager::class.java).isInteractive
     val spans = if (on) Usage.spans(this, now - 15 * 60_000, now) else emptyList()
     val cur = spans.lastOrNull()?.takeIf { it.end >= now - 2_000 && it.pkg != packageName }
-    val act = if (!on) Act("away", "") else cur?.let { a.kind(if (studying(it.pkg, now)) "${it.pkg}#visit" else if (Games.isGame(this, it.pkg)) "${it.pkg}#game" else it.pkg, if (it.pkg == a.videoApp) MediaWatch.title(this, it.pkg) else null) }?.let { if (it.kind != "study" && Breaks.on(this)) Act("other", "On a break") else it } ?: Act("other", "")
+    val raw = if (!on) Act("away", "") else cur?.let { a.kind(if (studying(it.pkg, now)) "${it.pkg}#visit" else if (Games.isGame(this, it.pkg)) "${it.pkg}#game" else it.pkg, if (it.pkg == a.videoApp) MediaWatch.title(this, it.pkg) else null) } ?: Act("other", "")
+    wasteNow = if (on) raw.kind == "waste" else null
+    val act = if (on && cur != null && raw.kind != "study" && Breaks.on(this)) Act("other", "On a break") else raw
     // Off-screen study: what's in front pauses it (works signed out too, on this phone alone).
     OffStudy.step(this, if (act.kind == "away") null else if (act.kind == "study" || act.kind == "waste") act.kind else "other")
     if (!Cloud.linked(this)) return
@@ -576,6 +586,7 @@ class WatchService : Service() {
     val study = today.filter { a.kind(it.pkg, null).kind == "study" }.sumOf { it.end - it.start } / 60_000
     Cloud.publish(this, org.json.JSONObject().put("live", 1).put("device", "phone").put("kind", act.kind).put("label", act.label).put("score", 0).put("wasteToday", waste).put("studyToday", study + OffStudy.today(this)).put("at", now)
       .put("breaks", Breaks.json(this))
+      .apply { prefs(this@WatchService).getLong("wasteAt", 0).takeIf { it > 0 }?.let { put("wasteAt", it) } }
       .apply { if (off != null) put("offStudy", off) }
       .apply { if (nudgedAt > 0) put("nudgedAt", nudgedAt); prefs(this@WatchService).getString("limitDay", null)?.let { put("limitDay", it) } })
     // Hear of a session started, stopped or paused on another device.

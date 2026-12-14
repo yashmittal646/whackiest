@@ -1,4 +1,4 @@
-import { asBreak, type Voice, postureGapMs, unheededAfter, visitKey, VISIT_GAP_MS, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
+import { asBreak, type Voice, voiceOf, postureGapMs, unheededAfter, visitKey, VISIT_GAP_MS, breakAway, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
 import { clock, current, load, loadPosture, newState, type Command, type Message, type Posture, type State } from "./store.ts";
 import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
@@ -257,7 +257,9 @@ async function slouching(demo: boolean): Promise<boolean | null> {
 }
 
 async function tick(s: State): Promise<void> {
-  const { act: doing, ...seen } = await look(!!s.demo), rest = !s.demo && (await resting()), act = rest && doing ? asBreak(doing) : doing;
+  const { act: doing, ...seen } = await look(!!s.demo);
+  if (!s.demo && seen.active) await awayCheck(doing?.kind === "waste");
+  const rest = !s.demo && (await resting()), act = rest && doing ? asBreak(doing) : doing;
   s.doing = act && act.label ? { label: act.label, kind: act.kind } : null;
   if (s.demo && Date.now() - (s.demoStarted ?? 0) > DEMO_LIMIT_MS) { s.demo = null; await badge(0); void syncTimer(); return; }
   if (s.demo) s.demoNow += 60000;
@@ -295,7 +297,8 @@ async function tellOthers(act: Activity | null, t: { score: number; days: Record
   const day = t.days[dayKey(now)] as { doomMin: number; wasteMin?: number; studyMin?: number } | undefined, extra = (await chrome.storage.session.get("liveNudgedAt")).liveNudgedAt as number | undefined, told = (await chrome.storage.local.get("limitDay")).limitDay as string | undefined;
   const seen = (await chrome.storage.session.get("seenAt")).seenAt as number | undefined;
   const off = await loadOff(), offStudy = off.s && now - (off.s.endedAt ?? now) < 3600000 ? { offStudy: { d: "browser" as const, s: off.s, gaps: off.gaps, at: now } } : {};
-  const live: Live = { ...offStudy, live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: day?.wasteMin ?? day?.doomMin ?? 0, studyToday: day?.studyMin ?? 0, at: now, ...(seen ? { seenAt: seen } : {}), ...(extra ? { nudgedAt: extra } : {}), ...(told ? { limitDay: told } : {}), breaks: await loadBreaks() };
+  const wasteAt = (await chrome.storage.session.get("wasteAt")).wasteAt as number | undefined;
+  const live: Live = { ...offStudy, ...(wasteAt ? { wasteAt } : {}), live: 1, device: "browser", kind, label: act?.label ?? "", score: act ? t.score : 0, wasteToday: day?.wasteMin ?? day?.doomMin ?? 0, studyToday: day?.studyMin ?? 0, at: now, ...(seen ? { seenAt: seen } : {}), ...(extra ? { nudgedAt: extra } : {}), ...(told ? { limitDay: told } : {}), breaks: await loadBreaks() };
   await shareLive(live);
   // And hear of a break started or ended on another device.
   await readOthers();
@@ -471,6 +474,12 @@ async function takeBreak(min: number): Promise<void> {
   else await chrome.alarms.clear("break-end");
   lastLive.sig = "";
 }
+/** Away from time-wasters for 2 minutes on every device: the break is over (breakAway). Asked only while you use Chrome. */
+async function awayCheck(waste: boolean): Promise<void> {
+  const t = Date.now(), { wasteAt = 0, others = [] } = (await chrome.storage.session.get(["wasteAt", "others"])) as { wasteAt?: number; others?: Live[] };
+  if (breakAway(await loadBreaks(), wasteAt, others.map((l) => l.wasteAt ?? 0), t)) await takeBreak(0);
+  if (waste) await chrome.storage.session.set({ wasteAt: t });
+}
 /** Only if the break really ran out just now: not if it was ended early on another device. */
 async function breakEnded(): Promise<void> {
   if ((await loadBreaks()).some(([, until]) => Math.abs(Date.now() - until) < 2 * 60000)) await notify("break", false, undefined, undefined, [{ label: "OK", action: "done", main: true }]);
@@ -579,7 +588,7 @@ async function message(act: Activity, elsewhere: string | null, st?: State): Pro
     app: act.label, hour: d.getHours(), minute: d.getMinutes(),
     minutesHere: r.wasteSince ? Math.round((now - r.wasteSince) / 60000) : null, wasteToday: day?.wasteMin ?? null,
     studyLabel: study ? studyPhrase(study.label) : null, studyMin: study ? Math.max(1, Math.round((study.last - study.start) / 60000)) : null, studyAgoMin: study ? Math.round((now - study.last) / 60000) : null,
-    elsewhere, nudgesToday: day?.nudges ?? 0, voice: await chrome.storage.local.get(["voice", "blunt"]).then(({ voice, blunt }) => (voice as Voice | undefined) ?? (blunt === false ? "plain" : "blunt")),
+    elsewhere, nudgesToday: day?.nudges ?? 0, voice: await chrome.storage.local.get(["voice", "blunt"]).then(({ voice, blunt }) => voiceOf(voice, blunt)),
     stats: ((await chrome.storage.local.get("lineStats")).lineStats as Record<string, [number, number]> | undefined) ?? {},
   });
 }

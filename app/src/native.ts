@@ -78,7 +78,7 @@ interface Native {
   appNames(pkgs: string): string;
   batteryFree(): boolean;
   openBatterySettings(): void;
-  /** How nudges speak: plain, blunt, friend or poet. */
+  /** How nudges speak: plain, blunt or friend. */
   voice(): string;
   setVoice(voice: string): void;
   setBlunt(on: boolean): void;

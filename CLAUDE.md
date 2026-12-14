@@ -115,7 +115,7 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   back off when ignored (postureGapMs: 15, 15, 30, 60 min); why a nudge was held back is noted (Chrome storage heldBack, Windows
   heldBack, phone logcat "Nudge held back").
 - 2026-12-13, user's request ("nudges with personality"): a nudge voice replaces the tough-love switch: plain, blunt (mixes with plain),
-  friend (casual Hinglish) or poet (shayari); friend/poet lines are used instead of plain ones whenever one fits (nudge-lines.json `tone`).
+  friend (casual Hinglish) or poet (shayari, removed 2026-12-15); friend/poet lines are used instead of plain ones whenever one fits (nudge-lines.json `tone`).
   The ranking by what worked for you stays. Old setting carries over (blunt off = plain).
 - 2026-12-13, user's request ("smart sleep report"): sleepCost/sleepCostText in summary.ts: nights with 20+ min of time-wasting after
   23:00 against the rest (3+ of each), and the late hour with the most extra time-wasting on shorter nights. Phone Nights card and
@@ -145,6 +145,10 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   PAUSED 2026-12-14 (user's request, after Meta locked the bot's WhatsApp account, error 131031): code and tests stay;
   hidden by an empty `whatsappBot` (app) and WeeklyAsk.ON = false (phone); function deleted from Supabase, upload policy
   dropped. To resume: set whatsappBot, ON = true, recreate the policy (schema.sql comment), redeploy the function.
+- 2026-12-15, user's choices: a break ends once no device has had a time-waster in front for 2 min (breakAway, Kotlin Breaks.away;
+  live notes carry `wasteAt`; judged only while a device is in use), so closing an app and coming back later isn't the same break.
+  Breaks over 60 min were being dropped by the phone and live notes (now up to 2 h). Shayari voice removed ("third class"); a saved
+  "poet" reads as plain (voiceOf). Windows 0.1.10, phone 0.2.7 (code 9), extension 0.3.6.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

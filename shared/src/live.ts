@@ -1,5 +1,5 @@
 import { dayKey } from "./time.ts";
-import type { Break } from "./breaks.ts";
+import { BREAK_DAY_MS, type Break } from "./breaks.ts";
 import { validOff, type OffNote } from "./offstudy.ts";
 /**
  * Live status: each device's "what I'm doing now", so the others can react. It travels encrypted in the same
@@ -28,6 +28,8 @@ export interface Live {
   seenAt?: number;
   /** Your breaks in the last few days (start and end times), so a break on one device is a break on all. */
   breaks?: Break[];
+  /** When a time-waster was last in front on this device (a time, nothing else), so a break ends only once you've left them on all. */
+  wasteAt?: number;
   /** The off-screen study session this device knows, with its own pauses (offstudy.ts). */
   offStudy?: OffNote;
   at: number;
@@ -44,7 +46,7 @@ export function validLive(x: unknown): Live | null {
   const l = x as Live;
   if (!l || l.live !== 1 || !PLACES.includes(l.device) || !["study", "waste", "news", "other", "away"].includes(l.kind)) return null;
   if (typeof l.label !== "string" || l.label.length > 80 || !Number.isFinite(l.score) || !Number.isFinite(l.at) || !Number.isFinite(l.wasteToday)) return null;
-  return { live: 1, device: l.device, kind: l.kind, label: l.label, score: Math.max(0, Math.min(100, Math.round(l.score))), wasteToday: Math.max(0, Math.round(l.wasteToday)), at: l.at, ...(l.posture === 1 ? { posture: 1 as const } : {}), ...(Number.isFinite(l.nudgedAt) ? { nudgedAt: l.nudgedAt } : {}), ...(typeof l.limitDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.limitDay) ? { limitDay: l.limitDay } : {}), ...(Number.isFinite(l.studyToday) ? { studyToday: Math.max(0, Math.round(l.studyToday!)) } : {}), ...(Number.isFinite(l.seenAt) ? { seenAt: l.seenAt } : {}), ...(Array.isArray(l.breaks) ? { breaks: l.breaks.filter((b) => Array.isArray(b) && Number.isFinite(b[0]) && b[1] >= b[0] && b[1] - b[0] <= 60 * 60000).slice(-30).map((b): Break => [b[0], b[1]]) } : {}), ...(validOff(l.offStudy) ? { offStudy: validOff(l.offStudy)! } : {}) };
+  return { live: 1, device: l.device, kind: l.kind, label: l.label, score: Math.max(0, Math.min(100, Math.round(l.score))), wasteToday: Math.max(0, Math.round(l.wasteToday)), at: l.at, ...(l.posture === 1 ? { posture: 1 as const } : {}), ...(Number.isFinite(l.nudgedAt) ? { nudgedAt: l.nudgedAt } : {}), ...(typeof l.limitDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.limitDay) ? { limitDay: l.limitDay } : {}), ...(Number.isFinite(l.studyToday) ? { studyToday: Math.max(0, Math.round(l.studyToday!)) } : {}), ...(Number.isFinite(l.seenAt) ? { seenAt: l.seenAt } : {}), ...(Array.isArray(l.breaks) ? { breaks: l.breaks.filter((b) => Array.isArray(b) && Number.isFinite(b[0]) && b[1] >= b[0] && b[1] - b[0] <= BREAK_DAY_MS).slice(-30).map((b): Break => [b[0], b[1]]) } : {}), ...(validOff(l.offStudy) ? { offStudy: validOff(l.offStudy)! } : {}), ...(Number.isFinite(l.wasteAt) ? { wasteAt: l.wasteAt } : {}) };
 }
 
 /** Another device nudged you in the last 2 minutes: this one holds back. */

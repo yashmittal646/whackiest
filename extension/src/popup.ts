@@ -1,4 +1,4 @@
-import { type Break, type Live, type OffNote, type OffSession, type Gap, offState, offWords, breakLeft, breakUntil, dayKey, describe, spec, type ScoreParts } from "@mirror/shared";
+import { voiceOf, type Break, type Live, type OffNote, type OffSession, type Gap, offState, offWords, breakLeft, breakUntil, dayKey, describe, spec, type ScoreParts } from "@mirror/shared";
 import { eye, setEye, watch } from "../../ui/eye.ts";
 import { $, el, onState } from "./dom.ts";
 import { clock, current, load, loadPosture, send } from "./store.ts";
@@ -58,7 +58,7 @@ onState(async () => {
 
 // Tough love: on unless switched off.
 // How nudges speak. The old tough-love switch (on unless turned off) becomes Tough love or Plain.
-void chrome.storage.local.get(["voice", "blunt"]).then(({ voice, blunt }) => { $<HTMLSelectElement>("voice").value = (voice as string | undefined) ?? (blunt === false ? "plain" : "blunt"); });
+void chrome.storage.local.get(["voice", "blunt"]).then(({ voice, blunt }) => { $<HTMLSelectElement>("voice").value = voiceOf(voice, blunt); });
 $<HTMLSelectElement>("voice").onchange = (e) => void chrome.storage.local.set({ voice: (e.target as HTMLSelectElement).value });
 $<HTMLInputElement>("alerts").onchange = (e) => void send({ cmd: (e.target as HTMLInputElement).checked ? "alerts-on" : "alerts-off" });
 $("demo-stop").onclick = () => void send({ cmd: "demo-off" });

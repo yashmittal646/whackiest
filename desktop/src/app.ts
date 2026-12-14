@@ -74,6 +74,7 @@ mirror.on("state", (s: State) => {
   $("others").replaceChildren(...(s.others.length ? s.others : ["Sign in on your other devices to see them here."]).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   $<HTMLInputElement>("alerts").checked = s.settings.alerts;
   $<HTMLSelectElement>("voice").value = s.settings.voice ?? (s.settings.blunt === false ? "plain" : "blunt");
+  if ($<HTMLSelectElement>("voice").selectedIndex < 0) $<HTMLSelectElement>("voice").value = "plain"; // shayari, no longer offered
   $<HTMLInputElement>("chrome").checked = s.settings.chromeCovered;
   $<HTMLInputElement>("login").checked = s.settings.atLogin;
   $<HTMLInputElement>("mini-on").checked = s.settings.mini !== false;

@@ -30,6 +30,19 @@ export function mergeBreaks(mine: Break[], theirs: Break[], now: number): Break[
   for (const [a, b] of [...mine, ...theirs]) if (b > now - KEEP_MS) by.set(a, Math.min(b, by.get(a) ?? b));
   return [...by].sort((x, y) => x[0] - y[0]).slice(-30);
 }
+/** A break ends once no device has had a time-waster in front for 2 minutes: closing it and coming back later is a new visit, not the same break. */
+export const BREAK_AWAY_MS = 2 * 60000;
+/** Other devices' live notes come up to a heartbeat or so late, so their last time-waster counts this much longer. */
+export const NOTE_LATE_MS = 3 * 60000;
+/**
+ * True when the break on now should end. Ask only while this device is in use (screen on, you at the computer).
+ * `mine`: when this device last had a time-waster in front; `theirs`: the same from your other devices' live notes.
+ * Kotlin: Breaks.away.
+ */
+export function breakAway(all: Break[], mine: number, theirs: number[], now: number): boolean {
+  const on = all.find(([a, b]) => a <= now && now < b);
+  return !!on && now - Math.max(on[0], mine, ...theirs.map((t) => t + NOTE_LATE_MS)) >= BREAK_AWAY_MS;
+}
 /** Anything but study, while you're on a break. */
 export const asBreak = (a: Activity): Activity => (a.kind === "study" ? a : { category: "neutral", kind: "other", label: "On a break" });
 export const breakOver = { title: "Break's over", text: "Hope that helped. Time-wasters count again from now." };

@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { offState, mergeSession, offTrack, offCredit, offWords, addGap, closeGap, closeGaps, addOff, canAdd, dayStart, LIVE_FRESH_MS, type OffSession, type OffNote, type Gap, asBreak, type Voice, VOICES, VISIT_GAP_MS, breakLeft, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, goalStreak, worstBest, hourAverages, change, shiftDay, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { offState, mergeSession, offTrack, offCredit, offWords, addGap, closeGap, closeGaps, addOff, canAdd, dayStart, LIVE_FRESH_MS, type OffSession, type OffNote, type Gap, asBreak, breakAway, type Voice, voiceOf, VISIT_GAP_MS, breakLeft, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, goalStreak, worstBest, hourAverages, change, shiftDay, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
@@ -143,6 +143,8 @@ function see(look: Look): void {
   // It stays on top of everything, so leaving for study or anything else used to leave it sitting there.
   if (cardScroll && cardWin && !cardWin.isDestroyed() && !cardWin.isFocused() && act.kind !== "waste") { cardWin.destroy(); cardWin = null; }
   if (pending && Date.now() >= pending.at) { const p = pending; pending = null; void switchAlert(p); }
+  // Chrome under the extension: it judges the break there.
+  if (present && !act.covered) awayCheck(act.kind === "waste");
   if (present) { game(look, act); noteRun(resting() ? asBreak(act) : act); }
   offSecond(present && !act.covered ? (act.kind === "study" || act.kind === "waste" ? act.kind : "other") : null);
   if (minute.seconds >= 60) tick();
@@ -219,7 +221,7 @@ async function tellOthers(act: Activity | null): Promise<void> {
   wasActive = !!act;
   if (sig !== lastLive.sig || t - lastLive.at >= LIVE_HEARTBEAT_MS) {
     lastLive = { sig, at: t };
-    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), studyToday: Math.round(saved.kinds[dayKey(t)]?.study ?? 0), at: t, ...(saved.posture?.last?.present ? { seenAt: saved.posture.last.at } : {}), ...(saved.posture?.bases.length ? { posture: 1 as const } : {}), ...(liveNudgedAt ? { nudgedAt: liveNudgedAt } : {}), ...(saved.limitDay ? { limitDay: saved.limitDay } : {}), ...(saved.breaks?.length ? { breaks: saved.breaks } : {}), ...(saved.off?.s && t - (saved.off.s.endedAt ?? t) < 3600000 ? { offStudy: { d: "desktop" as const, s: saved.off.s, gaps: saved.off.gaps, at: t } } : {}) }));
+    await online((u) => publishLive(CONFIG, u, { live: 1, device: "desktop", wasteAt, kind, label: act?.label ?? "", score: act ? saved.track.score : 0, wasteToday: Math.round(saved.kinds[dayKey(t)]?.waste ?? 0), studyToday: Math.round(saved.kinds[dayKey(t)]?.study ?? 0), at: t, ...(saved.posture?.last?.present ? { seenAt: saved.posture.last.at } : {}), ...(saved.posture?.bases.length ? { posture: 1 as const } : {}), ...(liveNudgedAt ? { nudgedAt: liveNudgedAt } : {}), ...(saved.limitDay ? { limitDay: saved.limitDay } : {}), ...(saved.breaks?.length ? { breaks: saved.breaks } : {}), ...(saved.off?.s && t - (saved.off.s.endedAt ?? t) < 3600000 ? { offStudy: { d: "desktop" as const, s: saved.off.s, gaps: saved.off.gaps, at: t } } : {}) }));
   }
   others = (await online((u) => readLive(CONFIG, u))) ?? others;
   saved.breaks = mergeBreaks(saved.breaks ?? [], others.flatMap((l) => l.breaks ?? []), Date.now());
@@ -303,7 +305,7 @@ function message(act: Activity, elsewhere: string | null): { title: string; text
     app: act.label, hour: d.getHours(), minute: d.getMinutes(),
     minutesHere: wasteSince ? Math.round((t - wasteSince) / 60000) : null, wasteToday: saved.kinds[key] ? Math.round(saved.kinds[key]!.waste) : null,
     studyLabel: study ? studyPhrase(study.label) : null, studyMin: study ? Math.max(1, Math.round((study.last - study.start) / 60000)) : null, studyAgoMin: study ? Math.round((t - study.last) / 60000) : null,
-    elsewhere, nudgesToday: saved.track.days[key]?.nudges ?? 0, voice: saved.settings.voice ?? (saved.settings.blunt === false ? "plain" : "blunt"), stats: saved.lineStats ?? {},
+    elsewhere, nudgesToday: saved.track.days[key]?.nudges ?? 0, voice: voiceOf(saved.settings.voice, saved.settings.blunt), stats: saved.lineStats ?? {},
     limit: saved.settings.limit ?? 60, usedToday: saved.kinds[key] ? Math.round(saved.kinds[key]!.waste) : null,
   });
 }
@@ -322,6 +324,14 @@ function takeBreak(min: number): void {
   saved.breakEnd = breakUntil(saved.breaks, t);
   pending = null; lastLive.at = 0;
   void save(); push();
+}
+/** When a time-waster was last in front here; starting counts as one, so a restart mid-break gives you 2 minutes. */
+let wasteAt = Date.now();
+/** Away from time-wasters for 2 minutes on every device: the break is over (breakAway). */
+function awayCheck(waste: boolean): void {
+  const t = Date.now();
+  if (breakAway(saved.breaks ?? [], wasteAt, others.map((l) => l.wasteAt ?? 0), t)) takeBreak(0);
+  if (waste) wasteAt = t;
 }
 function breakEnded(): void {
   const end = saved.breakEnd;
@@ -658,7 +668,7 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
   switch (msg.cmd) {
     case "card": cardAction(String(msg.action)); return;
     case "alerts": s.alerts = !!msg.on; break;
-    case "voice": if (VOICES.some(([v]) => v === msg.voice)) s.voice = msg.voice as Voice; break;
+    case "voice": s.voice = voiceOf(msg.voice); break;
     case "chrome": s.chromeCovered = !!msg.on; break;
     case "login": s.atLogin = !!msg.on; app.setLoginItemSettings({ openAtLogin: s.atLogin, args: ["--hidden"] }); break;
     case "break": takeBreak(Number(msg.min) || 0); return;

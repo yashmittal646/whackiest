@@ -8,9 +8,11 @@ import org.json.JSONObject
 object Breaks {
   private const val DAY_MS = 120 * 60_000L
   private const val KEEP_MS = 4 * 86_400_000L
+  private const val AWAY_MS = 2 * 60_000L
+  private const val NOTE_LATE_MS = 3 * 60_000L
 
   fun parse(a: JSONArray?): List<Pair<Long, Long>> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONArray(it) }
-    .map { Pair(it.optLong(0), it.optLong(1)) }.filter { it.first > 0 && it.second - it.first in 0..3_600_000L }
+    .map { Pair(it.optLong(0), it.optLong(1)) }.filter { it.first > 0 && it.second - it.first in 0..DAY_MS }
   /** One ended early on any device is ended on all. */
   fun merge(mine: List<Pair<Long, Long>>, theirs: List<Pair<Long, Long>>, now: Long): List<Pair<Long, Long>> =
     (mine + theirs).filter { it.second > now - KEEP_MS }.groupBy { it.first }.map { (a, l) -> Pair(a, l.minOf { it.second }) }.sortedBy { it.first }.takeLast(30)
@@ -53,8 +55,21 @@ object Breaks {
     save(c, all(c).map { if (it.first <= now && now < it.second) Pair(it.first, now) else it })
     prefs(c).edit().remove("breakEnd").apply()
   }
+  /** breakAway in breaks.ts: the break on now ends once no device has had a time-waster in front for 2 minutes. */
+  fun away(breaks: List<Pair<Long, Long>>, mine: Long, theirs: Long, now: Long): Boolean {
+    val on = breaks.firstOrNull { it.first <= now && now < it.second } ?: return false
+    return now - maxOf(on.first, mine, if (theirs > 0) theirs + NOTE_LATE_MS else 0) >= AWAY_MS
+  }
+  /** While the screen is on (`waste` null when it's off): ends the break once you've left time-wasters everywhere. */
+  @Synchronized fun idle(c: Context, waste: Boolean?) {
+    if (waste == null) return
+    val now = System.currentTimeMillis()
+    if (away(all(c), prefs(c).getLong("wasteAt", 0), prefs(c).getLong("othersWasteAt", 0), now)) end(c)
+    if (waste) prefs(c).edit().putLong("wasteAt", now).apply()
+  }
   /** From your other devices' live notes. */
   @Synchronized fun learn(c: Context, notes: List<JSONObject>) {
+    notes.maxOfOrNull { it.optLong("wasteAt", 0) }?.let { prefs(c).edit().putLong("othersWasteAt", it).apply() }
     val theirs = notes.flatMap { parse(it.optJSONArray("breaks")) }
     if (theirs.isNotEmpty()) save(c, merge(all(c), theirs, System.currentTimeMillis()))
   }

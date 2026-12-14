@@ -36,3 +36,11 @@ test("praise: words, and at most two a day", async () => {
   assert.equal(praiseBudget(p.next, "2026-12-01").ok, false);
   assert.equal(praiseBudget(p.next, "2026-12-02").ok, true, "a new day starts over");
 });
+
+test("a saved shayari voice (no longer offered) speaks plainly", async () => {
+  const { voiceOf } = await import("@mirror/shared");
+  assert.equal(voiceOf("poet"), "plain");
+  assert.equal(voiceOf("friend"), "friend");
+  assert.equal(voiceOf(undefined, false), "plain");
+  assert.equal(voiceOf(undefined), "blunt");
+});

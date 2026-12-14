@@ -305,36 +305,6 @@
   },
   {
    "facts": {
-    "app": "Instagram",
-    "hour": 23,
-    "minute": 40,
-    "voice": "poet",
-    "wasteToday": 40
-   },
-   "expect": {
-    "title": "Raat ke 23:40",
-    "text": "Chaand bhi so gaya, taare bhi thak gaye; Instagram ke chakkar mein hum hi jaagte reh gaye.",
-    "id": "poetLate"
-   }
-  },
-  {
-   "facts": {
-    "app": "Reddit",
-    "hour": 14,
-    "minute": 5,
-    "voice": "poet",
-    "limit": 60,
-    "usedToday": 75,
-    "nudgesToday": 0
-   },
-   "expect": {
-    "title": "Vaada 60 minute ka",
-    "text": "Khud se vaada tha 60 minute ka, ab 75 ho chale; jo aaj rukna seekh liya, toh kal ke din behtar chale.",
-    "id": "poetOver"
-   }
-  },
-  {
-   "facts": {
     "app": "Hotstar",
     "hour": 16,
     "minute": 0,

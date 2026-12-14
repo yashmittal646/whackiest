@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { breakLeft, breakOffer, breakUntil, endBreak, kindMinutes, mergeBreaks, newTrack, startBreak, step, trackPhone, validLive } from "@mirror/shared";
+import { breakAway, breakLeft, breakOffer, breakUntil, endBreak, kindMinutes, mergeBreaks, newTrack, startBreak, step, trackPhone, validLive } from "@mirror/shared";
 
 const noon = new Date(2026, 11, 10, 12).getTime(), min = 60000;
 
@@ -36,4 +36,15 @@ test("on a break, time-wasters don't count and study still does", () => {
 test("breaks in a live note are checked", () => {
   const note = { live: 1, device: "phone", kind: "other", label: "", score: 0, wasteToday: 0, at: noon };
   assert.deepEqual(validLive({ ...note, breaks: [[noon, noon + min], [noon, noon - 1], [0, noon], "x", null] })!.breaks, [[noon, noon + min]]);
+  assert.deepEqual(validLive({ ...note, breaks: [[noon, noon + 120 * min], [noon, noon + 121 * min]] })!.breaks, [[noon, noon + 120 * min]], "a two-hour break from the apps");
+  assert.equal(validLive({ ...note, wasteAt: noon })!.wasteAt, noon);
+});
+test("a break ends after 2 minutes away from time-wasters on every device", () => {
+  const b = startBreak([], 56, noon);
+  assert.equal(breakAway(b, noon + min, [], noon + 2 * min), false, "still scrolling a minute ago");
+  assert.equal(breakAway(b, noon + 10 * min, [], noon + 12 * min), true, "closed it two minutes ago");
+  assert.equal(breakAway(b, noon + 10 * min, [], noon + 44 * min), true, "back 34 minutes later");
+  assert.equal(breakAway(b, 0, [], noon + min), false, "just started it, nothing opened yet");
+  assert.equal(breakAway(b, noon + 10 * min, [noon + 40 * min], noon + 44 * min), false, "watching on the laptop meanwhile");
+  assert.equal(breakAway([], 0, [], noon + 44 * min), false, "no break");
 });
