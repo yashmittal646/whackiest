@@ -13,7 +13,7 @@ import { Native } from "./native";
 import { SittingCheck } from "./Sitting";
 import { FaceCheck } from "./Face";
 import { DetailedReport } from "./Report";
-import { makeReport, openBot } from "./weekreport";
+import { makeReport, openBot, REPORTS_READY } from "./weekreport";
 import { Setup } from "./Setup";
 import { Teach } from "./Teach";
 import { Band, Button, C, Copy, Count, DayBand, Eye, F, Fine, Handoff, Line, Row, Small, Split, Tabs, Title, Toggle, Tunnel, Wobble, type Tab } from "./ui";
@@ -134,7 +134,7 @@ function Mirror() {
   const reportNow = useRef(getReport);
   reportNow.current = getReport;
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !REPORTS_READY) return;
     const check = () => { if (Native.takeReportAsk()) void reportNow.current(); };
     check();
     const sub = AppState.addEventListener("change", (st) => { if (st === "active") check(); });
@@ -310,7 +310,7 @@ function Mirror() {
               </Band>
             ) : null}
             <DetailedReport packets={packets} sleep={sleep} sample={sample} />
-            {!sample ? <Band bg={C.mint} top={18} bottom={18}>
+            {!sample && REPORTS_READY ? <Band bg={C.mint} top={18} bottom={18}>
               <Button title="Get my report on WhatsApp" disabled={busy} onPress={() => void getReport()} />
               <Fine>Your phone makes it. Mirror's server holds it until the bot sends it (30 minutes at most); WhatsApp's business service (Meta) sees it.</Fine>
             </Band> : null}
@@ -358,9 +358,9 @@ function Mirror() {
                 <Row label="Ask about off-screen study" note="In the evening, when study is low and your phone sat unused for long stretches">
                   <Toggle label="Ask about off-screen study" on={evening} onChange={(on) => { Native.setEveningAsk(on); setEvening(on); }} />
                 </Row>
-                <Row label="Weekly report on Sunday" note="Sunday evening, Mirror offers your week as a PDF on WhatsApp">
+                {REPORTS_READY ? <Row label="Weekly report on Sunday" note="Sunday evening, Mirror offers your week as a PDF on WhatsApp">
                   <Toggle label="Weekly report on Sunday" on={weekly} onChange={(on) => { Native.setReportOn(on); setWeekly(on); }} />
-                </Row>
+                </Row> : null}
                 <Row label="Switch alerts" note="A word 25 s after you open a time-waster">
                   <Toggle label="Switch alerts" on={perms.alerts} disabled={!live} onChange={(on) => { Native.setAlerts(on); setPerms({ ...perms, alerts: on }); }} />
                 </Row>
@@ -388,7 +388,7 @@ function Mirror() {
 
             <Band bg={C.cobalt} top={26} bottom={30}><Title size={36} color={C.white}>No peeking</Title>
               <Fine color={C.white}>Only daily totals are stored here. The server sees your email, IP address, sync times and how many records you have. Everything else is locked with a key only your six recovery words open.</Fine>
-              <Fine color={C.white}>The weekly report is the one exception, and only when you ask for it: your phone makes the PDF, the server holds it under a one-time code for at most 30 minutes, and the WhatsApp bot sends it to you and deletes it. WhatsApp's business service (Meta) sees that PDF. It has no app or site names.</Fine>
+              {REPORTS_READY ? <Fine color={C.white}>The weekly report is the one exception, and only when you ask for it: your phone makes the PDF, the server holds it under a one-time code for at most 30 minutes, and the WhatsApp bot sends it to you and deletes it. WhatsApp's business service (Meta) sees that PDF. It has no app or site names.</Fine> : null}
               <View style={{ gap: 10, marginTop: 6 }}>
                 <Small color={C.white} title="Wipe this phone" disabled={busy} onPress={() => confirm("Wipe this phone?", "Deletes Mirror's data here and signs out. Cloud records stay. If usage access stays on, the last few days can be counted again.", () => leave(true))} />
                 {account ? <Small color={C.white} title="Delete cloud data and account" disabled={busy} onPress={() => confirm("Delete your account?", "Deletes every record on the server. This cannot be undone.", async () => { await deleteAccount(CONFIG, (await freshAccount(account)).session); await leave(false); })} /> : null}

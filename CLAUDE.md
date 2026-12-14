@@ -142,6 +142,9 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   Function supabase/functions/whatsapp (Meta-signed webhook) sends the PDF back and deletes it (30 min max). Sunday card
   18:00-20:00 over a time-waster, notification 20:00 and Monday 09:00 (WeeklyAsk.kt). Exception to "server can't read":
   the PDF itself, on request only; Meta sees it. No app/site names in it. Setup: docs/whatsapp-setup.md.
+  PAUSED 2026-12-14 (user's request, after Meta locked the bot's WhatsApp account, error 131031): code and tests stay;
+  hidden by an empty `whatsappBot` (app) and WeeklyAsk.ON = false (phone); function deleted from Supabase, upload policy
+  dropped. To resume: set whatsappBot, ON = true, recreate the policy (schema.sql comment), redeploy the function.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

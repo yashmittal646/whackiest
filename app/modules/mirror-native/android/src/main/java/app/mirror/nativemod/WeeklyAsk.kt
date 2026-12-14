@@ -12,6 +12,8 @@ import java.util.Calendar
  */
 object WeeklyAsk {
   enum class Ask { NONE, CARD, NOTIFY }
+  /** Paused 2026-12-14 with the app side (weekreport.ts REPORTS_READY): no Sunday card or reminders. */
+  const val ON = false
   private const val H = 3_600_000L
 
   /** The most recent Sunday 18:00 (local time) at or before `now`. */

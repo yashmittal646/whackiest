@@ -526,6 +526,7 @@ class WatchService : Service() {
 
   /** Sunday evening: offer the weekly report on WhatsApp (WeeklyAsk decides when). Only when signed in: the report is sent through the account. */
   private fun weeklyReport() {
+    if (!WeeklyAsk.ON) return
     val p = prefs(this)
     val now = System.currentTimeMillis()
     val ask = WeeklyAsk.due(now, p.getLong("reportMadeAt", 0), p.getLong("reportShownAt", 0), p.getBoolean("reportOn", true))

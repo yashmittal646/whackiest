@@ -57,5 +57,6 @@ revoke all on function public.report_recently() from public, anon;
 grant execute on function public.report_recently() to authenticated;
 
 drop policy if exists "upload a report" on storage.objects;
-create policy "upload a report" on storage.objects for insert to authenticated
-  with check (bucket_id = 'reports' and not (select public.report_recently()));
+-- Paused 2026-12-14: no uploads until the report comes back. To resume, run:
+-- create policy "upload a report" on storage.objects for insert to authenticated
+--   with check (bucket_id = 'reports' and not (select public.report_recently()));

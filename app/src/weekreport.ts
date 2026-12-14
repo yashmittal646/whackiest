@@ -9,6 +9,8 @@ import { Native } from "./native";
 
 const BOT = (config as { bot?: string }).bot ?? "";
 const WAIT_MS = 10 * 60_000;
+/** Paused 2026-12-14 (Meta locked the bot's account): with no bot number in mirror.config.json the report is hidden everywhere. */
+export const REPORTS_READY = BOT !== "";
 
 /**
  * The weekly report: built on this phone from every device's days (packets) and this phone's exact sleep times, printed
