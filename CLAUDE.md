@@ -136,6 +136,12 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   desk, no input, phone unused; auto sessions end when the camera loses you; >30% rejected of 5+ switches back to Ask). Packets: unknown fields
   are now dropped, not rejected. Accuracy ideas (study pose, hands/face, phone-in-hand, motion sensors) deferred.
   User reported "Welcome back" interrupting study: it now shows only when you come back to a time-waster (Windows, Chrome). Windows 0.1.8, phone 0.2.6 (code 8), extension 0.3.4.
+- 2026-12-14, user's request: weekly report on WhatsApp. The phone builds a 4-page PDF (shared/src/weekly.ts numbers +
+  challenges.json, reporthtml.ts pages, expo-print), uploads it to the private `reports` bucket under a one-time code
+  (cloud.ts uploadReport; one per person per 10 min), opens wa.me/<whatsappBot> with "My Mirror report: CODE"; the Edge
+  Function supabase/functions/whatsapp (Meta-signed webhook) sends the PDF back and deletes it (30 min max). Sunday card
+  18:00-20:00 over a time-waster, notification 20:00 and Monday 09:00 (WeeklyAsk.kt). Exception to "server can't read":
+  the PDF itself, on request only; Meta sees it. No app/site names in it. Setup: docs/whatsapp-setup.md.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

@@ -388,6 +388,7 @@ function Mirror() {
 
             <Band bg={C.cobalt} top={26} bottom={30}><Title size={36} color={C.white}>No peeking</Title>
               <Fine color={C.white}>Only daily totals are stored here. The server sees your email, IP address, sync times and how many records you have. Everything else is locked with a key only your six recovery words open.</Fine>
+              <Fine color={C.white}>The weekly report is the one exception, and only when you ask for it: your phone makes the PDF, the server holds it under a one-time code for at most 30 minutes, and the WhatsApp bot sends it to you and deletes it. WhatsApp's business service (Meta) sees that PDF. It has no app or site names.</Fine>
               <View style={{ gap: 10, marginTop: 6 }}>
                 <Small color={C.white} title="Wipe this phone" disabled={busy} onPress={() => confirm("Wipe this phone?", "Deletes Mirror's data here and signs out. Cloud records stay. If usage access stays on, the last few days can be counted again.", () => leave(true))} />
                 {account ? <Small color={C.white} title="Delete cloud data and account" disabled={busy} onPress={() => confirm("Delete your account?", "Deletes every record on the server. This cannot be undone.", async () => { await deleteAccount(CONFIG, (await freshAccount(account)).session); await leave(false); })} /> : null}
