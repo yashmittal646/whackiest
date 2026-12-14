@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { offState, mergeSession, offTrack, offCredit, offWords, addGap, closeGap, closeGaps, addOff, canAdd, dayStart, LIVE_FRESH_MS, type OffSession, type OffNote, type Gap, asBreak, type Voice, VOICES, VISIT_GAP_MS, breakLeft, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, nextEpisode, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, goalStreak, worstBest, hourAverages, change, shiftDay, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { offState, mergeSession, offTrack, offCredit, offWords, addGap, closeGap, closeGaps, addOff, canAdd, dayStart, LIVE_FRESH_MS, type OffSession, type OffNote, type Gap, asBreak, type Voice, VOICES, VISIT_GAP_MS, breakLeft, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, goalStreak, worstBest, hourAverages, change, shiftDay, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
@@ -150,11 +150,11 @@ function see(look: Look): void {
   push();
 }
 
-/** The last title per window, in memory only, to notice the next episode of a series starting. */
-const lastTitles = new Map<number, string>();
+/** The episode per window, in memory only, to notice the next episode of a series starting in a binge (episodeStep). */
+const lastTitles = new Map<number, EpisodeSeen>();
 function episodeCheck(look: Look, act: Activity & { covered?: boolean }): void {
-  const next = nextEpisode(lastTitles.get(look.window), look.title);
-  lastTitles.set(look.window, look.title);
+  const { state, next } = episodeStep(lastTitles.get(look.window), look.title, Date.now(), look.idle < IDLE_SEC || !!look.sound);
+  lastTitles.set(look.window, state);
   if (lastTitles.size > 50) lastTitles.delete(lastTitles.keys().next().value!);
   if (next && act.kind === "waste" && !act.covered && !hush()) card(next.title, next.text, [{ label: "Stop here", action: "away", main: true }, { label: "One more", action: "done" }], "scroll");
 }

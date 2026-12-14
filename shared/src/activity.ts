@@ -206,6 +206,19 @@ export function nextEpisode(before: string | null | undefined, now: string): { t
   if (!a || !b || a.show !== b.show || b.n === a.n) return null;
   return { title: "Another episode?", text: `That was episode ${a.n % 1000}. Watch another, or stop here?` };
 }
+/** One tab's or window's episode: its title, when it came on, and when you were last there watching it. */
+export interface EpisodeSeen { title: string; since: number; seen: number }
+export const EPISODE = { watchedMs: 10 * 60_000, gapMs: 15 * 60_000 };
+/**
+ * Follows one tab or window. "Another episode?" only in a binge: the episode before was watched (you were there, in
+ * front) for 10+ minutes and was still on within the last 15. Coming back to a series a day later, or skipping a
+ * restored tab ahead to where you really were, isn't one. `there`: in front with you present (input or sound).
+ */
+export function episodeStep(prev: EpisodeSeen | undefined, title: string, now: number, there: boolean): { state: EpisodeSeen; next: { title: string; text: string } | null } {
+  if (prev && prev.title === title) return { state: there ? { ...prev, seen: now } : prev, next: null };
+  const binge = !!prev && now - prev.seen <= EPISODE.gapMs && prev.seen - prev.since >= EPISODE.watchedMs;
+  return { state: { title, since: now, seen: now }, next: binge ? nextEpisode(prev.title, title) : null };
+}
 /** True for a page the built-in lists don't know, where reading its description could help. */
 export const unknownPage = (url: string | undefined, a: Activity): boolean => a.kind === "other" && a.label === "" && /^https?:\/\//.test(url ?? "");
 

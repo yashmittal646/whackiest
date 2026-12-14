@@ -114,6 +114,24 @@ test("the next episode of the same show is noticed; other changes are not", asyn
   assert.equal(nextEpisode("Cats - YouTube", "Panchayat S03E02"), null);
 });
 
+test("another episode only in a binge: the one before watched 10+ minutes and on within the last 15", async () => {
+  const { episodeStep } = await import("@mirror/shared");
+  const m = 60_000, watch = (title: string, from: number, to: number) => {
+    let s = episodeStep(undefined, title, from, true).state;
+    for (let t = from + m; t <= to; t += m) s = episodeStep(s, title, t, true).state;
+    return s;
+  };
+  const ep2 = watch("Panchayat S01E02", 0, 40 * m);
+  assert.ok(episodeStep(ep2, "Panchayat S01E03", 41 * m, true).next, "straight on to the next one");
+  assert.equal(episodeStep(ep2, "Panchayat S01E03", 40 * m + 34 * 60 * m, true).next, null, "a day and a half later");
+  assert.equal(episodeStep(watch("Panchayat S01E02", 0, 2 * m), "Panchayat S01E03", 3 * m, true).next, null, "restored tab skipped ahead");
+  // Left open in the background: being on the page isn't watching it.
+  let bg = episodeStep(undefined, "Panchayat S01E02", 0, false).state;
+  for (let t = m; t <= 40 * m; t += m) bg = episodeStep(bg, "Panchayat S01E02", t, false).state;
+  assert.equal(episodeStep(bg, "Panchayat S01E03", 41 * m, true).next, null);
+  assert.equal(episodeStep(ep2, "Mirzapur S01E01", 41 * m, true).next, null, "another show");
+});
+
 test("\"This is study\" covers a channel or a site, but only one Short", async () => {
   const { visitKey } = await import("@mirror/shared");
   assert.equal(visitKey("https://www.youtube.com/watch?v=a", "UC1"), visitKey("https://www.youtube.com/watch?v=b", "UC1"));

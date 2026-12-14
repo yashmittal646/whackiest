@@ -1,4 +1,4 @@
-import { asBreak, type Voice, postureGapMs, unheededAfter, visitKey, VISIT_GAP_MS, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, nextEpisode, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
+import { asBreak, type Voice, postureGapMs, unheededAfter, visitKey, VISIT_GAP_MS, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
 import { clock, current, load, loadPosture, newState, type Command, type Message, type Posture, type State } from "./store.ts";
 import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
@@ -269,6 +269,8 @@ async function tick(s: State): Promise<void> {
   if (nudge === "doom" && act) { const m = await message(act, crossContext("browser", (await readOthers()) ?? [], Date.now()), s); await notify(nudge, !!s.demo, m.text, m.title).catch((e) => console.error(e)); await lineShown(m.id); }
   else if (nudge) await notify(nudge, !!s.demo).catch((e) => console.error(e));
   if (!s.demo && seen.active && act) await noteRun(act);
+  // The episode in front was watched this minute (input or sound), for "Another episode?".
+  if (!s.demo) { const { tab } = await currentTab(); if (tab?.id !== undefined && tab.title && (seen.active || tab.audible)) void episodeCheck(tab.id, tab.title); }
   if (!s.demo) await limitCheck(s);
   if (!s.demo) await offMinute(seen.active ? act : null, track);
   if (!s.demo) void tellOthers(seen.active ? act : null, track, false);
@@ -651,11 +653,12 @@ chrome.tabs.onUpdated.addListener((_id, change, tab) => {
   else if (change.title && tab.active) void noticeSwitch();
   if (change.title && tab.id !== undefined) void episodeCheck(tab.id, change.title);
 });
-/** The last title per tab, in memory only, to notice the next episode of a series starting. */
-const lastTitles = new Map<number, string>();
+/** The episode per tab, in memory only, to notice the next episode of a series starting in a binge (episodeStep). */
+const lastTitles = new Map<number, EpisodeSeen>();
 async function episodeCheck(tabId: number, title: string): Promise<void> {
-  const next = nextEpisode(lastTitles.get(tabId), title);
-  lastTitles.set(tabId, title);
+  const front = (await currentTab()).tab;
+  const { state, next } = episodeStep(lastTitles.get(tabId), title, Date.now(), front?.id === tabId);
+  lastTitles.set(tabId, state);
   if (!next || (await load()).demo) return;
   const { tab, act } = await currentTab();
   if (tab?.id !== tabId || act.kind !== "waste") return;
