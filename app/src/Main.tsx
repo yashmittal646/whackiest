@@ -13,6 +13,7 @@ import { Native } from "./native";
 import { SittingCheck } from "./Sitting";
 import { FaceCheck } from "./Face";
 import { DetailedReport } from "./Report";
+import { makeReport, openBot } from "./weekreport";
 import { Setup } from "./Setup";
 import { Teach } from "./Teach";
 import { Band, Button, C, Copy, Count, DayBand, Eye, F, Fine, Handoff, Line, Row, Small, Split, Tabs, Title, Toggle, Tunnel, Wobble, type Tab } from "./ui";
@@ -45,7 +46,7 @@ function Mirror() {
   const [band, setBand] = useState<DayBandData | null>(null), [top, setTop] = useState<{ name: string; min: number }[]>([]);
   // Studying off-screen: the session, adding afterwards, and the evening's phone-free stretches (ticked ones count).
   const [off, setOff] = useState<ReturnType<typeof offNow>>(null), [offToday, setOffToday] = useState(0), [offYesterday, setOffYesterday] = useState(false), [offNote, setOffNote] = useState("");
-  const [free, setFree] = useState<{ from: number; to: number }[]>([]), [picked, setPicked] = useState<number[]>([]), [evening, setEvening] = useState(true);
+  const [free, setFree] = useState<{ from: number; to: number }[]>([]), [picked, setPicked] = useState<number[]>([]), [evening, setEvening] = useState(true), [weekly, setWeekly] = useState(true);
   const remeasure = useCallback(async () => {
     setAccess(Native.hasUsageAccess());
     setLive(Native.watchOn());
@@ -55,7 +56,7 @@ function Mirror() {
     setWatchOn(await useWatch());
     setKinds(m.kinds);
     setBand(m.band ?? null);
-    setOff(offNow()); setOffToday(offDays()[dayKey(Date.now())] ?? 0); setEvening(Native.eveningAsk());
+    setOff(offNow()); setOffToday(offDays()[dayKey(Date.now())] ?? 0); setEvening(Native.eveningAsk()); setWeekly(Native.reportOn());
     // In the evening, with little study today: the stretches the phone sat unused, unless already answered today.
     const hour = new Date().getHours(), answered = (await Storage.getItemAsync("offReviewed")) === dayKey(Date.now());
     setFree(Native.eveningAsk() && (hour >= 20 || hour < 4) && !answered && (m.kinds?.study ?? 0) < 60 ? await phoneFree().catch(() => []) : []);
@@ -128,6 +129,17 @@ function Mirror() {
   const demo = cloud.filter((p) => p.demo), taken = new Set(demo.map((p) => p.device + p.date));
   const packets = sample ? [...samplePackets(now).filter((p) => !taken.has(p.device + p.date)), ...demo] : real;
   const report = buildReport(packets, sample);
+  // The weekly report: built here, sent through the WhatsApp bot. The Sunday card asks for it by opening the app.
+  const getReport = () => attempt(async () => { const r = await makeReport(account, real, sleep, goalMin); if ("error" in r) throw new Error(r.error); await openBot(r.code); });
+  const reportNow = useRef(getReport);
+  reportNow.current = getReport;
+  useEffect(() => {
+    if (!ready) return;
+    const check = () => { if (Native.takeReportAsk()) void reportNow.current(); };
+    check();
+    const sub = AppState.addEventListener("change", (st) => { if (st === "active") check(); });
+    return () => sub.remove();
+  }, [ready]);
   // What the phone's nudges may mention: your limit, today's doom-scrolling on all devices, last night's sleep.
   const todayKey = dayKey(Date.now()), usedToday = wasted(dayRows(real).find((r) => r.date === todayKey)?.all), lastSleep = sleep[lastNight(Date.now())]?.min ?? 0;
   const [goalMin, setGoalMin] = useState(60);
@@ -298,6 +310,10 @@ function Mirror() {
               </Band>
             ) : null}
             <DetailedReport packets={packets} sleep={sleep} sample={sample} />
+            {!sample ? <Band bg={C.mint} top={18} bottom={18}>
+              <Button title="Get my report on WhatsApp" disabled={busy} onPress={() => void getReport()} />
+              <Fine>Your phone makes it. Mirror's server holds it until the bot sends it (30 minutes at most); WhatsApp's business service (Meta) sees it.</Fine>
+            </Band> : null}
             {/* Patterns need 10 nights with every device; until then, say how far along, quietly. */}
             <Band bg={C.butter} top={18} bottom={22}>
               {!report.insights.length ? <Fine>{packets.length ? `Patterns between your screens and your sleep appear after ${MIN_NIGHTS} full nights. ${nights} so far.` : "Connect a device, or look at the sample."}</Fine> : null}
@@ -341,6 +357,9 @@ function Mirror() {
                 </Row>
                 <Row label="Ask about off-screen study" note="In the evening, when study is low and your phone sat unused for long stretches">
                   <Toggle label="Ask about off-screen study" on={evening} onChange={(on) => { Native.setEveningAsk(on); setEvening(on); }} />
+                </Row>
+                <Row label="Weekly report on Sunday" note="Sunday evening, Mirror offers your week as a PDF on WhatsApp">
+                  <Toggle label="Weekly report on Sunday" on={weekly} onChange={(on) => { Native.setReportOn(on); setWeekly(on); }} />
                 </Row>
                 <Row label="Switch alerts" note="A word 25 s after you open a time-waster">
                   <Toggle label="Switch alerts" on={perms.alerts} disabled={!live} onChange={(on) => { Native.setAlerts(on); setPerms({ ...perms, alerts: on }); }} />

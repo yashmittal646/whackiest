@@ -46,6 +46,14 @@ interface Native {
   offDays(): string;
   offAdd(yesterday: boolean, min: number, screenMin: number): number;
   eveningAsk(): boolean;
+  /** Nudge lines and how they did: { id: [shown, sent you back] } as JSON. */
+  lineStats(): string;
+  /** True once after "Get my report" on the Sunday card. */
+  takeReportAsk(): boolean;
+  reportOn(): boolean;
+  setReportOn(on: boolean): void;
+  markReportMade(): void;
+  forgetCacheFile(uri: string): boolean;
   setEveningAsk(on: boolean): void;
   /** Per day: [scrolling nudges, nudges followed by a study app within 3 minutes]. */
   nudgeLog(): string;

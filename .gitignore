@@ -6,3 +6,4 @@ app/src/config.gen.json
 app/android/
 build/
 .superpowers/
+app/assets/report-fonts.gen.json

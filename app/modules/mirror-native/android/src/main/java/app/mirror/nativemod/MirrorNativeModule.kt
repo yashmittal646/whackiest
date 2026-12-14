@@ -108,6 +108,17 @@ class MirrorNativeModule : Module() {
     Function("offAdd") { yesterday: Boolean, min: Int, screenMin: Int -> OffStudy.add(context, yesterday, min, screenMin) }
     Function("eveningAsk") { WatchService.prefs(context).getBoolean("eveningAsk", true) }
     Function("setEveningAsk") { on: Boolean -> WatchService.prefs(context).edit().putBoolean("eveningAsk", on).apply() }
+    // Weekly report on WhatsApp: which nudge lines worked (shown, sent back), the Sunday card's request, the setting.
+    Function("lineStats") { WatchService.prefs(context).getString("lineStats", "{}") }
+    Function("takeReportAsk") { val p = WatchService.prefs(context); p.getBoolean("reportAsk", false).also { if (it) p.edit().remove("reportAsk").apply() } }
+    Function("reportOn") { WatchService.prefs(context).getBoolean("reportOn", true) }
+    Function("setReportOn") { on: Boolean -> WatchService.prefs(context).edit().putBoolean("reportOn", on).apply() }
+    Function("markReportMade") { WatchService.prefs(context).edit().putLong("reportMadeAt", System.currentTimeMillis()).apply() }
+    /** Deletes a file the app printed into its own cache (the report PDF once uploaded); nothing outside the cache. */
+    Function("forgetCacheFile") { uri: String ->
+      val f = java.io.File(android.net.Uri.parse(uri).path ?: "")
+      if (f.canonicalPath.startsWith(context.cacheDir.canonicalPath + java.io.File.separator)) f.delete() else false
+    }
     Function("breakUntil") { Breaks.until(context).toDouble() }
     Function("breakLeft") { Breaks.left(context) }
     Function("startBreak") { min: Int -> Breaks.start(context, min) }

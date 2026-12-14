@@ -16,7 +16,10 @@ export async function config() {
     if (role !== "anon") throw new Error(`That key has the role "${role}". Use the anon or publishable key, and rotate this one.`);
   }
   if (reportUrl && !/^(https:\/\/|http:\/\/127\.0\.0\.1:)/.test(reportUrl)) throw new Error("reportUrl must start with https://");
-  return { url, key, define: { __CONFIG__: JSON.stringify({ url, key }), __REPORT_URL__: JSON.stringify(reportUrl) } };
+  // The WhatsApp bot's number, digits only with the country code (public; the bot's secrets live in Supabase).
+  const bot = String(process.env.MIRROR_BOT ?? file.whatsappBot ?? "");
+  if (bot && !/^[1-9]\d{7,14}$/.test(bot)) throw new Error("whatsappBot must be the bot's number in digits with the country code, e.g. 919876543210");
+  return { url, key, bot, define: { __CONFIG__: JSON.stringify({ url, key }), __REPORT_URL__: JSON.stringify(reportUrl) } };
 }
 
 /** Network code may exist only in shared/src/cloud.ts. Image and video capture may not exist at all. */
