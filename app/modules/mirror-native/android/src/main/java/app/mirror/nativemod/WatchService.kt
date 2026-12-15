@@ -464,11 +464,15 @@ class WatchService : Service() {
     val act = a.kind(cur.pkg, if (cur.pkg == a.videoApp) MediaWatch.title(this, cur.pkg) else null)
     if (cur.pkg == a.videoApp && act.kind == "study") Usage.noteLecture(this, now)
     // Praise: left a time-waster for study on your own (5+ minutes there, no nudge in the last 5).
+    // Counts only time actually there: a gap of 2+ minutes (screen off, overnight) starts a new stretch.
     val wasteSince = p.getLong("wasteSince", 0)
-    if (act.kind == "waste" && wasteSince == 0L) p.edit().putLong("wasteSince", now).putString("wasteApp", act.label).apply()
+    val wasteLast = p.getLong("wasteLast", 0)
+    val fresh = now - wasteLast < 2 * 60_000
+    if (act.kind == "waste") p.edit().putLong("wasteSince", if (wasteSince == 0L || !fresh) now else wasteSince).putLong("wasteLast", now).putString("wasteApp", appName(cur.pkg)).apply()
     if (act.kind == "study" && wasteSince > 0) {
       p.edit().putLong("wasteSince", 0).apply()
-      if (now - wasteSince >= 5 * 60_000 && now - p.getLong("nudgedAt", 0) >= 5 * 60_000) praise(this, "Nice. You did that yourself.", "You left ${p.getString("wasteApp", "the time-waster")} after ${(now - wasteSince) / 60_000} minutes and went back to work, no nudge needed. That's the whole habit.")
+      val min = (wasteLast - wasteSince) / 60_000
+      if (fresh && min >= 5 && now - p.getLong("nudgedAt", 0) >= 5 * 60_000) praise(this, "Nice. You did that yourself.", "You left ${p.getString("wasteApp", "the time-waster")} after $min minutes and went back to work, no nudge needed. That's the whole habit.")
     }
     // The streak note: once a day, from 07:00, when yesterday stayed within your limit.
     streakNote(this)

@@ -10,13 +10,13 @@
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TODAY"
         android:textColor="#17101F" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12" />
   </LinearLayout>
-  <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
   <TextView android:id="@+id/widget_waste" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="–"
       android:textColor="#17101F" android:textSize="54sp" android:fontFamily="sans-serif-black" android:includeFontPadding="false"
       android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="28sp" />
   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="min on time-wasters"
       android:textColor="#17101F" android:textSize="13sp" android:textStyle="bold" />
-  <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
   <ProgressBar android:id="@+id/widget_bar" style="?android:attr/progressBarStyleHorizontal"
       android:layout_width="match_parent" android:layout_height="12dp" android:max="100" android:progress="0"
       android:progressDrawable="@drawable/mirror_widget_bar" />
