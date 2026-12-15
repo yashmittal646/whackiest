@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { phoneUpdate } from "../src/update.ts";
 
-const apk = { name: "Mirror-Android.apk", browser_download_url: "https://github.com/yashmittal646/whackiest/releases/download/v0.1.7/Mirror-Android.apk" };
+const apk = { name: "Mirror-Android.apk", browser_download_url: "https://github.com/yashmittal646/mirror/releases/download/v0.1.7/Mirror-Android.apk" };
 const rel = (body: string, assets: unknown[] = [apk]) => ({ body, assets });
 
 test("a newer Android version in the release notes is an update", () => {

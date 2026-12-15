@@ -228,7 +228,7 @@ export async function uploadReport(c: CloudConfig, u: Unlocked, pdf: Uint8Array)
 /** The latest GitHub release, for the phone's "update available" card. Carries no user data: no account, no cookies. */
 export async function latestPhoneUpdate(current: string): Promise<PhoneUpdate | null> {
   try {
-    const r = await fetch("https://api.github.com/repos/yashmittal646/whackiest/releases/latest", {
+    const r = await fetch("https://api.github.com/repos/yashmittal646/mirror/releases/latest", {
       credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10_000), headers: { accept: "application/vnd.github+json" },
     });
     return r.ok ? phoneUpdate(current, await r.json()) : null;

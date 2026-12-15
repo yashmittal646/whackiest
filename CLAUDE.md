@@ -173,11 +173,14 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   for people who never saw it. "Show the tour again" in the Chrome popup, Windows Privacy page and phone You. Sample/demo wording removed
   from the website, phone report and Chrome popup. Windows 0.1.15 (0.1.14 showed a blank window: hidden tour backdrop), phone 0.2.13 (code 15), extension 0.3.10.
 - 2026-12-15, user's choice: the phone shows an "update available" card (shared/src/update.ts phoneUpdate, cloud.ts latestPhoneUpdate):
-  it reads GitHub's latest release on whackiest at most every 12 h (no user data, no cookies; the second network path outside Supabase,
+  it reads GitHub's latest release on mirror (whackiest until 0.2.14) at most every 12 h (no user data, no cookies; the second network path outside Supabase,
   like the Windows updater) and finds "Android app X.Y.Z" in the release notes, because tags carry the Windows version. Release notes
   must keep that wording. "Download" opens the APK in the browser; "Not now" hides that version. Phone 0.2.14 (code 16).
 - 2026-12-15, user's choice: the Chrome extension is downloaded as a zip (`npm run zip -w extension` -> extension/release/Mirror-Chrome.zip,
   attach it to each GitHub release); the website says unzip, chrome://extensions, Developer mode, Load unpacked. It doesn't auto-update.
+- 2026-12-15, user's choice: github.com/yashmittal646/mirror (public, history without Claude co-author lines) is the main repo. Windows
+  updates, website downloads and the phone update check point at it from Windows 0.1.16 / phone 0.2.15; that bridge release also went
+  on whackiest so older installs find it. Release on mirror only after that. Push to the `origin` remote (= mirror).
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

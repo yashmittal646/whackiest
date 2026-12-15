@@ -1,6 +1,6 @@
 {
   "name": "@mirror/desktop",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "private": true,
   "description": "Mirror for the whole Windows desktop: every app and browser, not just Chrome.",
   "main": "dist/main.cjs",
@@ -16,7 +16,7 @@
   },
   "productName": "Mirror",
   "author": "Mirror team",
-  "homepage": "https://github.com/yashmittal646/whackiest",
+  "homepage": "https://github.com/yashmittal646/mirror",
   "build": {
     "appId": "app.mirror.desktop",
     "productName": "Mirror",
@@ -60,7 +60,7 @@
       {
         "provider": "github",
         "owner": "yashmittal646",
-        "repo": "whackiest",
+        "repo": "mirror",
         "releaseType": "release"
       }
     ]

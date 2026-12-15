@@ -98,8 +98,8 @@ dev/         config and privacy checks, a mock server, live database tests
 You need Node 22.18 or newer. For the Android app you also need Java 17 and the Android SDK.
 
 ```bash
-git clone https://github.com/yashmittal646/whackiest.git
-cd whackiest
+git clone https://github.com/yashmittal646/mirror.git
+cd mirror
 npm install
 npm run check        # typecheck, tests, builds
 ```
