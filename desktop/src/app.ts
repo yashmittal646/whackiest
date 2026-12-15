@@ -1,6 +1,7 @@
 // The main Mirror window: today, your devices, nudge settings, account and privacy.
 import { eye, setEye, watch } from "../../ui/eye.ts";
 import { $, mirror } from "./bridge.ts";
+import { showTour } from "../../ui/tour.ts";
 import "./posture.ts";
 import type { State } from "./state.ts";
 
@@ -50,6 +51,7 @@ mirror.on("state", (s: State) => {
   $("limit-line").textContent = left >= 0 ? `${left} min left of your ${limit}-minute limit` : `${-left} min over your ${limit}-minute limit`;
   $("limit").textContent = `${limit} min`;
   $("setup").hidden = !!s.settings.setupSeen;
+  if (s.settings.tourSeen === false && !touring) tour(true);
   $<HTMLInputElement>("s-login").checked = s.settings.atLogin;
   $<HTMLInputElement>("s-chrome").checked = s.settings.chromeCovered;
   $("version").textContent = `Mirror ${s.version}`;
@@ -224,3 +226,13 @@ document.addEventListener("click", (e) => {
 });
 openPage(location.hash.slice(1) || "today");
 addEventListener("hashchange", () => openPage(location.hash.slice(1)));
+
+// The first-run tour, over everything; "Show the tour again" replays it without changing settings.
+let touring = false, toured = false;
+function tour(first: boolean): void {
+  if (first && toured) return;
+  touring = toured = true;
+  const box = $("tour"); box.hidden = false;
+  showTour(box, "desktop", () => { box.hidden = true; box.replaceChildren(); touring = false; if (first) void mirror.send({ cmd: "tour-done" }); });
+}
+$("tour-again").onclick = () => tour(false);

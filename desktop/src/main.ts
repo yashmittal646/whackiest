@@ -21,7 +21,7 @@ interface Saved {
   track: Track;
   /** Minutes studying and on time-wasters per day. Kinds only, never what the window was. */
   kinds: Record<string, { study: number; waste: number }>;
-  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean; mini?: boolean; blunt?: boolean; voice?: Voice; limit?: number; setupSeen?: boolean; offCam?: "ask" | "start" | "off"; lockAfterBreak?: boolean };
+  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean; mini?: boolean; blunt?: boolean; voice?: Voice; limit?: number; setupSeen?: boolean; tourSeen?: boolean; offCam?: "ask" | "start" | "off"; lockAfterBreak?: boolean };
   /** The account, encrypted with Windows' own per-user protection (DPAPI). */
   account: string | null;
   sent: Record<string, string>;
@@ -56,7 +56,7 @@ const fresh_ = (): Saved => ({ track: newTrack(), kinds: {}, settings: { chromeC
 let saved = fresh_();
 const statePath = () => join(app.getPath("userData"), "mirror-state.json");
 async function load(): Promise<void> {
-  try { saved = { ...fresh_(), ...(JSON.parse(await readFile(statePath(), "utf8")) as Saved) }; } catch { /* first run */ }
+  try { saved = { ...fresh_(), ...(JSON.parse(await readFile(statePath(), "utf8")) as Saved) }; } catch { saved.settings.tourSeen = false; } // first run: the tour shows once (older state files lack the key, so updates skip it)
 }
 let writing = Promise.resolve();
 const save = () => { writing = writing.then(() => writeFile(statePath(), JSON.stringify(saved))).catch((e) => console.error(e)); return writing; };
@@ -709,6 +709,7 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
     case "mini": s.mini = !!msg.on; break;
     case "limit": s.limit = Math.max(15, Math.min(300, (s.limit ?? 60) + Number(msg.delta || 0))); break;
     case "setup-done": s.setupSeen = true; break;
+    case "tour-done": s.tourSeen = true; break;
     case "rule": {
       const exe = String(msg.exe).toLowerCase(), kind = msg.kind as ExeRules[string] | null;
       saved.rules = { ...(saved.rules ?? {}) };
