@@ -171,7 +171,7 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
 - 2026-12-15, user's request: first-run tour (shared/tour.json + tourCards; Chrome/Windows draw it with ui/tour.ts, phone app/src/Tour.tsx).
   Six cards, same text everywhere. Chrome: a tab on install (not updates); Windows: first launch (no state file); phone: after setup, only
   for people who never saw it. "Show the tour again" in the Chrome popup, Windows Privacy page and phone You. Sample/demo wording removed
-  from the website, phone report and Chrome popup. Windows 0.1.14, phone 0.2.13 (code 15), extension 0.3.10.
+  from the website, phone report and Chrome popup. Windows 0.1.15 (0.1.14 showed a blank window: hidden tour backdrop), phone 0.2.13 (code 15), extension 0.3.10.
 - 2026-12-15, user's choice: the phone shows an "update available" card (shared/src/update.ts phoneUpdate, cloud.ts latestPhoneUpdate):
   it reads GitHub's latest release on whackiest at most every 12 h (no user data, no cookies; the second network path outside Supabase,
   like the Windows updater) and finds "Android app X.Y.Z" in the release notes, because tags carry the Windows version. Release notes

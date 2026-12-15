@@ -1,3 +1,4 @@
+.tour[hidden]{display:none}
 .tour{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:#17101f;overflow:auto}
 .tour-card{width:min(560px,100%);background:#ffd447;color:#17101f;padding:30px 28px 24px;box-shadow:12px 12px 0 #ff4a26;font:500 17px/1.45 Schibsted,system-ui,sans-serif}
 .tour-count{margin:0 0 6px;font-weight:800;font-size:14px;letter-spacing:.04em}
