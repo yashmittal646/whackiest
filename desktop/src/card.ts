@@ -1,6 +1,6 @@
 import { $, mirror } from "./bridge.ts";
 
-mirror.on("card", (c: { title: string; text: string; back: string | null; look?: string; rest?: number; buttons?: { label: string; action: string; main?: boolean }[] }) => {
+mirror.on("card", (c: { title: string; text: string; back: string | null; look?: string; rest?: number; breakNow?: number; buttons?: { label: string; action: string; main?: boolean }[] }) => {
   // Each kind of nudge has its own colours and label.
   const looks: Record<string, [string, string, string]> = { scroll: ["#ffd447", "#ff4a26", "Scrolling"], game: ["#e6d9ff", "#6b2fd9", "Game time"], timeup: ["#ffc4b5", "#b81f05", "Time's up"], posture: ["#bfeccb", "#17101f", "Posture"] };
   const [bg, edge, tag] = looks[c.look ?? "scroll"] ?? looks.scroll!;
@@ -26,7 +26,9 @@ mirror.on("card", (c: { title: string; text: string; back: string | null; look?:
     const first = c.back ? add(`Back to ${c.back}`, "back", true) : add("Minimise this window", "away", true);
     if (c.back) add("Minimise this window", "away");
     // A break: how long is picked on a wheel, 1 to 30 minutes (longer ones on the Today page).
-    if (c.rest) add("I'm on a break", "").onclick = () => wheel(c.rest!);
+    // Streaming: an hour at once, no wheel.
+    if (c.breakNow) add(`I'm on a break (${c.breakNow} min)`, `break:${c.breakNow}`);
+    else if (c.rest) add("I'm on a break", "").onclick = () => wheel(c.rest!);
     add("Not now", "purpose");
     // Mirror got it wrong: this is study, for this visit.
     add("This is study", "study");

@@ -73,6 +73,7 @@ mirror.on("state", (s: State) => {
   slouchHours(s);
   $("others").replaceChildren(...(s.others.length ? s.others : ["Sign in on your other devices to see them here."]).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   $<HTMLInputElement>("alerts").checked = s.settings.alerts;
+  $<HTMLInputElement>("lockAfterBreak").checked = s.settings.lockAfterBreak !== false;
   $<HTMLSelectElement>("voice").value = s.settings.voice ?? (s.settings.blunt === false ? "plain" : "blunt");
   if ($<HTMLSelectElement>("voice").selectedIndex < 0) $<HTMLSelectElement>("voice").value = "plain"; // shayari, no longer offered
   $<HTMLInputElement>("chrome").checked = s.settings.chromeCovered;
@@ -194,7 +195,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("#rest button")) b.
 $("pause").onclick = () => void mirror.send({ cmd: "pause" });
 $("test").onclick = () => void mirror.send({ cmd: "test" });
 $<HTMLSelectElement>("voice").onchange = (e) => void mirror.send({ cmd: "voice", voice: (e.target as HTMLSelectElement).value });
-for (const id of ["alerts", "chrome", "login"]) $<HTMLInputElement>(id).onchange = (e) => void mirror.send({ cmd: id, on: (e.target as HTMLInputElement).checked });
+for (const id of ["alerts", "lockAfterBreak", "chrome", "login"]) $<HTMLInputElement>(id).onchange = (e) => void mirror.send({ cmd: id, on: (e.target as HTMLInputElement).checked });
 $<HTMLInputElement>("mini-on").onchange = (e) => void mirror.send({ cmd: "mini", on: (e.target as HTMLInputElement).checked });
 $<HTMLFormElement>("signin").onsubmit = (e) => {
   e.preventDefault();

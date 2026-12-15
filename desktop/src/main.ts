@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { offState, mergeSession, offTrack, offCredit, offWords, addGap, closeGap, closeGaps, addOff, canAdd, dayStart, LIVE_FRESH_MS, type OffSession, type OffNote, type Gap, asBreak, breakAway, type Voice, voiceOf, VISIT_GAP_MS, breakLeft, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, goalStreak, worstBest, hourAverages, change, shiftDay, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
+import { offState, mergeSession, offTrack, offCredit, offWords, addGap, closeGap, closeGaps, addOff, canAdd, dayStart, LIVE_FRESH_MS, type OffSession, type OffNote, type Gap, asBreak, breakAway, type Voice, voiceOf, VISIT_GAP_MS, breakLeft, breakOffer, breakNow, breakOver, lockFor, isLocked, lockText, lockedText, lockAction, type Lock, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, allToday, deskSeen, SEEN_MS, postureCoach, postureQuiet, postureGapMs, unheededAfter, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, type Coach, addReading, FOLLOW, newDay, nudgeDetail, postureStep, postureText, usable, type Follow, type Pose, type PostureNudge, type Reading, BROWSERS, dayRows, goalStreak, worstBest, hourAverages, change, shiftDay, week as weekTotals, window as lastDays, wasted, download, type DevicePacket, type ExeRules, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, touchDevice, syncDue, crossContext, LIVE_HEARTBEAT_MS, liveLines, publishLive, readLive, welcomeBack, type Live, CloudError, dayKey, desktopActivity, fresh, getVault, newTrack, signIn, signOut, spec, step, toPacket, unlock, upload, wasteSwitch, type Activity, type CloudConfig, type Session, type Track } from "@mirror/shared";
 
 declare const __CONFIG__: CloudConfig;
 const CONFIG = __CONFIG__;
@@ -21,7 +21,7 @@ interface Saved {
   track: Track;
   /** Minutes studying and on time-wasters per day. Kinds only, never what the window was. */
   kinds: Record<string, { study: number; waste: number }>;
-  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean; mini?: boolean; blunt?: boolean; voice?: Voice; limit?: number; setupSeen?: boolean; offCam?: "ask" | "start" | "off" };
+  settings: { chromeCovered: boolean; alerts: boolean; widget: { x: number; y: number } | null; atLogin: boolean; mini?: boolean; blunt?: boolean; voice?: Voice; limit?: number; setupSeen?: boolean; offCam?: "ask" | "start" | "off"; lockAfterBreak?: boolean };
   /** The account, encrypted with Windows' own per-user protection (DPAPI). */
   account: string | null;
   sent: Record<string, string>;
@@ -145,6 +145,13 @@ function see(look: Look): void {
   if (pending && Date.now() >= pending.at) { const p = pending; pending = null; void switchAlert(p); }
   // Chrome under the extension: it judges the break there.
   if (present && !act.covered) awayCheck(act.kind === "waste");
+  // Reopened during the lock: closed again, with the same 5-second guard as the games.
+  if (present && !act.covered && !act.game && isLocked(lock, act.label, Date.now()) && Date.now() - timeUpShown >= 5000) {
+    timeUpShown = Date.now();
+    const { title, text } = lockedText(act.label, lock!.until);
+    card(title, text, [{ label: "OK", action: "done", main: true }], "timeup");
+    tell(`${lockAction(look.exe)} ${look.window}`);
+  }
   if (present) { game(look, act); noteRun(resting() ? asBreak(act) : act); }
   offSecond(present && !act.covered ? (act.kind === "study" || act.kind === "waste" ? act.kind : "other") : null);
   if (minute.seconds >= 60) tick();
@@ -338,8 +345,19 @@ function breakEnded(): void {
   if (!end || Date.now() < end) return;
   saved.breakEnd = 0; void save();
   // Only if it really ran out just now: not if it was ended early on another device.
-  if (Date.now() - end < 2 * 60000 && saved.breaks?.some(([, b]) => b === end)) card(breakOver.title, breakOver.text, [{ label: "OK", action: "done", main: true }], "timeup");
+  if (!(Date.now() - end < 2 * 60000 && saved.breaks?.some(([, b]) => b === end))) return;
+  const ok = [{ label: "OK", action: "done", main: true }];
+  // The time-waster in front is closed (a browser is minimised) and locked; games and the extension's Chrome are not.
+  if (saved.settings.lockAfterBreak !== false && now?.act.kind === "waste" && !now.act.game && !now.act.covered) {
+    lock = lockFor(now.act.label, Date.now());
+    const { title, text } = lockText(now.act.label, lock.until);
+    timeUpShown = Date.now();
+    card(title, text, ok, "timeup");
+    tell(`${lockAction(now.look.exe)} ${now.look.window}`);
+  } else card(breakOver.title, breakOver.text, ok, "timeup");
 }
+/** The app or site locked after a break ran out, in memory only. */
+let lock: Lock | null = null;
 let askedFor = "", timeUpShown = 0;
 const pruned = () => Object.fromEntries(Object.entries(saved.plays ?? {}).filter(([, p]) => Date.now() < p.until + COOL_MS));
 /** Called every second with the window in front. */
@@ -383,7 +401,7 @@ function card(title: string, text: string, buttons?: { label: string; action: st
   cardWin.setAlwaysOnTop(true, "screen-saver");
   void cardWin.loadFile(file("card.html"));
   cardWin.webContents.once("did-finish-load", () => {
-    cardWin?.webContents.send("card", { title, text, back: back?.label ?? null, buttons, look, rest: breakOffer(saved.breaks ?? [], Date.now()) });
+    cardWin?.webContents.send("card", { title, text, back: back?.label ?? null, buttons, look, rest: breakOffer(saved.breaks ?? [], Date.now()), breakNow: now?.act.streaming ? breakNow(saved.breaks ?? [], Date.now()) : 0 });
     cardWin?.show(); cardWin?.focus();
   });
   cardAction = (action) => {
@@ -668,6 +686,7 @@ ipcMain.handle("cmd", async (e, msg: { cmd: string; [k: string]: unknown }) => {
   switch (msg.cmd) {
     case "card": cardAction(String(msg.action)); return;
     case "alerts": s.alerts = !!msg.on; break;
+    case "lockAfterBreak": s.lockAfterBreak = !!msg.on; break;
     case "voice": s.voice = voiceOf(msg.voice); break;
     case "chrome": s.chromeCovered = !!msg.on; break;
     case "login": s.atLogin = !!msg.on; app.setLoginItemSettings({ openAtLogin: s.atLogin, args: ["--hidden"] }); break;
