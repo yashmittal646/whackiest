@@ -83,6 +83,7 @@ $("off-add").onclick = async () => {
 $("share").onclick = () => void chrome.tabs.create({ url: "account.html" });
 $("posture").onclick = () => void chrome.tabs.create({ url: "posture.html" });
 $("privacy").onclick = () => void chrome.tabs.create({ url: "privacy.html" });
+$("tour").onclick = () => void chrome.tabs.create({ url: "tour.html" }).catch(() => {});
 // Shown once after this browser was removed from the account on the website.
 void chrome.storage.local.get("removedNotice").then(({ removedNotice }) => {
   if (typeof removedNotice !== "string") return;

@@ -731,6 +731,8 @@ async function limitCheck(s: State, act: Activity | null): Promise<void> {
 }
 // Auto sync at natural moments too: Chrome starting, and the screen locking (you stepping away).
 chrome.runtime.onStartup.addListener(() => void sync());
+// The tour opens once, on a fresh install only (never on updates).
+chrome.runtime.onInstalled.addListener((d) => { if (d.reason === "install") void chrome.tabs.create({ url: "tour.html" }).catch(() => {}); });
 chrome.idle.onStateChanged.addListener((st) => { if (st === "locked") void sync(); });
 chrome.windows.onFocusChanged.addListener((w) => { if (w !== chrome.windows.WINDOW_ID_NONE) void noticeSwitch(); });
 chrome.alarms.onAlarm.addListener((a) => {

@@ -8,7 +8,7 @@ await privacyGate();
 const c = await config();
 await rm(here("dist"), { recursive: true, force: true });
 await build({
-  entryPoints: ["background", "popup", "share", "privacy", "account", "posture", "offscreen"].map((n) => here(`src/${n}.ts`)),
+  entryPoints: ["background", "popup", "share", "privacy", "account", "posture", "offscreen", "tour"].map((n) => here(`src/${n}.ts`)),
   outdir: here("dist"), bundle: true, format: "esm", target: "chrome120", legalComments: "none", define: c.define,
 });
 await cp(here("static"), here("dist"), { recursive: true });
