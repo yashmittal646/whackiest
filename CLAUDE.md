@@ -154,6 +154,9 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   starts 60 min at once, no wheel (capped by today's 2 h). When a break started on a device runs out with a time-waster in front, that
   device closes it (phone home, Chrome tab, Windows window; browsers minimised) and locks that one app/site for 25 min (local only,
   never synced). Setting "Close the app when a break ends", on by default. Windows 0.1.11, phone 0.2.9 (code 11), extension 0.3.7.
+- 2026-12-15, user's request ("a hack to put the nudge away"): "Not now" removed from scrolling nudges on all devices (and Esc on the
+  Windows card); past a nudge = close it, a break, or "This is study". Games' "Not now" and posture "Not for an hour" stay.
+  Phone widget shows all-device totals (other devices' live notes + off-screen study), drawn in Mirror's tomato card look.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";
