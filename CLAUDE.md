@@ -168,6 +168,10 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
 - 2026-12-15, user's choice ("it is just a controller not an enforcer"): the 2 hours of breaks a day is a guide, not a wall. After it,
   nudges still offer "I'm on a break" (wheel 1-30; 60 at once on films) and the apps still offer 30 min-2 h; they say "You've had 2 hours
   of breaks today". One break is still at most 2 h. Replaces "at most 2 h a day" (2026-12-10) and "capped by today's 2 h" (2026-12-15).
+- 2026-12-15, user's request: first-run tour (shared/tour.json + tourCards; Chrome/Windows draw it with ui/tour.ts, phone app/src/Tour.tsx).
+  Six cards, same text everywhere. Chrome: a tab on install (not updates); Windows: first launch (no state file); phone: after setup, only
+  for people who never saw it. "Show the tour again" in the Chrome popup, Windows Privacy page and phone You. Sample/demo wording removed
+  from the website, phone report and Chrome popup. Windows 0.1.14, phone 0.2.13 (code 15), extension 0.3.10.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";
