@@ -23,7 +23,7 @@ export default function Main() { return <SafeAreaProvider><Mirror /></SafeAreaPr
 function Mirror() {
   const [fonts] = useFonts({ AnybodyWide: require("../assets/fonts/AnybodyWide.ttf"), AnybodyTall: require("../assets/fonts/AnybodyTall.ttf"), AnybodyBold: require("../assets/fonts/AnybodyBold.ttf"), SchibstedGrotesk_500Medium, SchibstedGrotesk_800ExtraBold });
   const inset = useSafeAreaInsets(), { width } = useWindowDimensions(), scroller = useRef<ScrollViewInstance>(null);
-  const [fixing, setFixing] = useState(false), [watchOn, setWatchOn] = useState(false), [tab, setTab] = useState<Tab>("tonight"), [inside, setInside] = useState(false), [live, setLive] = useState(false), [rest, setRest] = useState({ until: 0, left: 0 }), [ask, setAsk] = useState<Awaited<ReturnType<typeof unsorted>>>(null), [kinds, setKinds] = useState<{ study: number; waste: number; all?: boolean } | null>(null), [perms, setPerms] = useState({ overlay: false, media: false, alerts: true, voice: "blunt" }), [sleep, setSleep] = useState<Record<string, Sleep>>({}), [typed, setTyped] = useState(420), [sitting, setSitting] = useState<Sitting>({ base: null, log: [] });
+  const [fixing, setFixing] = useState(false), [watchOn, setWatchOn] = useState(false), [tab, setTab] = useState<Tab>("tonight"), [inside, setInside] = useState(false), [live, setLive] = useState(false), [rest, setRest] = useState({ until: 0, left: 0 }), [ask, setAsk] = useState<Awaited<ReturnType<typeof unsorted>>>(null), [kinds, setKinds] = useState<{ study: number; waste: number; all?: boolean } | null>(null), [perms, setPerms] = useState({ overlay: false, media: false, alerts: true, lock: true, voice: "blunt" }), [sleep, setSleep] = useState<Record<string, Sleep>>({}), [typed, setTyped] = useState(420), [sitting, setSitting] = useState<Sitting>({ base: null, log: [] });
   const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [account, setAccount] = useState<Account | null>(null), [session, setSession] = useState<Session | null>(null), [vault, setVault] = useState<Vault | null>(null);
   const [made, setMade] = useState<{ phrase: string; key: string } | null>(null);
@@ -64,7 +64,7 @@ function Mirror() {
     setTop(m.kinds ? (await appsToday()).filter((a) => a.kind === "waste").slice(0, 3) : []);
     setRest({ until: Native.breakUntil(), left: Native.breakLeft() });
     setAsk(m.kinds ? await unsorted() : null);
-    setPerms({ overlay: Native.canOverlay(), media: Native.canSeeMedia(), alerts: Native.alertsOn(), voice: Native.voice() });
+    setPerms({ overlay: Native.canOverlay(), media: Native.canSeeMedia(), alerts: Native.alertsOn(), lock: Native.lockOn(), voice: Native.voice() });
     setSitting(await loadSitting());
     if (m.problem) setError(m.problem);
     return m.days;
@@ -363,6 +363,9 @@ function Mirror() {
                 </Row> : null}
                 <Row label="Switch alerts" note="A word 25 s after you open a time-waster">
                   <Toggle label="Switch alerts" on={perms.alerts} disabled={!live} onChange={(on) => { Native.setAlerts(on); setPerms({ ...perms, alerts: on }); }} />
+                </Row>
+                <Row label="Close the app when a break ends" note="Locked for 25 minutes">
+                  <Toggle label="Close the app when a break ends" on={perms.lock} onChange={(on) => { Native.setLockOn(on); setPerms({ ...perms, lock: on }); }} />
                 </Row>
                 <Row label="Nudge card" note={perms.overlay ? "Shows over the app you're in" : "Without it, nudges are notifications"}>
                   {perms.overlay ? <Fine>Allowed</Fine> : <Small filled title="Allow" onPress={() => Native.openOverlaySettings()} />}

@@ -73,7 +73,7 @@ object Card {
     "report" to Look("#FFD447", "#17101F", "YOUR WEEK"),
   )
 
-  fun show(c: Context, title: String, text: String, back: String?, backName: String?, test: Boolean, care: (() -> Unit)? = null, choices: List<Choice>? = null, look: String = "scroll", fine: (() -> Unit)? = null, study: (() -> Unit)? = null, breakMax: Int = 0, onBreak: (Int) -> Unit = {}, onNotNow: () -> Unit): Boolean {
+  fun show(c: Context, title: String, text: String, back: String?, backName: String?, test: Boolean, care: (() -> Unit)? = null, choices: List<Choice>? = null, look: String = "scroll", fine: (() -> Unit)? = null, study: (() -> Unit)? = null, breakMax: Int = 0, breakNow: Int = 0, onBreak: (Int) -> Unit = {}, onNotNow: () -> Unit): Boolean {
     if (!allowed(c)) return false
     main.post {
       hide(c)
@@ -141,7 +141,9 @@ object Card {
           val open = back?.let { c.packageManager.getLaunchIntentForPackage(it) }
           if (open != null) button("Back to ${backName ?: "studying"}", true) { c.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
           button("Close this app", open == null) { home() }
-          if (breakMax > 0) button("I'm on a break", false, stay = true) { wheel() }
+          // On films a break starts at once, no wheel.
+          if (breakNow > 0) button("I'm on a break ($breakNow min)", false, leaves = false) { onBreak(breakNow) }
+          else if (breakMax > 0) button("I'm on a break", false, stay = true) { wheel() }
           button("Not now", false, leaves = false) { onNotNow() }
           // Mirror got it wrong: this is study, for this visit.
           if (study != null) button("This is study", false, leaves = false) { study() }

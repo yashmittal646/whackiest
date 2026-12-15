@@ -202,9 +202,11 @@ class WatchService : Service() {
     /** The longest break a nudge's wheel offers (shared/src/breaks.ts breakOffer). */
     private fun offer(c: Context) = minOf(30, Breaks.left(c))
     /** The notification has no room for a wheel: 15 minutes, or what's left. */
-    private fun pauseLabel(min: Int) = if (min > 0) "I'm on a break (${minOf(15, min)} min)" else "Not now"
+    private fun pauseLabel(min: Int) = if (min > 0) "I'm on a break ($min min)" else "Not now"
+    /** What the notification's break button starts: an hour on films, otherwise 15 minutes (or what's left). */
+    private fun pauseMin(c: Context) = if (streaming(c)) Breaks.now(c) else minOf(15, offer(c))
     /** That button on the notification: a break, or just no nudges for a while once today's breaks are used up. */
-    private fun pause(c: Context) { val min = minOf(15, offer(c)); if (min > 0) Breaks.start(c, min) else setIntent(c, streaming(c)) }
+    private fun pause(c: Context) { val min = pauseMin(c); if (min > 0) Breaks.start(c, min) else setIntent(c, streaming(c)) }
 
     /** The card over the current app when allowed, otherwise a pop-up notification. */
     /** Another device (laptop, computer) nudged you in the last 2 minutes: one nudge is enough. */
@@ -232,14 +234,14 @@ class WatchService : Service() {
       val here = if (test) null else front(c)
       if (!test) logNudge(c, back = false)
       if (!test && line != null) noteLine(c, line, worked = false)
-      if (Card.show(c, title, text, back, backName, test, study = here?.let { { markStudy(c, it) } }, breakMax = offer(c), onBreak = { if (!test) Breaks.start(c, it) }) { if (!test) setIntent(c, streaming(c)) }) return
+      if (Card.show(c, title, text, back, backName, test, study = here?.let { { markStudy(c, it) } }, breakMax = offer(c), breakNow = if (!test && streaming(c)) Breaks.now(c) else 0, onBreak = { if (!test) Breaks.start(c, it) }) { if (!test) setIntent(c, streaming(c)) }) return
       val b = Notification.Builder(c, "nudge").setSmallIcon(R.drawable.mirror_eye)
         .setContentTitle(if (test) "Mirror (test)" else "Mirror")
         .setContentText("$text $title")
         .setContentIntent(open(c)).setAutoCancel(true)
       if (!test) {
         val on = PendingIntent.getService(c, 1, Intent(c, WatchService::class.java).setAction(INTENT), PendingIntent.FLAG_IMMUTABLE)
-        b.addAction(Notification.Action.Builder(null, pauseLabel(offer(c)), on).build())
+        b.addAction(Notification.Action.Builder(null, pauseLabel(pauseMin(c)), on).build())
         if (here != null) {
           val st = PendingIntent.getService(c, 2, Intent(c, WatchService::class.java).setAction(STUDY).putExtra("pkg", here), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
           b.addAction(Notification.Action.Builder(null, "This is study", st).build())
@@ -451,6 +453,12 @@ class WatchService : Service() {
     if (Card.showing == "scroll" && cur.pkg != packageName && a.kind(cur.pkg, null).kind != "waste") Card.leftApp(this)
     if (cur.end < now - 2_000 || cur.pkg == packageName) return
     // Games: ask how long first, stay quiet while you play, then time's up. No other nudges for games.
+    // Reopened during the lock: close it again, without stacking cards.
+    val locked = Breaks.lockedPkg(this, cur.pkg)
+    if (locked > 0 && cur.pkg != packageName) {
+      if (Card.showing != "timeup") lockCard(cur.pkg, Breaks.lockedText(appName(cur.pkg), locked))
+      return
+    }
     if (Games.isGame(this, cur.pkg)) { Games.check(this, cur.pkg, cur.start); return }
     if (studying(cur.pkg, now)) { visitAt = now; return }
     val act = a.kind(cur.pkg, if (cur.pkg == a.videoApp) MediaWatch.title(this, cur.pkg) else null)
@@ -496,7 +504,22 @@ class WatchService : Service() {
   private var liveSig = ""
   private var liveAt = 0L
 
+  private fun appName(pkg: String) = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { "This app" }
+  /** The "closed" card over a locked app, and the app goes away even if the card can't show. */
+  private fun lockCard(pkg: String, t: Pair<String, String>) {
+    Card.show(this, t.first, t.second, null, null, false, choices = listOf(Card.Choice("OK", true, true) { Card.goHome(this) }), look = "timeup") {}
+    Card.sendHome(this)
+  }
+
   private fun breakOver() {
+    // The lock: the time-waster in front when a break runs out is closed for 25 minutes (never games).
+    val screenOn = getSystemService(PowerManager::class.java).isInteractive
+    val pkg = if (screenOn && Breaks.lockOn(this)) front(this) else null
+    if (pkg != null && pkg != packageName && !Games.isGame(this, pkg) && apps()?.kind(pkg, null)?.kind == "waste") {
+      Breaks.lock(this, pkg)
+      lockCard(pkg, Breaks.lockText(appName(pkg), System.currentTimeMillis() + Breaks.LOCK_MS))
+      return
+    }
     val title = "Break's over"
     val text = "Hope that helped. Time-wasters count again from now."
     if (getSystemService(PowerManager::class.java).isInteractive && Card.show(this, title, text, null, null, false, choices = listOf(Card.Choice("OK", true, false) {}), look = "break") {}) return

@@ -20,6 +20,8 @@ interface Native {
   openMediaSettings(): void;
   alertsOn(): boolean;
   setAlerts(on: boolean): void;
+  lockOn(): boolean;
+  setLockOn(on: boolean): void;
   sleepSupported(): boolean;
   sleepAllowed(): boolean;
   sleep(from: number, to: number): Promise<Asleep[]>;

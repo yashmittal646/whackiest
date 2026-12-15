@@ -155,6 +155,8 @@ class MirrorNativeModule : Module() {
     Function("canSeeMedia") { MediaWatch.allowed(context) }
     Function("openMediaSettings") { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     Function("alertsOn") { WatchService.prefs(context).getBoolean("alerts", true) }
+    Function("lockOn") { Breaks.lockOn(context) }
+    Function("setLockOn") { on: Boolean -> WatchService.prefs(context).edit().putBoolean("lockAfterBreak", on).apply() }
     Function("setAlerts") { on: Boolean -> WatchService.prefs(context).edit().putBoolean("alerts", on).apply() }
   }
 }
