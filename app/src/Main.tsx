@@ -15,6 +15,7 @@ import { FaceCheck } from "./Face";
 import { DetailedReport } from "./Report";
 import { makeReport, openBot, REPORTS_READY } from "./weekreport";
 import { Setup } from "./Setup";
+import { Tour } from "./Tour";
 import { Teach } from "./Teach";
 import { Band, Button, C, Copy, Count, DayBand, Eye, F, Fine, Handoff, Line, Row, Small, Split, Tabs, Title, Toggle, Tunnel, Wobble, type Tab } from "./ui";
 
@@ -151,7 +152,7 @@ function Mirror() {
   const input = { minHeight: 60, borderWidth: 3, paddingHorizontal: 16, fontSize: 18, fontFamily: F.body, color: C.ink, borderColor: C.ink, backgroundColor: C.white };
   const go = (t: Tab) => { setTab(t); setError(""); scroller.current?.scrollTo({ y: 0, animated: false }); };
   const [setupDone, setSetupDone] = useState(true);
-  const [teaching, setTeaching] = useState(false);
+  const [teaching, setTeaching] = useState(false), [touring, setTouring] = useState(false);
   // People who used Mirror before this setup existed (usage access already on) skip it.
   useEffect(() => { void Storage.getItemAsync("setupDone").then((v) => setSetupDone(v === "1" || Native.hasUsageAccess())); }, []);
   const come = (t: Tab) => { setInside(true); go(t); void Storage.setItemAsync("entered", "1"); };
@@ -160,7 +161,9 @@ function Mirror() {
   if (!ready || !fonts) return <View style={{ flex: 1, justifyContent: "center", backgroundColor: C.tomato }}><ActivityIndicator color={C.ink} /></View>;
 
   // The guided setup, once, right after the welcome screen (and again from You, if asked).
-  if (inside && !setupDone) return <Setup inset={inset} onDone={() => { setSetupDone(true); setLive(Native.watchOn()); void Storage.setItemAsync("setupDone", "1"); void attempt(async () => { await remeasure(); }); }} />;
+  // The tour, once after setup (only people who never saw it), and again from You.
+  if (touring) return <Tour inset={inset} onDone={() => { setTouring(false); void Storage.setItemAsync("tourDone", "1"); }} />;
+  if (inside && !setupDone) return <Setup inset={inset} onDone={() => { setSetupDone(true); setLive(Native.watchOn()); void Storage.setItemAsync("setupDone", "1"); void Storage.getItemAsync("tourDone").then((v) => setTouring(v !== "1")); void attempt(async () => { await remeasure(); }); }} />;
 
   if (!inside) return (
     <View style={{ flex: 1, backgroundColor: C.ink }}>
@@ -379,6 +382,9 @@ function Mirror() {
                 <Teach open={teaching} onClose={() => { setTeaching(false); void attempt(async () => { await remeasure(); }); }} bottom={inset.bottom} />
                 <Row label="Run setup again" note="Walk through the permissions one at a time">
                   <Small title="Run" onPress={() => setSetupDone(false)} />
+                </Row>
+                <Row label="Show the tour again" note="The six cards on how Mirror works">
+                  <Small title="Show" onPress={() => setTouring(true)} />
                 </Row>
                 <Row label="Try a nudge" note="Shows the card now, marked as a test" last>
                   <Small title="Try" onPress={() => Native.testNudge()} />
