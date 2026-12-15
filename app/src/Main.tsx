@@ -1,13 +1,14 @@
 import "./native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Animated, AppState, ScrollView, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import { ActivityIndicator, Alert, Animated, AppState, Linking, ScrollView, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import Storage from "expo-sqlite/kv-store";
+import Constants from "expo-constants";
 import { SchibstedGrotesk_500Medium } from "@expo-google-fonts/schibsted-grotesk/500Medium";
 import { SchibstedGrotesk_800ExtraBold } from "@expo-google-fonts/schibsted-grotesk/800ExtraBold";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { BREAK_CHOICES, VOICES, buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, getVault, hourly, lastNight, MIN_NIGHTS, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
+import { latestPhoneUpdate, type PhoneUpdate, BREAK_CHOICES, VOICES, buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, getVault, hourly, lastNight, MIN_NIGHTS, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
 import { offNow, offDays, phoneFree, appsToday, type DayBandData, deviceId, freshAccount, saveRule, unsorted, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
 import { Native } from "./native";
 import { SittingCheck } from "./Sitting";
@@ -153,6 +154,19 @@ function Mirror() {
   const go = (t: Tab) => { setTab(t); setError(""); scroller.current?.scrollTo({ y: 0, animated: false }); };
   const [setupDone, setSetupDone] = useState(true);
   const [teaching, setTeaching] = useState(false), [touring, setTouring] = useState(false);
+  // "Update available": the latest GitHub release, checked at most every 12 hours; "Not now" hides that version.
+  const [update, setUpdate] = useState<PhoneUpdate | null>(null);
+  useEffect(() => {
+    const check = async () => {
+      const at = Number(await Storage.getItemAsync("updateAt")), skip = await Storage.getItemAsync("updateSkip");
+      let u = JSON.parse((await Storage.getItemAsync("update")) ?? "null") as PhoneUpdate | null;
+      if (!(at > Date.now() - 12 * 3600000)) { u = await latestPhoneUpdate(Constants.expoConfig?.version ?? "0.0.0"); await Storage.setItemAsync("updateAt", String(Date.now())); await Storage.setItemAsync("update", JSON.stringify(u)); }
+      setUpdate(u && u.version !== skip ? u : null);
+    };
+    void check().catch(() => {});
+    const sub = AppState.addEventListener("change", (st) => { if (st === "active") void check().catch(() => {}); });
+    return () => sub.remove();
+  }, []);
   // People who used Mirror before this setup existed (usage access already on) skip it.
   useEffect(() => { void Storage.getItemAsync("setupDone").then((v) => setSetupDone(v === "1" || Native.hasUsageAccess())); }, []);
   const come = (t: Tab) => { setInside(true); go(t); void Storage.setItemAsync("entered", "1"); };
@@ -191,6 +205,14 @@ function Mirror() {
       <View style={{ height: inset.top, backgroundColor: bg }} />
       <ScrollView ref={scroller} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
         <View style={{ paddingHorizontal: 20, paddingTop: 10, flexDirection: "row", justifyContent: "space-between" }}><Text style={{ fontFamily: F.wide, fontSize: 18, color: C.ink, textTransform: "uppercase" }}>Mirror</Text>{busy ? <ActivityIndicator color={C.ink} /> : null}</View>
+        {update ? <View style={{ margin: 20, marginBottom: 8, padding: 16, gap: 10, backgroundColor: C.white, borderWidth: 3, borderColor: C.ink }}>
+          <Text style={{ fontFamily: F.strong, fontSize: 18, color: C.ink }}>{`Mirror ${update.version} is out`}</Text>
+          <Fine>Download it, then tap Install. Your data stays.</Fine>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Small filled title="Download" onPress={() => void Linking.openURL(update.url)} />
+            <Small title="Not now" onPress={() => { void Storage.setItemAsync("updateSkip", update.version); setUpdate(null); }} />
+          </View>
+        </View> : null}
         {error ? <Text accessibilityRole="alert" style={{ fontFamily: F.strong, color: C.white, backgroundColor: C.ink, fontSize: 16, padding: 16, marginTop: 10 }}>{error}</Text> : null}
 
         {tab === "tonight" ? (access ? (

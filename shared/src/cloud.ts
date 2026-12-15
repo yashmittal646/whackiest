@@ -3,6 +3,7 @@ import { validatePacket, type DevicePacket } from "./packet.ts";
 import { createVault, newPhrase, openRecord, openVault, recordId, rewrapVault, sealRecord, STRONG_WORDS, type Vault } from "./vault.ts";
 import { PLACES, validLive, type Live, type Place } from "./live.ts";
 import { dayKey } from "./time.ts";
+import { phoneUpdate, type PhoneUpdate } from "./update.ts";
 
 export interface CloudConfig { url: string; key: string }
 export interface Session { access: string; refresh: string; expiresAt: number; userId: string; email: string }
@@ -222,4 +223,14 @@ export async function uploadReport(c: CloudConfig, u: Unlocked, pdf: Uint8Array)
     throw new CloudError(`Could not upload the report (server error ${r.status}).`, r.status);
   }
   return code;
+}
+
+/** The latest GitHub release, for the phone's "update available" card. Carries no user data: no account, no cookies. */
+export async function latestPhoneUpdate(current: string): Promise<PhoneUpdate | null> {
+  try {
+    const r = await fetch("https://api.github.com/repos/yashmittal646/whackiest/releases/latest", {
+      credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10_000), headers: { accept: "application/vnd.github+json" },
+    });
+    return r.ok ? phoneUpdate(current, await r.json()) : null;
+  } catch { return null; }
 }
