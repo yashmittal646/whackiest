@@ -1,7 +1,7 @@
 // Drawn into a time-wasting page by the background, with chrome.scripting. It must not use anything from
 // outside this function: it is copied into the page on its own. It reads nothing from the page.
 /** `care`: a nudge about you (posture, eyes, drowsiness), named so "Not for an hour" mutes that kind. */
-/** `rest`: the longest break to offer on the wheel; 0 when today's are used up. */
+/** `rest`: the longest break to offer on the wheel: always 30 (the day's 2 hours is a guide). */
 /** `look`: scroll, posture, eyes, game or timeup, each with its own colours and label. */
 export interface Card { title: string; text: string; back: boolean; demo: boolean; care?: string; look?: string; rest?: number; breakNow?: number; buttons?: { label: string; action: string; main?: boolean; resume?: boolean }[] }
 

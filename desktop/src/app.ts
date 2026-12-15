@@ -62,8 +62,8 @@ mirror.on("state", (s: State) => {
   $("doing").textContent = s.away ? "Away from the computer" : s.covered ? "In Chrome: the extension is measuring" : s.doing ? `Now: ${s.doing}` : "Now: nothing Mirror sorts";
   $("doing").className = s.kind;
   $("paused").hidden = !s.paused;
-  $("rest-q").textContent = s.rest.until ? `On a break until ${new Date(s.rest.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. No nudges, and nothing counts as wasted.` : s.rest.left ? `Take a break (${s.rest.left} min left today)` : "You've used today's 2 hours of breaks.";
-  for (const b of document.querySelectorAll<HTMLButtonElement>("#rest button")) b.hidden = b.dataset.min === "0" ? !s.rest.until : !!s.rest.until || !s.rest.left;
+  $("rest-q").textContent = s.rest.until ? `On a break until ${new Date(s.rest.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. No nudges, and nothing counts as wasted.` : s.rest.left ? `Take a break (${s.rest.left} min left today)` : "You've had 2 hours of breaks today. You can still take one.";
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#rest button")) b.hidden = b.dataset.min === "0" ? !s.rest.until : !!s.rest.until;
   $("doom").textContent = String(s.today.doom);
   $("study").textContent = String(s.today.studyAll);
   $("study-note").textContent = (s.today.studyAll > s.today.study ? `all devices (${s.today.study} here)` : "min studying") + (s.off.today ? `, ${s.off.today} off-screen` : "");

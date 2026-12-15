@@ -261,9 +261,9 @@ function Mirror() {
             </Band>
 
             <Band bg={C.mint} top={20} bottom={20}>
-              <Text style={{ fontFamily: F.strong, fontSize: 18, color: C.ink }}>{rest.until > now ? `On a break until ${new Date(rest.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : rest.left ? "Take a break" : "You've used today's 2 hours of breaks"}</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{rest.until > now ? <Small title="End break" onPress={() => { Native.endBreak(); void attempt(async () => { await remeasure(); }); }} /> : rest.left ? BREAK_CHOICES.map((m) => <Small key={m} title={m < 60 ? `${m} min` : `${m / 60} hour${m > 60 ? "s" : ""}`} onPress={() => { Native.startBreak(m); void attempt(async () => { await remeasure(); }); }} />) : null}</View>
-              <Fine>{rest.until > now || rest.left ? `No nudges, and nothing counts as wasted, on all your devices. It ends early if you stay away from time-wasters for 2 minutes. ${rest.left} min left today. Games keep their own timer.` : "You get a fresh 2 hours at 04:00."}</Fine>
+              <Text style={{ fontFamily: F.strong, fontSize: 18, color: C.ink }}>{rest.until > now ? `On a break until ${new Date(rest.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : rest.left ? "Take a break" : "You've had 2 hours of breaks today"}</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{rest.until > now ? <Small title="End break" onPress={() => { Native.endBreak(); void attempt(async () => { await remeasure(); }); }} /> : BREAK_CHOICES.map((m) => <Small key={m} title={m < 60 ? `${m} min` : `${m / 60} hour${m > 60 ? "s" : ""}`} onPress={() => { Native.startBreak(m); void attempt(async () => { await remeasure(); }); }} />)}</View>
+              <Fine>{rest.until > now || rest.left ? `No nudges, and nothing counts as wasted, on all your devices. It ends early if you stay away from time-wasters for 2 minutes. ${rest.left} min left today. Games keep their own timer.` : "You can still take one: the 2 hours is a guide. A fresh 2 hours at 04:00."}</Fine>
             </Band>
 
             {ask ? <Band bg={C.white} top={20} bottom={20}>

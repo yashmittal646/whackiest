@@ -164,7 +164,10 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   "Delete everything" clears all local data; Windows has "Delete everything on this computer"; phone YouTube judged by title everywhere
   (cards, limit, lock); praise counts only time actually on the time-waster; phone notification says when camera checks are paused.
   Nudge test wave (docs/test-reports/2026-12-15/nudges.md): a nudge's "today" is the all-devices total (same as the widget); no limit or
-  welcome-back cards during a game; descriptions ("A film or show") are never used as app names. Windows 0.1.13, phone 0.2.11 (code 13), extension 0.3.9.
+  welcome-back cards during a game; descriptions ("A film or show") are never used as app names. Windows 0.1.13, phone 0.2.12 (code 14), extension 0.3.9.
+- 2026-12-15, user's choice ("it is just a controller not an enforcer"): the 2 hours of breaks a day is a guide, not a wall. After it,
+  nudges still offer "I'm on a break" (wheel 1-30; 60 at once on films) and the apps still offer 30 min-2 h; they say "You've had 2 hours
+  of breaks today". One break is still at most 2 h. Replaces "at most 2 h a day" (2026-12-10) and "capped by today's 2 h" (2026-12-15).
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

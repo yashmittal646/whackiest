@@ -45,7 +45,7 @@ object Breaks {
   }
   @Synchronized fun start(c: Context, min: Int) {
     val now = System.currentTimeMillis()
-    val ms = minOf(min, 120, left(c)) * 60_000L
+    val ms = minOf(min, 120) * 60_000L // the day's 2 hours is a guide, not a wall (breaks.ts startBreak)
     if (on(c) || ms <= 0) return
     save(c, all(c) + Pair(now, now + ms))
     prefs(c).edit().putLong("breakEnd", now + ms).apply()
@@ -82,9 +82,8 @@ object Breaks {
     return now - end < 2 * 60_000 && all(c).any { it.second == end }
   }
 
-  /** A film starts a break at once: 60 minutes, or what's left today. */
-  fun now(c: Context): Int = cap(left(c))
-  fun cap(left: Int): Int = minOf(60, left)
+  /** A film starts a break at once: a whole hour, even past the day's 2 hours (breakNow). */
+  @Suppress("UNUSED_PARAMETER") fun now(c: Context): Int = 60
 
   // The lock after a break runs out: one app, 25 minutes, kept only here (shared/src/breaks.ts lockFor).
   const val LOCK_MS = 25 * 60_000L

@@ -20,11 +20,6 @@ class BreaksTest {
   @Test fun twoHourBreaksAreKept() {
     assertEquals(1, Breaks.parse(org.json.JSONArray("[[$noon, ${noon + 120 * min}]]")).size)
   }
-  @Test fun filmsBreakIsCappedByWhatIsLeft() {
-    assertEquals(60, Breaks.cap(120))
-    assertEquals(20, Breaks.cap(20))
-    assertEquals(0, Breaks.cap(0))
-  }
   @Test fun lockEndsExactlyAndCoversOneApp() {
     val until = noon + 25 * min
     assertEquals(until, Breaks.lockedAt("com.instagram.android", until, "com.instagram.android", noon + 24 * min))

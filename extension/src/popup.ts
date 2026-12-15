@@ -26,9 +26,8 @@ onState(async () => {
   goal = t.score;
   if (!raf) raf = requestAnimationFrame(tick);
   const breaks = ((await chrome.storage.local.get("breaks")).breaks as Break[] | undefined) ?? [], until = breakUntil(breaks, Date.now()), spare = breakLeft(breaks, Date.now());
-  $("rest-q").textContent = until ? `On a break until ${new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. No nudges, and nothing counts as wasted. It ends early if you stay off time-wasters for 2 minutes.` : spare ? `Take a break (${spare} min left today):` : "You've used today's 2 hours of breaks.";
-  $("rest-row").hidden = !!until || !spare;
-  for (const b of document.querySelectorAll<HTMLButtonElement>("#rest-row button")) b.hidden = Number(b.dataset.min) > spare;
+  $("rest-q").textContent = until ? `On a break until ${new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. No nudges, and nothing counts as wasted. It ends early if you stay off time-wasters for 2 minutes.` : spare ? `Take a break (${spare} min left today):` : "You've had 2 hours of breaks today. You can still take one:";
+  $("rest-row").hidden = !!until;
   $("rest-end").hidden = !until;
   // Studying off-screen: the session your devices share, as the background last saw it.
   const off = (await chrome.storage.local.get("off")).off as { s: OffSession | null; gaps: Gap[] } | undefined, others = ((await chrome.storage.session.get("others")).others as Live[] | undefined) ?? [];

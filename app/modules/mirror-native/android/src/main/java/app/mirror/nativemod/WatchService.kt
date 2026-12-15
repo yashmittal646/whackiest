@@ -201,9 +201,9 @@ class WatchService : Service() {
       prefs(c).edit().putLong("intentUntil", System.currentTimeMillis() + ms).apply()
     }
 
-    /** Minutes of break a nudge offers (breakOffer in shared/src/breaks.ts); 0 when today's are used up. */
+    /** Minutes of break a nudge offers (breakOffer in shared/src/breaks.ts): always 30, even past the day's 2 hours. */
     /** The longest break a nudge's wheel offers (shared/src/breaks.ts breakOffer). */
-    private fun offer(c: Context) = minOf(30, Breaks.left(c))
+    private fun offer(c: Context) = 30 // always a break on offer: Mirror guides, it doesn't enforce (breakOffer)
     /** Your laptop's and computer's time-wasting today (from their live notes), so a nudge says the same total as the widget. */
     private fun othersWaste(c: Context, today: String): Int =
       JSONObject(prefs(c).getString("othersToday", "{}")!!).takeIf { it.optString("day") == today }?.optInt("waste") ?: 0
@@ -246,7 +246,7 @@ class WatchService : Service() {
         .setContentIntent(open(c)).setAutoCancel(true)
       if (!test) {
         val on = PendingIntent.getService(c, 1, Intent(c, WatchService::class.java).setAction(INTENT), PendingIntent.FLAG_IMMUTABLE)
-        // No "Not now": once today's breaks are used up, the way past a nudge is closing the app (or "This is study").
+        // No "Not now": the way past a nudge is closing the app, a break, or ("This is study").
         pauseMin(c).let { if (it > 0) b.addAction(Notification.Action.Builder(null, "I'm on a break ($it min)", on).build()) }
         if (here != null) {
           val st = PendingIntent.getService(c, 2, Intent(c, WatchService::class.java).setAction(STUDY).putExtra("pkg", here), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

@@ -4,15 +4,16 @@ import { breakAway, breakLeft, breakNow, breakOffer, isLocked, lockAction, lockF
 
 const noon = new Date(2026, 11, 10, 12).getTime(), min = 60000;
 
-test("a break lasts as long as you chose, up to two hours a day", () => {
+test("a break lasts as long as you chose; past the day's 2 hours you still get one", () => {
   const one = startBreak([], 30, noon);
   assert.equal(breakUntil(one, noon + 29 * min), noon + 30 * min);
   assert.equal(breakUntil(one, noon + 30 * min), 0);
   assert.equal(startBreak(one, 60, noon + min), one, "already on one");
   const two = startBreak(startBreak(one, 60, noon + 60 * min), 60, noon + 180 * min);
-  assert.equal(breakUntil(two, noon + 181 * min), noon + 210 * min, "30 minutes were left");
-  assert.equal(startBreak(two, 15, noon + 300 * min), two, "none left");
-  assert.deepEqual([breakOffer([], noon), breakOffer(two, noon + 300 * min)], [30, 0], "the longest a nudge's wheel offers");
+  assert.equal(breakUntil(two, noon + 181 * min), noon + 240 * min, "the whole hour, though only 30 minutes of the 2 hours were left");
+  assert.equal(breakLeft(two, noon + 300 * min), 0, "the guide still says the 2 hours are used");
+  assert.equal(breakUntil(startBreak(two, 15, noon + 300 * min), noon + 300 * min), noon + 315 * min, "a guide, not a wall");
+  assert.deepEqual([breakOffer([], noon), breakOffer(two, noon + 300 * min)], [30, 30], "the longest a nudge's wheel offers");
   assert.equal(breakUntil(startBreak([], 120, noon), noon), noon + 120 * min, "the app can start a two-hour break");
   assert.equal(breakLeft(two, noon + 24 * 60 * min), 120, "tomorrow is new");
 });
@@ -50,7 +51,7 @@ test("a break ends after 2 minutes away from time-wasters on every device", () =
 });
 test("films start a break at once; a run-out break locks one app for 25 minutes", () => {
   assert.equal(breakNow([], noon), 60);
-  assert.equal(breakNow([[noon - 100 * min, noon]], noon), 20, "only what is left today");
+  assert.equal(breakNow([[noon - 130 * min, noon - 10 * min]], noon), 60, "a whole hour, even past the day's 2 hours");
   assert.deepEqual([lockAction("brave.exe"), lockAction("instagram.exe")], ["min", "close"], "never close a browser: every tab would go");
   const l = lockFor("Instagram", noon);
   assert.equal(isLocked(l, "Instagram", noon + 24 * min), true);
