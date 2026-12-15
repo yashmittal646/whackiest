@@ -150,6 +150,10 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   Breaks over 60 min were being dropped by the phone and live notes (now up to 2 h). Shayari voice removed ("third class"); a saved
   "poet" reads as plain (voiceOf). Windows 0.1.10, phone 0.2.7 (code 9), extension 0.3.6.
   Phone nudge cards now have the laptop cards' solid offset shadow (12dp, LayerDrawable in Card.kt), not a border. Phone 0.2.8 (code 10).
+- 2026-12-15, user's choices (shared breaks.ts breakNow/lockFor/lockText, Kotlin Breaks.kt): on streaming (films/series) "I'm on a break"
+  starts 60 min at once, no wheel (capped by today's 2 h). When a break started on a device runs out with a time-waster in front, that
+  device closes it (phone home, Chrome tab, Windows window; browsers minimised) and locks that one app/site for 25 min (local only,
+  never synced). Setting "Close the app when a break ends", on by default. Windows 0.1.11, phone 0.2.9 (code 11), extension 0.3.7.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";
