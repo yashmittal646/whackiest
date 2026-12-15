@@ -494,7 +494,7 @@ async function breakEnded(): Promise<void> {
   }
   await notify("break", false, undefined, undefined, [{ label: "OK", action: "done", main: true }]);
 }
-const hostOf = (url?: string): string => { try { return new URL(url ?? "").hostname; } catch { return ""; } };
+const hostOf = (url?: string): string => { try { return new URL(url ?? "").hostname.replace(/^(www|m)\./, ""); } catch { return ""; } };
 const asked = new Map<number, number>();
 /** A game site came to the front (or its time ran out): ask how long, or say time's up. */
 async function game(tab: chrome.tabs.Tab, act: Activity, force = false): Promise<void> {
@@ -742,7 +742,7 @@ chrome.notifications.onButtonClicked.addListener((id, i) => {
 });
 /** A choice made on the nudge card. The page itself can only ask for these things: back, close, break, purpose ("Not now"), done, mute. */
 /** Sites you said "Not now" on, this browser session only. Held in memory, never written to disk. */
-const site = (url: string | undefined) => { try { return new URL(url ?? "").hostname; } catch { return ""; } };
+const site = (url: string | undefined) => { try { return new URL(url ?? "").hostname.replace(/^(www|m)\./, ""); } catch { return ""; } };
 async function okayed(url: string | undefined): Promise<boolean> {
   return (((await chrome.storage.session.get("okay")).okay as string[] | undefined) ?? []).includes(site(url));
 }
