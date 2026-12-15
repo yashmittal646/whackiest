@@ -92,6 +92,7 @@ export function offState(notes: OffNote[], breaks: Break[], now: number): OffSta
 
 /** Minutes that may be added afterwards: 15-minute steps, at most 12 hours of off-screen study a day, never more than the day's time off screens and not asleep. */
 export function canAdd(min: number, already: number, screenMin: number, sleepMin: number): number {
+  if (![min, already, screenMin, sleepMin].every(Number.isFinite)) return 0;
   const room = Math.min(min, 720 - already, 1440 - screenMin - sleepMin - already);
   return Math.max(0, Math.floor(room / 15) * 15);
 }

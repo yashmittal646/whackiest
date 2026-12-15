@@ -75,3 +75,12 @@ test("shopping, scores and Reddit posts in any browser; Xbox, EA FC and games in
   assert.equal(desktopActivity("hollowknight.exe", "Hollow Knight", true).kind, "other", "unknown, outside game folders");
   assert.equal(desktopActivity("hollowknight.exe", "Hollow Knight", true, { "hollowknight.exe": "study" }, true).kind, "study", "your rule wins");
 });
+
+test("a study word beats a site name in a browser title; dev sites count as study", () => {
+  for (const t of ["Netflix Engineering blog: system design - Google Chrome", "Java Threads Tutorial - Google Chrome", "Reddit API documentation - Mozilla Firefox"]) assert.equal(desktopActivity("firefox.exe", t, true).kind, "study", t);
+  assert.equal(desktopActivity("chrome.exe", "Netflix - Google Chrome", false).kind, "waste");
+  // ...but not a post on a time-waster that happens to say "tutorial" or "lecture".
+  for (const t of ["tutorial hell is real lol : r/ProgrammerHumor - Reddit - Google Chrome", "Makeup tutorial for beginners | Instagram - Google Chrome", "Fortnite building tutorial - Twitch - Google Chrome", "Physics lecture memes (@physicsmemes) / X - Google Chrome", "Learn to dance tutorial #fyp | TikTok - Google Chrome"]) assert.equal(desktopActivity("chrome.exe", t, false).kind, "waste", t);
+  assert.equal(desktopActivity("chrome.exe", "Stranger Things Season 2 Episode 3 | Netflix - Google Chrome", false).kind, "waste");
+  assert.equal(desktopActivity("msedge.exe", "Overview - Supabase - Microsoft Edge", true).kind, "study");
+});

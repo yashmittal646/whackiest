@@ -1,5 +1,5 @@
 {
-  "comment": "Nudge lines, shared by the Chrome extension, the Windows app and the phone (Kotlin NudgeText.kt reads this file too). A line is used only when every field in `needs` is known and at least the number given. Earlier lines are stronger; the engine rotates among the strongest few so the words don't repeat. Facts only, never shaming. The nudge voice picks the tone: plain lines always fit; \"blunt\" (tough love) lines mix in with them; \"friend\" (casual Hinglish) lines are used instead of plain ones whenever one fits.",
+  "comment": "Nudge lines, shared by the Chrome extension, the Windows app and the phone (Kotlin NudgeText.kt reads this file too). A line is used only when every field in `needs` is known and at least the number given. Earlier lines are stronger; the engine rotates among the strongest few so the words don't repeat. Facts only, never shaming. The nudge voice picks the tone: plain lines always fit; \"blunt\" (tough love) lines mix in with them; \"friend\" (casual Hinglish) lines about your own data are used instead of plain ones whenever one fits; the catch-all friend line only when no specific line fits.",
   "lines": [
     {
       "id": "lecture",
@@ -15,8 +15,8 @@
       "needs": {
         "studyMin": 5
       },
-      "title": "You left {studyLabel} for this?",
-      "text": "{studyMin} minutes of real work, traded for {app}. That's a bad deal, and you know it."
+      "title": "You left {studyLabel}",
+      "text": "You'd done {studyMin} minutes of work, then opened {app}. Go back while it's still fresh."
     },
     {
       "id": "studyAgo",
@@ -40,8 +40,8 @@
       "needs": {
         "over": 1
       },
-      "title": "{over} minutes over. Again.",
-      "text": "You set that limit yourself. It was the one promise you made to yourself today, and {app} is winning."
+      "title": "{over} minutes over",
+      "text": "You set that limit yourself, and {app} is past it now."
     },
     {
       "id": "limitClose",
@@ -67,8 +67,8 @@
       "needs": {
         "late": 1
       },
-      "title": "It's {clock}. Really?",
-      "text": "Tomorrow you'll be tired and wondering where the night went. It went to {app}."
+      "title": "It's {clock}",
+      "text": "Tomorrow runs on tonight's sleep. {app} can wait until morning."
     },
     {
       "id": "late",
@@ -100,8 +100,8 @@
       "needs": {
         "wasteToday": 60
       },
-      "title": "{wasteToday} minutes. Gone.",
-      "text": "You won't remember a single thing from {app} today. You will remember the work you didn't do."
+      "title": "{wasteToday} minutes so far",
+      "text": "That's {wasteToday} minutes on time-wasters today, and {app} is adding to it. Stop here and the rest of the day is yours."
     },
     {
       "id": "here",
@@ -117,8 +117,8 @@
       "needs": {
         "minutesHere": 15
       },
-      "title": "Still scrolling?",
-      "text": "{minutesHere} minutes on {app}. Nobody on there is thinking about you. Close it."
+      "title": "{minutesHere} minutes in",
+      "text": "{minutesHere} minutes on {app} so far. Close it while the day still has room."
     },
     {
       "id": "small",
@@ -130,8 +130,8 @@
       "id": "bluntAny",
       "tone": "blunt",
       "needs": {},
-      "title": "{app} again?",
-      "text": "This is exactly the habit you installed Mirror to break. Close it."
+      "title": "{app} again",
+      "text": "You added Mirror to cut back on this. Close it."
     },
     {
       "id": "friendStudy",
@@ -152,6 +152,16 @@
       "text": "Aaj {usedToday} minute ho gaye, limit {limit} ki thi. Yahin rok dete hain?"
     },
     {
+      "id": "friendSleep",
+      "tone": "friend",
+      "needs": {
+        "late": 1,
+        "sleepMin": 1
+      },
+      "title": "{clock} baj gaye!",
+      "text": "Kal raat {sleep} soya tha. {app} ka har minute aaj ki neend se kat raha hai."
+    },
+    {
       "id": "friendLate",
       "tone": "friend",
       "needs": {
@@ -159,6 +169,34 @@
       },
       "title": "{clock} baj gaye!",
       "text": "Kal subah ki neend abhi bacha le. {app} kal bhi yahin milega."
+    },
+    {
+      "id": "friendClose",
+      "tone": "friend",
+      "needs": {
+        "left": 0,
+        "usedToday": 1
+      },
+      "title": "Sirf {left} minute bache",
+      "text": "{limit} minute ki limit mein se {usedToday} ho gaye. {app} baaki sab ek baar mein kha jayega."
+    },
+    {
+      "id": "friendElsewhere",
+      "tone": "friend",
+      "needs": {
+        "elsewhere": 0
+      },
+      "title": "Ek minute ruk",
+      "text": "{elsewhere} Wahin wapas chal, abhi fresh hai."
+    },
+    {
+      "id": "friendWaste",
+      "tone": "friend",
+      "needs": {
+        "wasteToday": 30
+      },
+      "title": "Aaj {wasteToday} minute",
+      "text": "Time-wasters pe aaj {wasteToday} minute ho gaye, {lectures}. {app} band karke din ka baaki hissa bacha le."
     },
     {
       "id": "friendHere",

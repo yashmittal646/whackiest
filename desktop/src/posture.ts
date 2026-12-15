@@ -62,6 +62,8 @@ $("p-off").onclick = () => { stop(); void mirror.send({ cmd: "posture-off" }); }
 // Leaving the Posture page turns the camera off.
 document.addEventListener("click", (e) => { const a = (e.target as HTMLElement).closest<HTMLAnchorElement>(".side a"); if (a && a.hash !== "#posture" && close) stop(); });
 addEventListener("pagehide", stop);
+// Closing the window only hides it (Mirror stays in the tray), so pagehide never comes: turn the camera off when hidden.
+document.addEventListener("visibilitychange", () => { if (document.hidden && close) stop(); });
 
 const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 mirror.on("state", (s: State) => {

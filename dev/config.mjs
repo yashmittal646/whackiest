@@ -22,24 +22,44 @@ export async function config() {
   return { url, key, bot, define: { __CONFIG__: JSON.stringify({ url, key }), __REPORT_URL__: JSON.stringify(reportUrl) } };
 }
 
-/** Network code may exist only in shared/src/cloud.ts. Image and video capture may not exist at all. */
+/** Every source file under these paths (a directory is walked, a file is taken as is). */
+async function sources(paths, exts) {
+  const out = [];
+  const walk = async (rel) => {
+    let entries;
+    try { entries = await readdir(root(rel), { withFileTypes: true }); } catch { out.push(rel); return; }
+    for (const e of entries) if (e.isDirectory() ? !["node_modules", "dist", "build", "test"].includes(e.name) : exts.test(e.name)) await walk(`${rel}/${e.name}`);
+  };
+  for (const p of paths) await walk(p);
+  return out.filter((f) => exts.test(f));
+}
+
+/** Network code may exist only in shared/src/cloud.ts. Image and video capture may not exist at all. The CSPs are the real backstop. */
 export async function privacyGate() {
-  const network = /\b(fetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|WebTransport|RTCPeerConnection)/;
+  const network = new RegExp([
+    String.raw`\b(fetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|WebTransport|RTCPeerConnection|importScripts)`,
+    String.raw`[=,(\[:?]\s*(globalThis\.|window\.|self\.)?fetch(?=\s*[;,)\]}]|\s*$)`, // const f = fetch
+    String.raw`\b(globalThis|window|self)\s*\[`, // globalThis["fe"+"tch"]
+    String.raw`\bimport\s*\(\s*(?!["'\x60]@?[\w./-]+["'\x60]\s*\))`, // import(url): only plain module names
+    String.raw`\bnew\s+(Image|Audio)\b|\bnet\.request\b|\bnet\.fetch\b|\b(node:)?(https?|net|tls|dgram|http2)["']\s*\)|from\s+["'](node:)?(https?|net|tls|dgram|http2)["']`, // beacons, node sockets
+    String.raw`<(img|script|link|iframe|video|audio|source)\b[^>]*\b(src|href)\s*=\s*["']?(https?:)?//`, // remote resources in markup
+  ].join("|"), "m");
   const capture = /\b(MediaRecorder|toDataURL|toBlob|captureStream)\b/;
-  for (const dir of ["shared/src", "extension/src", "web/src", "app/src", "desktop/src", "ui"]) for (const f of await readdir(root(dir))) {
-    const text = await readFile(root(`${dir}/${f}`), "utf8");
-    const bad = capture.exec(text) ?? (`${dir}/${f}` === "shared/src/cloud.ts" ? null : network.exec(text));
+  const files = await sources(["shared/src", "extension/src", "extension/static", "web/src", "web/static", "app/src", "app/App.tsx", "app/index.ts", "app/plugins", "desktop/src", "desktop/static", "ui"], /\.(ts|tsx|js|mjs|cjs|html)$/);
+  for (const f of files) {
+    const text = await readFile(root(f), "utf8");
+    const bad = capture.exec(text) ?? (f === "shared/src/cloud.ts" ? null : network.exec(text));
     // One camera file per app: the extension's and the Windows app's.
-    if (/getUserMedia/.test(text) && !["extension/src/camera.ts", "desktop/src/camera.ts"].includes(`${dir}/${f}`)) throw new Error(`Privacy check failed: camera use in ${dir}/${f}`);
-    if (bad) throw new Error(`Privacy check failed: ${bad[0]} in ${dir}/${f}`);
+    if (/getUserMedia/.test(text) && !["extension/src/camera.ts", "desktop/src/camera.ts"].includes(f)) throw new Error(`Privacy check failed: camera use in ${f}`);
+    if (bad) throw new Error(`Privacy check failed: ${bad[0]} in ${f}`);
   }
   // The phone's Kotlin code: network only in Cloud.kt, and nothing that saves pictures or video anywhere.
   const kt = "app/modules/mirror-native/android/src/main/java/app/mirror/nativemod";
-  for (const f of await readdir(root(kt))) {
-    const text = await readFile(root(`${kt}/${f}`), "utf8");
+  for (const f of await sources([kt], /\.kt$/)) {
+    const text = await readFile(root(f), "utf8");
     const bad = /\b(Bitmap\.compress|MediaRecorder|ImageCapture|VideoCapture|FileOutputStream)\b/.exec(text)
-      ?? (f === "Cloud.kt" ? null : /\b(HttpURLConnection|HttpsURLConnection|OkHttp|Socket\(|openConnection)\b/.exec(text));
-    if (bad) throw new Error(`Privacy check failed: ${bad[0]} in ${kt}/${f}`);
+      ?? (f.endsWith("/Cloud.kt") ? null : /\b(HttpURLConnection|HttpsURLConnection|OkHttp|WebView)\b|Socket\(|openConnection|openStream|URL\([^)]*\)\.readText/.exec(text));
+    if (bad) throw new Error(`Privacy check failed: ${bad[0]} in ${f}`);
   }
 }
 

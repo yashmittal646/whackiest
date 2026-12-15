@@ -73,15 +73,16 @@ export function nudgeText(f: NudgeFacts): { title: string; text: string; id: str
     return x !== null && x !== undefined && (typeof x !== "number" || x >= min);
   }));
   // Tough love mixes in with the plain lines; a friend speaks in their own words whenever one fits.
-  const own = voice === "friend" ? all.filter((l) => l.tone === voice) : [];
-  const fits = own.length ? own : all;
+  // Their catch-all line ("Ek second ruk") has no facts, so it comes last: a line that uses your data beats it.
+  const spec = all.filter((l) => Object.keys(l.needs).length), own = spec.filter((l) => l.tone === "friend");
+  const fits = voice !== "friend" ? all : own.length ? own : spec.length ? spec : all.filter((l) => l.tone === "friend");
   // Lines that have sent you back to study rank higher. Each starts as an even bet, (worked + 1) / (shown + 2), so new
   // ones still get tried; the original strength order is a small tie-break.
   const rate = (l: Line, i: number) => { const [shown, worked] = f.stats?.[l.id] ?? [0, 0]; return (worked + 1) / (shown + 2) + (0.05 * (fits.length - i)) / fits.length; };
   const ranked = f.stats ? fits.map((l, i) => ({ l, r: rate(l, i) })).sort((a, b) => b.r - a.r).map((x) => x.l) : fits;
   const pick = ranked[(f.nudgesToday ?? 0) % Math.min(3, ranked.length)]!;
   // Sentences start with a capital even when they start with a filled-in name ("your lecture…").
-  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? "")).replace(/(^|[.?!] )([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
+  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? "")).replace(/\b1 minutes\b/g, "1 minute").replace(/(^|[.?!] )([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
   return { title: fill(pick.title), text: fill(pick.text), id: pick.id };
 }
 
@@ -106,7 +107,7 @@ export function noteLine(stats: Record<string, [number, number]>, id: string, wo
 /** At most this many praise notes a day, so they stay worth something. */
 export const PRAISE_PER_DAY = 2;
 /** You left a time-waster for study on your own, without a nudge. */
-export const praiseText = (app: string, minutes: number) => ({ title: "Nice. You did that yourself.", text: `You left ${app} after ${minutes} minutes and went back to work, no nudge needed. That's the whole habit.` });
+export const praiseText = (app: string, minutes: number) => ({ title: "Nice. You did that yourself.", text: `You left ${app} after ${minutes} minute${minutes === 1 ? "" : "s"} and went back to work, no nudge needed. That's the whole habit.` });
 /** Days in a row within your limit, up to yesterday. */
 export const streakText = (days: number) => ({ title: `${days} day${days === 1 ? "" : "s"} in a row`, text: `${days === 1 ? "Yesterday you stayed" : `You've stayed`} within your daily limit. Keep it going today.` });
 /** Whether a praise note fits today; returns the count to keep. */

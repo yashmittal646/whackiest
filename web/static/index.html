@@ -34,15 +34,15 @@
         <figure class="theirs" id="server"><figcaption><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>On the server</figcaption><code id="cipher" aria-label="Encrypted record"></code><p id="size" class="small"></p></figure>
       </div>
       <button id="seal" class="btn">Send it to the server</button><p id="seal-note" class="small" role="status">One day of sample data, readable on your device.</p>
-      <p>Your daily totals are encrypted on your device before they sync. Sites and app names are never uploaded.</p>
-      <p class="small">The server still sees your email, IP address, when you sync and how many records you have. This prototype uses two recovery words, which isn't strong protection yet.</p></div></section>
+      <p>Your daily totals are encrypted on your device before they sync. Your daily records hold no site or app names. Only the live &ldquo;Right now&rdquo; note, encrypted and replaced every few minutes, says what you are on (for example &ldquo;Instagram&rdquo;), and only your own signed-in devices can read it.</p>
+      <p class="small">The server still sees your email, IP address, when you sync and how many records you have. Accounts made before 29 Nov 2026 have two recovery words: use &ldquo;Change your recovery words&rdquo; for six.</p></div></section>
 
   <section id="get"><h2 class="stretch">Get Mirror.</h2>
     <p class="lead">Three pieces, one account. Use any of them alone, or all three for the full picture.</p>
     <div class="gets">
       <article class="get win"><p class="kind">Windows 10 and 11</p><h3>Desktop app</h3><p>Watches every app and browser on your PC, including Edge, Firefox and private windows, with a small floating widget and nudges on top of any window.</p>
         <a class="btn" href="https://github.com/yashmittal646/whackiest/releases/latest/download/Mirror-Setup.exe" download>Download for Windows</a><p class="small">Installer, about 116 MB. It isn't code-signed yet, so Windows may say "Windows protected your PC": choose <b>More info</b>, then <b>Run anyway</b>.</p></article>
-      <article class="get droid"><p class="kind">Android 7 and later</p><h3>Phone app</h3><p>Counts time in apps, nudges you over Instagram or Reddit, reads your sleep from Health Connect, and checks your posture and eyes when you ask.</p>
+      <article class="get droid"><p class="kind">Android 7 and later</p><h3>Phone app</h3><p>Counts time in apps, nudges you over Instagram or Reddit, measures your sleep from when the screen is off (a watch's sleep is optional), and checks your posture and eyes every minute.</p>
         <a class="btn" href="https://github.com/yashmittal646/whackiest/releases/latest/download/Mirror-Android.apk" download>Download for Android</a><p class="small">APK, about 47 MB. Allow installs from your browser when Android asks.</p></article>
       <article class="get ext"><p class="kind">Google Chrome</p><h3>Browser extension</h3><p>The most detailed view of your browsing: tells lectures from time-wasting by YouTube's own category, and draws the nudge right over the page.</p>
         <a class="btn line" href="https://github.com/yashmittal646/whackiest#running-it">How to install it</a><p class="small">Not in the Chrome Web Store yet: load it in developer mode.</p></article>
@@ -58,7 +58,7 @@
       <label>Password<input id="password" type="password" minlength="8" autocomplete="current-password" required></label>
       <button class="btn primary">Sign in</button><button id="create" class="btn line">Create account</button></form>
     <p id="off" hidden>Accounts are not set up in this build.</p></div>
-  <div id="unlock" hidden><h2>Say the words</h2><form id="unlock-form"><label>Recovery words<input id="words-in" autocomplete="off" required></label><button class="btn primary">Unlock</button></form></div>
+  <div id="unlock" hidden><h2>Say the words</h2><form id="unlock-form"><label>Recovery words<input id="words-in" autocomplete="off" required></label><button class="btn primary">Unlock</button></form><p class="small">Lost your words? Nobody can reset them. <button id="lost" type="button" class="plain">Delete this account and start again</button></p></div>
   <div id="words" hidden><h2>Keep these</h2><p>Your recovery words. You need them on your other devices, and nobody can reset them.</p><p id="phrase"></p><button id="saved" class="btn primary">I've written them down</button></div>
   <p id="door-error" role="alert"></p></dialog>
 
@@ -82,8 +82,8 @@
   <section class="band butter"><h2>At the desk</h2><p>From the laptop camera checks: averages per day. Estimates, not medical advice.</p><div id="desk" class="tiles"></div>
     <details><summary>Days as a table</summary><div id="desk-days"></div></details></section>
   <section class="band blue" id="privacy"><h2>Privacy and data</h2>
-    <p><b>The server sees</b> your email, IP address, when you sync, and how many records you have. <b>It does not receive in readable form</b> dates, minutes, sleep or device types. Sites and app names are never uploaded.</p>
-    <p class="small">Prototype note: two recovery words are enough for a demo, not for strong protection. Real accounts will use more.</p>
+    <p><b>The server sees</b> your email, IP address, when you sync, and how many records you have. <b>It does not receive in readable form</b> dates, minutes, sleep or device types. Your daily records hold no site or app names. Only the live &ldquo;Right now&rdquo; note, encrypted and replaced every few minutes, says what you are on (for example &ldquo;Instagram&rdquo;), and only your own signed-in devices can read it.</p>
+    <p class="small">New accounts have six recovery words. If yours has two, use &ldquo;Change your recovery words&rdquo; below.</p>
     <div id="raw-box"><p>One of your records, as the server sees it:</p><pre id="raw"></pre></div>
     <div id="devices-box" hidden><h3>Your devices</h3><p class="small">Every install that syncs to this account. Removing one deletes everything it uploaded, and it signs itself out the next time it syncs.</p>
       <ul id="devices"></ul>

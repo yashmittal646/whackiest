@@ -139,3 +139,9 @@ test("\"This is study\" covers a channel or a site, but only one Short", async (
   assert.equal(visitKey("https://www.instagram.com/p/1", null), visitKey("https://www.instagram.com/p/2", null));
   assert.equal(visitKey("chrome://newtab", null), null);
 });
+
+test("a long video in an entertainment category is not study on one topic word", () => {
+  assert.equal(judgeVideo("Dark Souls lore explained", { category: "Gaming", lengthSec: 1500 }).kind, "waste");
+  assert.equal(judgeVideo("How to get rich explained", { category: "People & Blogs", lengthSec: 600 }).kind, "waste");
+  assert.equal(judgeVideo("Neural networks explained", { category: "Howto & Style", lengthSec: 900 }).kind, "study");
+});

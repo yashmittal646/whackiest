@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { offState, mergeSession, addGap, closeGaps, canAdd, validLive, validatePacket, samplePackets, type OffNote, type OffSession } from "@mirror/shared";
+// The vectors are in India time; the tests must not depend on the machine's zone.
+process.env.TZ = "Asia/Kolkata";
 
 const at = (h: number, m = 0) => new Date(2026, 11, 14, h, m).getTime();
 const MIN = 60000;

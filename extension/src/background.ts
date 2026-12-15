@@ -264,16 +264,19 @@ async function tick(s: State): Promise<void> {
   if (s.demo && Date.now() - (s.demoStarted ?? 0) > DEMO_LIMIT_MS) { s.demo = null; await badge(0); void syncTimer(); return; }
   if (s.demo) s.demoNow += 60000;
   const { track, nudge } = step(current(s), { now: clock(s), ...seen, kind: seen.active ? act?.kind : undefined, switches: s.pendingSwitches, slouching: await slouching(!!s.demo), rest });
-  if (nudge) await chrome.storage.session.set({ nudgedAt: Date.now() });
   s.pendingSwitches = 0;
   if (s.demo) s.demo = track; else s.real = track;
   await badge(track.score);
-  if (nudge === "doom" && act) { const m = await message(act, crossContext("browser", (await readOthers()) ?? [], Date.now()), s); await notify(nudge, !!s.demo, m.text, m.title).catch((e) => console.error(e)); await lineShown(m.id); }
-  else if (nudge) await notify(nudge, !!s.demo).catch((e) => console.error(e));
+  let shown = false;
+  if (nudge === "doom" && act) { const m = await message(act, crossContext("browser", (await readOthers()) ?? [], Date.now()), s); shown = await notify(nudge, !!s.demo, m.text, m.title).catch((e) => (console.error(e), false)); if (shown) await lineShown(m.id); }
+  else if (nudge) shown = await notify(nudge, !!s.demo).catch((e) => (console.error(e), false));
+  // step() already counted the nudge: take it back if it wasn't shown; only a shown one is credited.
+  if (nudge && !shown) { const day = track.days[dayKey(clock(s))]; if (day) day.nudges--; }
+  if (shown) await chrome.storage.session.set({ nudgedAt: Date.now() });
   if (!s.demo && seen.active && act) await noteRun(act);
   // The episode in front was watched this minute (input or sound), for "Another episode?".
   if (!s.demo) { const { tab } = await currentTab(); if (tab?.id !== undefined && tab.title && (seen.active || tab.audible)) void episodeCheck(tab.id, tab.title); }
-  if (!s.demo) await limitCheck(s);
+  if (!s.demo) await limitCheck(s, seen.active ? act : null);
   if (!s.demo) await offMinute(seen.active ? act : null, track);
   if (!s.demo) void tellOthers(seen.active ? act : null, track, false);
   // A new day (04:00): send the finished one straight away.
@@ -542,7 +545,7 @@ async function command(cmd: Command): Promise<void> {
   if (cmd === "expr-on" || cmd === "expr-off") return update(async () => setPosture({ ...(await loadPosture()), expressions: cmd === "expr-on" }));
   if (cmd === "alerts-on" || cmd === "alerts-off") { await chrome.storage.local.set({ alerts: { ...(await loadAlerts()), on: cmd === "alerts-on" } }); return; }
   if (cmd === "blink-now") return checkCamera(!!(await load()).demo, true);
-  if (cmd === "wipe") { await postureOff(); await chrome.storage.local.remove(["rules", "breaks", "off"]); await chrome.alarms.clear("break-end"); }
+  if (cmd === "wipe") { await postureOff(); await chrome.storage.local.clear(); await chrome.storage.session.clear(); await chrome.alarms.clear("break-end"); }
   await update((s) => {
     if (cmd === "wipe") return newState();
     s.pendingSwitches = 0;
@@ -658,7 +661,8 @@ async function confirmSwitch(): Promise<void> {
   // What your other devices were doing says more than this tab alone.
   const elsewhere = crossContext("browser", (await readOthers()) ?? [], now);
   const m = await message(act, elsewhere);
-  await notify("switch", !!s.demo, m.text, m.title);
+  const shown = await notify("switch", !!s.demo, m.text, m.title);
+  if (!shown) return;
   await lineShown(m.id);
   // Counted for the report: nudges shown, and how many sent you back to study.
   await chrome.storage.session.set({ nudgedAt: Date.now() });
@@ -707,12 +711,13 @@ async function thisIsStudy(): Promise<void> {
 }
 /** Daily limit: once a day, when today's time-wasting on all your devices reaches it. Looked at every 5 minutes. */
 let limitLooked = 0;
-async function limitCheck(s: State): Promise<void> {
+async function limitCheck(s: State, act: Activity | null): Promise<void> {
   const now = Date.now(), t = current(s), day = t.days[dayKey(clock(s))];
-  if (s.demo || (await resting()) || now - limitLooked < 5 * 60000 || !(day?.wasteMin)) return;
+  // Waits until a time-waster is in front; the total is across all devices (readOthers).
+  if (s.demo || act?.kind !== "waste" || (await resting()) || now - limitLooked < 5 * 60000) return;
   limitLooked = now;
   const { limit, limitDay } = (await chrome.storage.local.get(["limit", "limitDay"])) as { limit?: number; limitDay?: string };
-  const say = limitReached("browser", (await readOthers()) ?? [], day.wasteMin, limit ?? 60, dayKey(now), limitDay);
+  const say = limitReached("browser", (await readOthers()) ?? [], day?.wasteMin ?? 0, limit ?? 60, dayKey(now), limitDay);
   if (!say) return;
   await chrome.storage.local.set({ limitDay: dayKey(now) });
   lastLive.sig = "";

@@ -93,7 +93,7 @@ async function showLive(): Promise<void> {
     me.session = await fresh(C, me.session);
     remember();
     const notes = await readLive(C, me), lines = liveLines(null, notes, Date.now());
-    // Another device just changed or stepped away (and so just synced): fetch its new numbers, no button needed.
+    // Another device just changed or stepped away (and so just synced), so download its new numbers, no button needed.
     const newest = Math.max(0, ...notes.map((n) => n.at));
     if (newest > lastDownload && Date.now() - lastDownload > 60000) { liveBusy = false; void refresh(); return; }
     $("live-lines").replaceChildren(...lines.map((l) => { const li = document.createElement("li"); li.textContent = l; return li; }));
@@ -267,7 +267,16 @@ $("sample").onclick = () => {
   if (document.startViewTransition) document.startViewTransition(render); else render();
 };
 for (const id of ["signin", "join", "join2"]) $(id).onclick = () => $<HTMLDialogElement>("door").showModal();
-$("shut").onclick = () => $<HTMLDialogElement>("door").close();
+// The account already exists once the words are shown: closing the dialog now would lose them for good.
+const keepOpen = (): boolean => { if (!pendingKey) return false; $("door-error").textContent = "Write the recovery words down first, then press \"I've written them down\"."; return true; };
+$("shut").onclick = () => { if (!keepOpen()) $<HTMLDialogElement>("door").close(); };
+$<HTMLDialogElement>("door").oncancel = (e) => { if (keepOpen()) e.preventDefault(); };
+window.addEventListener("beforeunload", (e) => { if (pendingKey) e.preventDefault(); });
+// Lost the words: nothing on the server can be opened without them, so the way out is to start over.
+$("lost").onclick = () => {
+  if (!confirm("Delete this account and everything on the server, so you can start again? This cannot be undone.")) return;
+  void attempt(async () => { session = await fresh(C, session!); await deleteAccount(C, session); reset(); $("error").textContent = "Account deleted. You can create a new one."; });
+};
 $<HTMLDialogElement>("door").onclose = () => {
   // Walking away before unlocking forgets the half-finished sign-in.
   if (!me && session) { session = null; vault = null; pendingKey = ""; $("phrase").textContent = ""; show($("report").hidden ? "start" : "report"); }

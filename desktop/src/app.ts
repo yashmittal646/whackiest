@@ -177,6 +177,7 @@ function offPanel(s: State): void {
   $("off-amount").textContent = `${offAmount} min`;
 }
 $("off-go").onclick = () => void mirror.send({ cmd: "off", on: !offRunning });
+$("wipe").onclick = () => { if (confirm("Delete everything Mirror has stored on this computer, and sign out?")) void mirror.send({ cmd: "wipe" }); };
 $("off-down").onclick = () => { offAmount = Math.max(15, offAmount - 15); $("off-amount").textContent = `${offAmount} min`; };
 $("off-up").onclick = () => { offAmount = Math.min(720, offAmount + 15); $("off-amount").textContent = `${offAmount} min`; };
 $("off-add").onclick = async () => {

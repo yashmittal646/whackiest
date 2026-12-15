@@ -57,8 +57,12 @@ const STUDY_TITLES: [RegExp, string][] = [
   [/\bGoogle Classroom\b|\bClassroom\b/, "Classroom"], [/\bNotion\b/, "Notion"], [/\bOverleaf\b/, "Overleaf"], [/\bCoursera\b/, "Coursera"], [/\bKhan Academy\b/, "Khan Academy"],
   [/\bUdemy\b/, "Udemy"], [/\bNPTEL\b/, "NPTEL"], [/\bLeetCode\b/, "LeetCode"], [/\bGeeksforGeeks\b/, "GeeksforGeeks"], [/\bGitHub\b/, "GitHub"], [/\bStack Overflow\b/, "Stack Overflow"],
   [/\bWikipedia\b/, "Wikipedia"], [/\barXiv\b/, "arXiv"],
+  // Building and running your own code (the same places Chrome counts as study).
+  [/\bVercel\b/, "Vercel"], [/\bSupabase\b/, "Supabase"], [/\bColab\b/, "Colab"], [/\bKaggle\b/, "Kaggle"], [/\bChatGPT\b/, "ChatGPT"], [/\blocalhost\b/, "your project"],
 ];
 
+const STUDY_DOCS = /\b(documentation|docs|api reference|engineering blog)\b/i;
+const SHOW = /\bS\d{1,2}\s?E\d{1,3}\b|\bseason \d+|\bepisode \d+|\bwatch\b.*\bonline\b/i;
 /** Takes the browser's own name off the end: "Cats - YouTube - Google Chrome" becomes "Cats - YouTube". */
 export function pageTitle(title: string): string {
   const edge = String.raw`(?:(?:Personal|Work|School|Guest|Default|Profile \d+|\[InPrivate\])\s[-—–]\s)?Microsoft Edge`;
@@ -104,7 +108,11 @@ export function desktopActivity(exe: string, title: string, chromeCovered: boole
   if (YEARLY_GAME.test(app)) return { category: "video", kind: "waste", label: app.startsWith("fc") ? `EA SPORTS FC ${app.slice(2, 4)}` : `FIFA ${app.slice(4, 6)}`, game: true };
   if (gameFolder && !WASTE_APPS[app] && !BROWSERS[app]) return { category: "video", kind: "waste", label: PRETTY(exe), game: true };
   if (WASTE_APPS[app]) { const [category, name] = WASTE_APPS[app]; return { category, kind: "waste", label: name, ...(GAMES.has(app) ? { game: true } : name === "Netflix" || name === "Prime Video" ? { streaming: true } : {}) }; }
+  // ...unless the page is a post on a time-waster ("Makeup tutorial | Instagram", "tutorial memes : r/ProgrammerHumor").
+  const ON_WASTER = /(\s[-|·—–:]\s|\s\/\s)(Instagram|TikTok|Reddit|Facebook|X|Twitter|Threads|Pinterest|Twitch|Netflix|YouTube)$|(^|\s:\s)r\/\w+$/;
   const STREAM = new Set(["Netflix", "Prime Video", "Hotstar", "JioCinema", "SonyLIV", "ZEE5", "Crunchyroll", "MX Player", "Disney+"]);
+  // A study word beats a site name in the page title ("Java Threads Tutorial", "Reddit API documentation"); not a film's own title.
+  if (browser && (STUDY_DOCS.test(page) || judgeTitle(page) === "study") && !SHOW.test(page) && !ON_WASTER.test(page)) return { category: "neutral", kind: "study", label: "Reading study material" };
   for (const [re, category, name] of WASTE_TITLES) if (re.test(page)) return { category, kind: "waste", label: browser ? `${name} in ${browser}` : name, ...(STREAM.has(name) ? { streaming: true } : {}) };
   // A film or series on a site the lists don't know.
   const show = browser ? showTitle(page) : null;

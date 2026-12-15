@@ -7,7 +7,7 @@ const note = (o: Partial<Live>): Live => ({ live: 1, device: "browser", kind: "o
 
 test("a lecture on the laptop, then Instagram on the phone", () => {
   const all = [note({ device: "browser", kind: "study", label: "Learning on YouTube (Education)", at: now - 2 * min }), note({ device: "phone", kind: "waste", label: "Instagram" })];
-  assert.equal(crossContext("phone", all, now), "You were studying on your laptop 2 min ago (Learning on YouTube (Education)).");
+  assert.equal(crossContext("phone", all, now), "You were studying on your laptop 2 min ago (Learning on YouTube).");
 });
 test("old or own notes say nothing; two screens of scrolling at once is named", () => {
   assert.equal(crossContext("phone", [note({ kind: "study", label: "Reading a PDF", at: now - 20 * min })], now), null);
@@ -48,4 +48,11 @@ test("study across devices, and a camera on the laptop keeps study counting", as
   assert.equal(allToday("desktop", all, 0, day, "wasteToday"), 10);
   assert.equal(deskSeen("desktop", all, 0), now - 60000);
   assert.equal(deskSeen("browser", all, 5), 5);
+});
+
+test("a nudge dated far ahead (a fast clock) does not hold other devices back", async () => {
+  const { nudgedElsewhere } = await import("@mirror/shared");
+  const now = Date.now();
+  assert.equal(nudgedElsewhere("phone", [note({ device: "browser", nudgedAt: now - 60000 })], now), true);
+  assert.equal(nudgedElsewhere("phone", [note({ device: "browser", nudgedAt: now + 10 * 60000 })], now), false);
 });

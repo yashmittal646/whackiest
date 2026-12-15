@@ -48,8 +48,10 @@ class NudgeText(private val lines: JSONObject) {
       l.getJSONObject("needs").let { needs -> needs.keys().asSequence().all { k -> val x = v[k]; x != null && (x !is Number || x.toDouble() >= needs.getDouble(k)) } }
     }
     // Tough love mixes in with the plain lines; a friend speaks in their own words whenever one fits.
-    val own = if (voice == "friend") ok.filter { it.optString("tone") == voice } else emptyList()
-    val fits = own.ifEmpty { ok }
+    // Their catch-all line has no facts, so it comes last: a line that uses your data beats it.
+    val spec = ok.filter { it.getJSONObject("needs").length() > 0 }
+    val own = spec.filter { it.optString("tone") == "friend" }
+    val fits = if (voice != "friend") ok else own.ifEmpty { spec.ifEmpty { ok.filter { it.optString("tone") == "friend" } } }
     // Lines that have worked for you rank higher; each starts as an even bet. Same as nudgetext.ts.
     val ranked = if (f.stats == null) fits else fits.mapIndexed { i, l ->
       val (shown, worked) = f.stats[l.getString("id")] ?: Pair(0, 0)
@@ -57,6 +59,7 @@ class NudgeText(private val lines: JSONObject) {
     }.sortedByDescending { it.second }.map { it.first }
     val line = ranked[(f.nudgesToday ?: 0) % minOf(3, ranked.size)]
     fun fill(s: String) = Regex("\\{(\\w+)\\}").replace(s) { (v[it.groupValues[1]] ?: "").toString() }
+      .replace(Regex("\\b1 minutes\\b"), "1 minute")
       .replace(Regex("(^|[.?!] )([a-z])")) { it.groupValues[1] + it.groupValues[2].uppercase() }
     return Text(line.getString("id"), fill(line.getString("title")), fill(line.getString("text")))
   }

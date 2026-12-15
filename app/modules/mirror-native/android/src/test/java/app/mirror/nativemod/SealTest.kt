@@ -34,7 +34,7 @@ class LiveTest {
   private val now = 1795873800000L
   private fun note(device: String, kind: String, label: String, agoMin: Int) = JSONObject().put("live", 1).put("device", device).put("kind", kind).put("label", label).put("at", now - agoMin * 60_000L)
 
-  @Test fun lectureOnTheLaptopThenThePhone() = assertEquals("You were studying on your laptop 2 min ago (Learning on YouTube (Education)).",
+  @Test fun lectureOnTheLaptopThenThePhone() = assertEquals("You were studying on your laptop 2 min ago (Learning on YouTube).",
     Live.cross(listOf(note("browser", "study", "Learning on YouTube (Education)", 2), note("phone", "waste", "Instagram", 0)), now))
 
   @Test fun oldNotesSayNothingAndTwoScreensIsNamed() {

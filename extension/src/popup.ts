@@ -26,8 +26,9 @@ onState(async () => {
   goal = t.score;
   if (!raf) raf = requestAnimationFrame(tick);
   const breaks = ((await chrome.storage.local.get("breaks")).breaks as Break[] | undefined) ?? [], until = breakUntil(breaks, Date.now()), spare = breakLeft(breaks, Date.now());
-  $("rest-q").textContent = until ? `On a break until ${new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. No nudges, and nothing counts as wasted.` : spare ? `Take a break (${spare} min left today):` : "You've used today's 2 hours of breaks.";
+  $("rest-q").textContent = until ? `On a break until ${new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. No nudges, and nothing counts as wasted. It ends early if you stay off time-wasters for 2 minutes.` : spare ? `Take a break (${spare} min left today):` : "You've used today's 2 hours of breaks.";
   $("rest-row").hidden = !!until || !spare;
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#rest-row button")) b.hidden = Number(b.dataset.min) > spare;
   $("rest-end").hidden = !until;
   // Studying off-screen: the session your devices share, as the background last saw it.
   const off = (await chrome.storage.local.get("off")).off as { s: OffSession | null; gaps: Gap[] } | undefined, others = ((await chrome.storage.session.get("others")).others as Live[] | undefined) ?? [];
@@ -111,7 +112,7 @@ async function teach(): Promise<void> {
 void teach();
 
 // Reading unknown pages' descriptions needs Chrome's permission for all sites, asked for only when you switch it on.
-const ANY_SITE = { origins: ["https://*/*", "http://*/*"] };
+const ANY_SITE = { origins: ["https://*/*"] };
 const describe_ = $<HTMLInputElement>("describe");
 void chrome.permissions.contains(ANY_SITE).then((on) => { describe_.checked = on; });
 describe_.onchange = () => void (describe_.checked ? chrome.permissions.request(ANY_SITE) : chrome.permissions.remove(ANY_SITE).then(() => false)).then((on) => { describe_.checked = on; });

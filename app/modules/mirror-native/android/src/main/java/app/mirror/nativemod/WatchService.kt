@@ -225,10 +225,10 @@ class WatchService : Service() {
 
     fun nudge(c: Context, test: Boolean, title: String = "Taking a break?", text: String = "You've been scrolling for a while.", back: String? = null, backName: String? = null, line: String? = null) {
       if (!test && Games.quiet(c)) { held(c, "scroll", "playing a game"); return }
-      if (!test && !budget(c)) { held(c, "scroll", "three nudges in the last hour"); return }
       // Reading the other devices' notes also tells the phone of a break started on one of them.
       if (!test && nudgedElsewhere(c)) { held(c, "scroll", "another device nudged you just now"); return }
       if (!test && Breaks.on(c)) { held(c, "scroll", "on a break"); return }
+      if (!test && !budget(c)) { held(c, "scroll", "three nudges in the last hour"); return }
       if (!test) prefs(c).edit().putLong("liveNudgedAt", System.currentTimeMillis()).apply()
       val here = if (test) null else front(c)
       if (!test) logNudge(c, back = false)
@@ -296,20 +296,21 @@ class WatchService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     channels(this)
-    val n = Notification.Builder(this, "watch").setSmallIcon(R.drawable.mirror_eye)
-      .setContentTitle("Mirror is watching the scroll")
-      .setContentText(if (cameraEvery(this) > 0 && ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Camera checks every ${cameraEvery(this)} min while the screen is on. Nothing is recorded." else "Nudge checks stay on this phone.")
-      .setContentIntent(open(this)).setOngoing(true).build()
+    // The text says what is true: camera checks only run when Android let the camera type start.
+    fun note(text: String) = Notification.Builder(this, "watch").setSmallIcon(R.drawable.mirror_eye)
+      .setContentTitle("Mirror is watching the scroll").setContentText(text).setContentIntent(open(this)).setOngoing(true).build()
     // The camera type is only allowed when started while Mirror is on screen (Android's rule); otherwise it waits
     // until the next time you open Mirror, and camera checks pause until then.
     val withCamera = cameraEvery(this) > 0 && ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val on = note(if (withCamera) "Camera checks every ${cameraEvery(this)} min while the screen is on. Nothing is recorded." else "Nudge checks stay on this phone.")
+    val waiting = note("Camera checks wait until you open Mirror. Nothing is recorded.")
     cameraReady = false
     if (Build.VERSION.SDK_INT >= 34) {
-      if (withCamera) try { startForeground(WATCH, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA); cameraReady = true }
-      catch (e: Exception) { Log.i("Mirror", "Camera checks wait until Mirror is opened"); startForeground(WATCH, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) }
-      else startForeground(WATCH, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-    } else if (Build.VERSION.SDK_INT >= 30 && withCamera) { startForeground(WATCH, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA); cameraReady = true }
-    else { startForeground(WATCH, n); cameraReady = withCamera }
+      if (withCamera) try { startForeground(WATCH, on, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA); cameraReady = true }
+      catch (e: Exception) { Log.i("Mirror", "Camera checks wait until Mirror is opened"); startForeground(WATCH, waiting, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) }
+      else startForeground(WATCH, on, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+    } else if (Build.VERSION.SDK_INT >= 30 && withCamera) { startForeground(WATCH, on, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA); cameraReady = true }
+    else { startForeground(WATCH, on); cameraReady = withCamera }
     prefs(this).edit().putBoolean("cameraPaused", withCamera && !cameraReady).apply()
     if (!prefs(this).getBoolean("on", false)) { stopSelf(); return START_NOT_STICKY }
     if (intent?.action == INTENT) {
@@ -380,13 +381,13 @@ class WatchService : Service() {
     val here = recent.lastOrNull()?.pkg
     // Minutes are judged whole, so a scroll that just ended still counts: nudge only if a time-waster is in front now.
     val a = apps()
-    if (here == null || studying(here, now) || (a != null && a.kind(here, null).kind != "waste")) return
+    if (here == null || studying(here, now) || (a != null && kindNow(a, here, now).kind != "waste")) return
     p.edit().putLong("lastNudge", now).apply()
     val study = recentStudy(now, here)
     // When this stretch on the app began, joining brief interruptions.
     var since = recent.lastOrNull()?.start
     if (since != null) for (sp in recent.dropLast(1).reversed()) { if (sp.pkg == here && since!! - sp.end < 3_000) since = sp.start else break }
-    val m = if (a != null) message(this, a.kind(here, null).label.ifEmpty { "this app" }, since, a, null) else null
+    val m = if (a != null) message(this, kindNow(a, here, now).label.ifEmpty { "this app" }, since, a, null) else null
     nudge(this, false, m?.title ?: "Taking a break?", m?.text ?: "You've been scrolling for a while.${study?.let { " ${it.said}" } ?: ""}", study?.pkg, study?.name, m?.id)
   }
 
@@ -407,7 +408,7 @@ class WatchService : Service() {
     val a = apps() ?: return
     // Only over a time-waster: on the home screen or in a study app it reads like a nudge for nothing. Tried again in 5 minutes.
     val front = Usage.spans(this, now - 15 * 60_000, now).lastOrNull()
-    if (front == null || front.end < now - 2_000 || a.kind(front.pkg, null).kind != "waste") return
+    if (front == null || front.end < now - 2_000 || kindNow(a, front.pkg, now).kind != "waste") return
     val start = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).parse(today)!!.time + 4 * 3_600_000L
     val mine = Usage.sorted(this, start, now).filter { a.kind(it.pkg, null).kind == "waste" }.sumOf { it.end - it.start } / 60_000
     val notes = if (Cloud.linked(this)) try { Cloud.read(this) } catch (e: Exception) { emptyList() } else emptyList()
@@ -435,6 +436,18 @@ class WatchService : Service() {
     return Study(pkg, p.getString("studyName", "studying")!!, "You were ${p.getString("studyWhat", "studying")} $ago.")
   }
 
+  /** What the app in front is right now: the visit's tag (YouTube, "Depends" apps) and the playing title, like the minutes counted. */
+  private fun kindNow(a: Apps, pkg: String, now: Long = System.currentTimeMillis()): Act {
+    // One read of the sorted usage log per 5-second tick, shared by every check (it is not cheap).
+    if (now - sortedAt > 4_000) { sortedSpans = Usage.sorted(this, now - 30 * 60_000, now); sortedAt = now }
+    val tagged = sortedSpans.lastOrNull { it.pkg.substringBefore('#') == pkg }?.pkg?.takeUnless { it.endsWith("#break") } ?: pkg
+    val title = if (pkg == a.videoApp) MediaWatch.title(this, pkg) else null
+    // A lecture title on screen beats the "#waste" tail Sort adds after the last noted lecture.
+    return a.kind(if (title != null && tagged.endsWith("#waste")) pkg else tagged, title)
+  }
+  private var sortedAt = 0L
+  private var sortedSpans: List<Span> = emptyList()
+
   private fun apps(): Apps? = prefs(this).getString("config", null)?.let { val j = JSONObject(it); if (j.has("phone")) Apps(j.getJSONObject("phone"), j.getJSONObject("apps"), j.optJSONObject("rules") ?: JSONObject()) else null }
 
   /**
@@ -450,7 +463,7 @@ class WatchService : Service() {
     val spans = Usage.spans(this, now - 15 * 60_000, now)
     val cur = spans.lastOrNull() ?: return
     // The card stays over whatever comes next, so a nudge you swiped away from sat on the home screen.
-    if (Card.showing == "scroll" && cur.pkg != packageName && a.kind(cur.pkg, null).kind != "waste") Card.leftApp(this)
+    if (Card.showing == "scroll" && cur.pkg != packageName && kindNow(a, cur.pkg, now).kind != "waste") Card.leftApp(this)
     if (cur.end < now - 2_000 || cur.pkg == packageName) return
     // Games: ask how long first, stay quiet while you play, then time's up. No other nudges for games.
     // Reopened during the lock: close it again, without stacking cards.
@@ -510,7 +523,9 @@ class WatchService : Service() {
 
   private fun appName(pkg: String) = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { "This app" }
   /** The "closed" card over a locked app, and the app goes away even if the card can't show. */
-  private fun lockCard(pkg: String, t: Pair<String, String>) {
+  private fun lockCard(pkg: String, t0: Pair<String, String>) {
+    // Without the overlay permission Android won't let the phone jump home from the background, so don't say it's closed.
+    val t = if (Card.allowed(this)) t0 else Pair(t0.first, t0.second.replace(" is closed until ", " is locked until ").replace(Regex("\\. Time-wasters count again from now\\.$"), ". Please close it."))
     if (!Card.show(this, t.first, t.second, null, null, false, choices = listOf(Card.Choice("OK", true, true) { Card.goHome(this) }), look = "timeup") {})
       channels(this).notify(NUDGE + 3, Notification.Builder(this, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle(t.first).setContentText(t.second).setContentIntent(open(this)).setAutoCancel(true).build())
     Card.sendHome(this)
@@ -520,7 +535,7 @@ class WatchService : Service() {
     // The lock: the time-waster in front when a break runs out is closed for 25 minutes (never games).
     val screenOn = getSystemService(PowerManager::class.java).isInteractive
     val pkg = if (screenOn && Breaks.lockOn(this)) front(this) else null
-    if (pkg != null && pkg != packageName && !Games.isGame(this, pkg) && apps()?.kind(pkg, null)?.kind == "waste") {
+    if (pkg != null && pkg != packageName && !Games.isGame(this, pkg) && apps()?.let { kindNow(it, pkg).kind } == "waste") {
       Breaks.lock(this, pkg)
       lockCard(pkg, Breaks.lockText(appName(pkg), System.currentTimeMillis() + Breaks.LOCK_MS))
       return
@@ -543,7 +558,7 @@ class WatchService : Service() {
     if (h !in 20..21 || p.getString("eveningAsked", "") == dayKey(now) || !p.getBoolean("eveningAsk", true) || !Usage.allowed(this)) return
     val a = apps() ?: return
     val from = cal.apply { set(java.util.Calendar.HOUR_OF_DAY, 8); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }.timeInMillis
-    val spans = Usage.spans(this, from - 6 * 3_600_000L, now)
+    val spans = Usage.sorted(this, from - 6 * 3_600_000L, now)
     val study = spans.filter { it.end > from && a.kind(it.pkg, null).kind == "study" }.sumOf { it.end - maxOf(it.start, from) } / 60_000 + OffStudy.today(this)
     if (study >= 60 || OffStudy.now(this)?.running == true) return
     var at = from
@@ -571,7 +586,7 @@ class WatchService : Service() {
       val a = apps() ?: return
       if (!getSystemService(PowerManager::class.java).isInteractive || Breaks.on(this)) return
       val front = Usage.spans(this, now - 15 * 60_000, now).lastOrNull()
-      if (front == null || front.end < now - 2_000 || a.kind(front.pkg, null).kind != "waste") return
+      if (front == null || front.end < now - 2_000 || kindNow(a, front.pkg, now).kind != "waste") return
       if (Card.show(this, title, text, null, null, false, choices = listOf(Card.Choice("Get my report", true, true) { WeeklyAsk.open(this) }, Card.Choice("Later", false, false) {}), look = "report") {})
         p.edit().putLong("reportShownAt", now).apply()
       return
@@ -593,7 +608,7 @@ class WatchService : Service() {
     val on = getSystemService(PowerManager::class.java).isInteractive
     val spans = if (on) Usage.spans(this, now - 15 * 60_000, now) else emptyList()
     val cur = spans.lastOrNull()?.takeIf { it.end >= now - 2_000 && it.pkg != packageName }
-    val raw = if (!on) Act("away", "") else cur?.let { a.kind(if (studying(it.pkg, now)) "${it.pkg}#visit" else if (Games.isGame(this, it.pkg)) "${it.pkg}#game" else it.pkg, if (it.pkg == a.videoApp) MediaWatch.title(this, it.pkg) else null) } ?: Act("other", "")
+    val raw = if (!on) Act("away", "") else cur?.let { if (studying(it.pkg, now)) a.kind("${it.pkg}#visit", null) else if (Games.isGame(this, it.pkg)) a.kind("${it.pkg}#game", null) else kindNow(a, it.pkg, now) } ?: Act("other", "")
     wasteNow = if (on) raw.kind == "waste" else null
     val act = if (on && cur != null && raw.kind != "study" && Breaks.on(this)) Act("other", "On a break") else raw
     // Off-screen study: what's in front pauses it (works signed out too, on this phone alone).

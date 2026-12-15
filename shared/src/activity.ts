@@ -43,7 +43,8 @@ const LONG_SEC = 10 * 60;
 export function judgeVideo(title: string, v: Video = {}): Activity {
   const cat = v.category ?? null, len = v.lengthSec ?? null;
   if (len !== null && len > 0 && len <= 60) return { category: "shortVideo", kind: "waste", label: "YouTube: a short video" };
-  const verdict = judgeTitle(title, cat === "Education" || cat === "Science & Technology" || (len !== null && len >= LONG_SEC));
+  // A long video only counts as evidence in a category that isn't entertainment ("lore explained" in Gaming is not study).
+  const verdict = judgeTitle(title, cat === "Education" || cat === "Science & Technology" || (len !== null && len >= LONG_SEC && !(cat && FUN.has(cat))));
   const learn = (why: string) => ({ category: "neutral" as const, kind: "study" as const, label: `Learning on YouTube${why}` });
   if (verdict === "study") return learn(cat ? ` (${cat})` : "");
   // Music is usually on while doing something else, so it is neither study nor waste.
@@ -203,7 +204,8 @@ export function episode(title: string): { show: string; n: number } | null {
 /** "That was episode 3": the next episode of the same show started. Null otherwise. */
 export function nextEpisode(before: string | null | undefined, now: string): { title: string; text: string } | null {
   const a = before ? episode(before) : null, b = episode(now);
-  if (!a || !b || a.show !== b.show || b.n === a.n) return null;
+  // Going back an episode, or two titles that are only "Episode N", is not a binge.
+  if (!a || !b || !a.show || a.show !== b.show || b.n <= a.n) return null;
   return { title: "Another episode?", text: `That was episode ${a.n % 1000}. Watch another, or stop here?` };
 }
 /** One tab's or window's episode: its title, when it came on, and when you were last there watching it. */

@@ -157,6 +157,12 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
 - 2026-12-15, user's request ("a hack to put the nudge away"): "Not now" removed from scrolling nudges on all devices (and Esc on the
   Windows card); past a nudge = close it, a break, or "This is study". Games' "Not now" and posture "Not for an hour" stay.
   Phone widget shows all-device totals (other devices' live notes + off-screen study), drawn in Mirror's tomato card look.
+- 2026-12-15, user's request ("fix all the bugs"): end-to-end test wave (reports in docs/test-reports/2026-12-15/) and fixes on all devices.
+  Changes a user would notice: friend voice now uses a friend line only when one about your own numbers fits, else the plain data line
+  (the catch-all "Ek second ruk" used to hide every fact); in a browser a study word beats a site name ("Java Threads Tutorial") unless
+  the page is a post on a time-waster ("... | Instagram", "r/..."); a lecture with sound counts as study only in a browser; Chrome's
+  "Delete everything" clears all local data; Windows has "Delete everything on this computer"; phone YouTube judged by title everywhere
+  (cards, limit, lock); praise counts only time actually on the time-waster; phone notification says when camera checks are paused.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

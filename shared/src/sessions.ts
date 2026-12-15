@@ -38,7 +38,7 @@ export const intentMinutes = (streaming: boolean): number => (streaming ? STREAM
 export const askText = (app: string) => ({ title: `Playing ${app}?`, text: "How long do you want to play? Mirror won't disturb you until then, and lets you know when the time is up." });
 export function timeUpText(s: PlaySession, now: number): { title: string; text: string } {
   const mins = Math.round((s.until - s.start) / 60000);
-  const back = new Date(s.until + COOL_MS).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const bd = new Date(s.until + COOL_MS), back = `${String(bd.getHours()).padStart(2, "0")}:${String(bd.getMinutes()).padStart(2, "0")}`;
   return now - s.until < 60000
     ? { title: "Time's up", text: `Your ${mins} minutes of ${s.app} are over.${s.extended ? ` All games are locked until ${back}.` : " Close it now, or take 5 more minutes to finish up."}` }
     : { title: "Time's up", text: `You've had your ${mins} minutes of ${s.app}. All games are locked until ${back}.` };

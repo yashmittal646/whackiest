@@ -65,13 +65,16 @@ while ($true) {
   $exe = ''
   if ($h -ne 0) {
     $procId = [MirrorWin]::Pid($h)
-    if (-not $names.ContainsKey($procId)) {
-      try { $p = Get-Process -Id $procId; $names[$procId] = $p.ProcessName + '.exe'; $games[$procId] = [bool]($p.Path -match '\\(steamapps\\common|XboxGames|Epic Games|EA Games|Riot Games|GOG Galaxy\\Games|Ubisoft Game Launcher\\games)\\') } catch { $names[$procId] = ''; $games[$procId] = $false }
+    # Keyed by window and process: Windows reuses process ids, so a new program must not inherit an old one's name.
+    $key = "$h/$procId"
+    if (-not $names.ContainsKey($key)) {
+      if ($names.Count -gt 300) { $names.Clear(); $games.Clear() }
+      try { $p = Get-Process -Id $procId; $names[$key] = $p.ProcessName + '.exe'; $games[$key] = [bool]($p.Path -match '\\(steamapps\\common|XboxGames|Epic Games|EA Games|Riot Games|GOG Galaxy\\Games|Ubisoft Game Launcher\\games)\\') } catch { $names[$key] = ''; $games[$key] = $false }
     }
-    $exe = $names[$procId]
+    $exe = $names[$key]
   }
   # Only whether the program sits in a game library folder is reported, never its path.
-  $out = @{ window = $h; exe = $exe; game = $(if ($h -ne 0) { $games[$procId] } else { $false }); title = $(if ($h -ne 0) { [MirrorWin]::Title($h) } else { '' }); idle = [MirrorWin]::IdleSeconds(); sound = [MirrorWin]::Sound() }
+  $out = @{ window = $h; exe = $exe; game = $(if ($h -ne 0) { $games[$key] } else { $false }); title = $(if ($h -ne 0) { [MirrorWin]::Title($h) } else { '' }); idle = [MirrorWin]::IdleSeconds(); sound = [MirrorWin]::Sound() }
   [Console]::Out.WriteLine(($out | ConvertTo-Json -Compress))
   [Console]::Out.Flush()
   Start-Sleep -Milliseconds 1000

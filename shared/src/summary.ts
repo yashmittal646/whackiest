@@ -205,7 +205,7 @@ export function sleepCostText(c: SleepCost): string[] {
   if (c.late.nights >= 3 && c.calm.nights >= 3) {
     const d = c.calm.sleep - c.late.sleep;
     out.push(d >= 10
-      ? `On the ${c.late.nights} nights with ${LATE_WASTE_MIN}+ minutes on time-wasters after 23:00, you slept ${hm(d)} less on average (${hm(c.late.sleep)}) than on the other ${c.calm.nights} nights (${hm(c.calm.sleep)}). That's an association, not proof.`
+      ? `On the ${c.late.nights} nights with ${LATE_WASTE_MIN}+ minutes on time-wasters after 23:00, you slept ${hm(d)} less on average (${hm(c.late.sleep)}) than on the other ${c.calm.nights} nights (${hm(c.calm.sleep)}). That's an association, not proof: sleep is measured as time away from your phone, so late phone use shortens it by itself.`
       : `Late time-wasting hasn't gone with shorter sleep so far: ${hm(c.late.sleep)} on the ${c.late.nights} late nights, ${hm(c.calm.sleep)} on the other ${c.calm.nights}.`);
   }
   if (c.worst !== null) {

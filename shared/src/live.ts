@@ -51,7 +51,9 @@ export function validLive(x: unknown): Live | null {
 
 /** Another device nudged you in the last 2 minutes: this one holds back. */
 export const NUDGE_SHARE_MS = 2 * 60000;
-export const nudgedElsewhere = (me: Place, all: Live[], now: number): boolean => all.some((l) => l.device !== me && l.nudgedAt !== undefined && now - l.nudgedAt < NUDGE_SHARE_MS);
+/** A note dated further ahead than this (a fast clock) is ignored, or it would silence the other devices. */
+const NUDGE_SHARE_MS_SKEW = 30000;
+export const nudgedElsewhere = (me: Place, all: Live[], now: number): boolean => all.some((l) => l.device !== me && l.nudgedAt !== undefined && l.nudgedAt - now < NUDGE_SHARE_MS_SKEW && now - l.nudgedAt < NUDGE_SHARE_MS);
 /**
  * Your time-wasting today on every device (this one's own count, others from their live notes) has just reached
  * your limit, and no device has said so today. Returns the words, or null.
@@ -68,10 +70,10 @@ export const SEEN_MS = 4 * 60000;
 /** The latest time a camera on this laptop saw you: yours, or the other laptop app's (the phone's camera doesn't count). */
 export const deskSeen = (me: Place, all: Live[], mine: number): number => Math.max(mine, ...all.filter((l) => l.device !== me && l.device !== "phone").map((l) => l.seenAt ?? 0));
 export function limitReached(me: Place, all: Live[], mine: number, limit: number, day: string, toldDay: string | undefined): { title: string; text: string; total: number } | null {
-  if (toldDay === day || all.some((l) => l.device !== me && l.limitDay === day)) return null;
+  if (limit < 1 || toldDay === day || all.some((l) => l.device !== me && l.limitDay === day)) return null;
   const total = allToday(me, all, mine, day, "wasteToday");
   if (total < limit) return null;
-  const h = (m: number) => (m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`);
+  const h = (m: number) => (m < 60 ? `${m} minute${m === 1 ? "" : "s"}` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`);
   return { title: "Daily limit reached", text: `${h(total)} on time-wasters today across your devices: that's your daily limit of ${h(limit)}. Anything more is over it.`, total };
 }
 const ago = (now: number, at: number) => { const m = Math.max(0, Math.round((now - at) / 60000)); return m < 1 ? "just now" : `${m} min ago`; };
@@ -84,7 +86,7 @@ const others = (me: Place, all: Live[], now: number) => all.filter((l) => l.devi
 export function crossContext(me: Place, all: Live[], now: number): string | null {
   const o = others(me, all, now);
   const study = o.filter((l) => l.kind === "study").sort((a, b) => b.at - a.at)[0];
-  if (study) return `You were studying on your ${NAME[study.device]} ${ago(now, study.at)} (${study.label.replace(/^Studying: /, "")}).`;
+  if (study) return `You were studying on your ${NAME[study.device]} ${ago(now, study.at)} (${study.label.replace(/^Studying: /, "").replace(/ \(.*\)$/, "")}).`;
   const waste = o.find((l) => l.kind === "waste" && now - l.at < 3 * 60000);
   if (waste) return `Your ${NAME[waste.device]} is on ${waste.label} too: two screens at once.`;
   return null;

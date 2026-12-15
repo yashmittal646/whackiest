@@ -97,7 +97,7 @@
       <div data-reveal><p class="eyebrow">Privacy</p><h2>No peeking. Not even us.</h2><p class="lede">Your daily totals are locked on your device with a key only your six recovery words open. The server stores sealed records it cannot read.</p></div>
       <div class="bezel" data-reveal data-vars="--d:100ms"><div class="core sees">
         <div><h3>What the server sees</h3><ul><li>Your email address</li><li>Your IP address and when you sync</li><li>How many sealed records you have</li></ul></div>
-        <div><h3>What it never gets in readable form</h3><ul class="good"><li>Dates, minutes and sleep</li><li>Which devices you use</li><li>Sites, apps and video titles (these never leave your device at all)</li><li>Camera pictures (never kept anywhere)</li></ul></div>
+        <div><h3>What it never gets in readable form</h3><ul class="good"><li>Dates, minutes and sleep</li><li>Which devices you use</li><li>Video titles and the pages you visit (these never leave your device). App and site names appear only in the encrypted live note</li><li>Camera pictures (never kept anywhere)</li></ul></div>
       </div></div>
     </div>
   </section>
@@ -134,7 +134,7 @@
       <label>Password<input id="password" type="password" minlength="8" autocomplete="current-password" required></label>
       <div class="row"><button class="pill primary">Sign in</button><button id="create" class="pill quiet">Create account</button></div></form>
     <p id="off" hidden>Accounts are not set up in this build.</p></div>
-  <div id="unlock" hidden><p class="eyebrow">One more step</p><h2>Say the words</h2><form id="unlock-form"><label>Recovery words<input id="words-in" autocomplete="off" required></label><button class="pill primary">Unlock</button></form></div>
+  <div id="unlock" hidden><p class="eyebrow">One more step</p><h2>Say the words</h2><form id="unlock-form"><label>Recovery words<input id="words-in" autocomplete="off" required></label><button class="pill primary">Unlock</button></form><p class="small">Lost your words? Nobody can reset them. <button id="lost" type="button" class="plain">Delete this account and start again</button></p></div>
   <div id="words" hidden><p class="eyebrow">Write these down</p><h2>Keep these</h2><p>Your recovery words. You need them on your other devices, and nobody can reset them.</p><p id="phrase"></p><button id="saved" class="pill primary">I've written them down</button></div>
   <p id="door-error" role="alert"></p></div></dialog>
 
@@ -153,7 +153,7 @@
   <section class="r-band"><div class="bezel"><div class="core"><h2>At the desk</h2><p>From the camera checks: averages per day. Estimates, not medical advice.</p><div id="desk" class="tiles"></div>
     <details><summary>Days as a table</summary><div id="desk-days"></div></details></div></div></section>
   <section class="r-band" id="privacy"><div class="bezel"><div class="core"><h2>Privacy and data</h2>
-    <p><b>The server sees</b> your email, IP address, when you sync, and how many records you have. <b>It does not receive in readable form</b> dates, minutes, sleep or device types. Sites and app names are never uploaded.</p>
+    <p><b>The server sees</b> your email, IP address, when you sync, and how many records you have. <b>It does not receive in readable form</b> dates, minutes, sleep or device types. Your daily records hold no site or app names. Only the live &ldquo;Right now&rdquo; note, encrypted and replaced every few minutes, says what you are on (for example &ldquo;Instagram&rdquo;), and only your own signed-in devices can read it.</p>
     <div id="raw-box"><p>One of your records, as the server sees it:</p><pre id="raw"></pre></div>
     <div id="devices-box" hidden><h3>Your devices</h3><p class="fine">Every install that syncs to this account. Removing one deletes everything it uploaded, and it signs itself out the next time it syncs.</p>
       <ul id="devices"></ul>

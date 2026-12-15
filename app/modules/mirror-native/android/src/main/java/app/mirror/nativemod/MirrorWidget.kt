@@ -14,7 +14,8 @@ import org.json.JSONObject
  * Refreshed by WatchService every few minutes; tapping it opens Mirror.
  */
 class MirrorWidget : AppWidgetProvider() {
-  override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) = draw(c, manager, ids)
+  // Recount, so the numbers are fresh even when the watcher is off.
+  override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) = refresh(c, force = true)
 
   companion object {
     private var lastCount = 0L

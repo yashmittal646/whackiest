@@ -156,8 +156,8 @@
     "nudgesToday": 1
    },
    "expect": {
-    "title": "You left Google Docs for this?",
-    "text": "20 minutes of real work, traded for Instagram. That's a bad deal, and you know it.",
+    "title": "You left Google Docs",
+    "text": "You'd done 20 minutes of work, then opened Instagram. Go back while it's still fresh.",
     "id": "bluntStudy"
    }
   },
@@ -172,8 +172,8 @@
     "nudgesToday": 1
    },
    "expect": {
-    "title": "20 minutes over. Again.",
-    "text": "You set that limit yourself. It was the one promise you made to yourself today, and Instagram is winning.",
+    "title": "20 minutes over",
+    "text": "You set that limit yourself, and Instagram is past it now.",
     "id": "bluntOver"
    }
   },
@@ -187,8 +187,8 @@
     "nudgesToday": 1
    },
    "expect": {
-    "title": "It's 00:40. Really?",
-    "text": "Tomorrow you'll be tired and wondering where the night went. It went to Instagram.",
+    "title": "It's 00:40",
+    "text": "Tomorrow runs on tonight's sleep. Instagram can wait until morning.",
     "id": "bluntLate"
    }
   },
@@ -203,8 +203,8 @@
     "nudgesToday": 1
    },
    "expect": {
-    "title": "96 minutes. Gone.",
-    "text": "You won't remember a single thing from Instagram today. You will remember the work you didn't do.",
+    "title": "96 minutes so far",
+    "text": "That's 96 minutes on time-wasters today, and Instagram is adding to it. Stop here and the rest of the day is yours.",
     "id": "bluntWaste"
    }
   },
@@ -218,8 +218,8 @@
     "nudgesToday": 1
    },
    "expect": {
-    "title": "Still scrolling?",
-    "text": "20 minutes on Instagram. Nobody on there is thinking about you. Close it.",
+    "title": "20 minutes in",
+    "text": "20 minutes on Instagram so far. Close it while the day still has room.",
     "id": "bluntHere"
    }
   },
@@ -232,8 +232,8 @@
     "nudgesToday": 1
    },
    "expect": {
-    "title": "Instagram again?",
-    "text": "This is exactly the habit you installed Mirror to break. Close it.",
+    "title": "Instagram again",
+    "text": "You added Mirror to cut back on this. Close it.",
     "id": "bluntAny"
    }
   },
@@ -328,6 +328,35 @@
     "title": "12 minutes on Instagram",
     "text": "Was it worth 12 minutes? If not, the next ten won't be either.",
     "id": "here"
+   }
+  },
+  {
+   "facts": {
+    "app": "Instagram",
+    "hour": 15,
+    "minute": 20,
+    "voice": "friend",
+    "limit": 60,
+    "usedToday": 52
+   },
+   "expect": {
+    "title": "Sirf 8 minute bache",
+    "text": "60 minute ki limit mein se 52 ho gaye. Instagram baaki sab ek baar mein kha jayega.",
+    "id": "friendClose"
+   }
+  },
+  {
+   "facts": {
+    "app": "Netflix",
+    "hour": 1,
+    "minute": 7,
+    "voice": "friend",
+    "sleepMin": 340
+   },
+   "expect": {
+    "title": "01:07 baj gaye!",
+    "text": "Kal raat 5h 40m soya tha. Netflix ka har minute aaj ki neend se kat raha hai.",
+    "id": "friendSleep"
    }
   }
  ]
