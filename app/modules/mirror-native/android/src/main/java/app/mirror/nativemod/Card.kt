@@ -144,7 +144,6 @@ object Card {
           // On films a break starts at once, no wheel.
           if (breakNow > 0) button("I'm on a break ($breakNow min)", false, leaves = false) { onBreak(breakNow) }
           else if (breakMax > 0) button("I'm on a break", false, stay = true) { wheel() }
-          button("Not now", false, leaves = false) { onNotNow() }
           // Mirror got it wrong: this is study, for this visit.
           if (study != null) button("This is study", false, leaves = false) { study() }
         }

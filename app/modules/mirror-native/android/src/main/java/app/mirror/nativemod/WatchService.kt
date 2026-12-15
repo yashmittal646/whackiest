@@ -202,11 +202,10 @@ class WatchService : Service() {
     /** The longest break a nudge's wheel offers (shared/src/breaks.ts breakOffer). */
     private fun offer(c: Context) = minOf(30, Breaks.left(c))
     /** The notification has no room for a wheel: 15 minutes, or what's left. */
-    private fun pauseLabel(min: Int) = if (min > 0) "I'm on a break ($min min)" else "Not now"
     /** What the notification's break button starts: an hour on films, otherwise 15 minutes (or what's left). */
     private fun pauseMin(c: Context) = if (streaming(c)) Breaks.now(c) else minOf(15, offer(c))
     /** That button on the notification: a break, or just no nudges for a while once today's breaks are used up. */
-    private fun pause(c: Context) { val min = pauseMin(c); if (min > 0) Breaks.start(c, min) else setIntent(c, streaming(c)) }
+    private fun pause(c: Context) { val min = pauseMin(c); if (min > 0) Breaks.start(c, min) }
 
     /** The card over the current app when allowed, otherwise a pop-up notification. */
     /** Another device (laptop, computer) nudged you in the last 2 minutes: one nudge is enough. */
@@ -241,7 +240,8 @@ class WatchService : Service() {
         .setContentIntent(open(c)).setAutoCancel(true)
       if (!test) {
         val on = PendingIntent.getService(c, 1, Intent(c, WatchService::class.java).setAction(INTENT), PendingIntent.FLAG_IMMUTABLE)
-        b.addAction(Notification.Action.Builder(null, pauseLabel(pauseMin(c)), on).build())
+        // No "Not now": once today's breaks are used up, the way past a nudge is closing the app (or "This is study").
+        pauseMin(c).let { if (it > 0) b.addAction(Notification.Action.Builder(null, "I'm on a break ($it min)", on).build()) }
         if (here != null) {
           val st = PendingIntent.getService(c, 2, Intent(c, WatchService::class.java).setAction(STUDY).putExtra("pkg", here), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
           b.addAction(Notification.Action.Builder(null, "This is study", st).build())

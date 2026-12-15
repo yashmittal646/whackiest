@@ -76,7 +76,6 @@ export function showCard(card: Card): void {
     // A break: how long is picked on a wheel, 1 to 30 minutes (longer ones from the Mirror popup).
     if (card.breakNow) add(`I'm on a break (${card.breakNow} min)`, "").onclick = () => done(`break:${card.breakNow}`, true);
     else if (card.rest) add("I'm on a break", "").onclick = () => wheel(card.rest!);
-    add("Not now", "purpose", false, true);
     // Mirror got it wrong: this is study, for this visit.
     add("This is study", "study", false, true);
     return first;

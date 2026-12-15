@@ -155,6 +155,7 @@ object Cloud {
     }
     Breaks.learn(c, notes)
     OffStudy.learn(c, notes)
+    MirrorWidget.learn(c, notes)
     return notes
   }
 }

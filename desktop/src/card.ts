@@ -29,7 +29,6 @@ mirror.on("card", (c: { title: string; text: string; back: string | null; look?:
     // Streaming: an hour at once, no wheel.
     if (c.breakNow) add(`I'm on a break (${c.breakNow} min)`, `break:${c.breakNow}`);
     else if (c.rest) add("I'm on a break", "").onclick = () => wheel(c.rest!);
-    add("Not now", "purpose");
     // Mirror got it wrong: this is study, for this visit.
     add("This is study", "study");
     return first;
@@ -55,4 +54,3 @@ mirror.on("card", (c: { title: string; text: string; back: string | null; look?:
   };
   choices().focus();
 });
-addEventListener("keydown", (e) => { if (e.key === "Escape") void mirror.send({ cmd: "card", action: "purpose" }); });

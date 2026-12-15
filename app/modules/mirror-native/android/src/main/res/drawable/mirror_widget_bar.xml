@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Study (cobalt) against time-wasters (white), with an ink edge: the same bar as the app's home. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:id="@android:id/background"><shape><solid android:color="#FFFFFF" /><stroke android:width="2dp" android:color="#17101F" /><corners android:radius="5dp" /></shape></item>
+  <item android:id="@android:id/progress"><clip><shape><solid android:color="#2536E8" /><stroke android:width="2dp" android:color="#17101F" /><corners android:radius="5dp" /></shape></clip></item>
+</layer-list>

@@ -384,7 +384,7 @@ async function notify(kind: Nudge, demo: boolean, say = SAY[kind], title = TITLE
   await chrome.notifications.clear("mirror-nudge");
   // A posture or eye nudge as a notification: its button mutes that kind for an hour, not scrolling nudges.
   // The notification's buttons do what the card's would (it has room for two).
-  const actions = buttons ? buttons.filter((b) => b.action !== "done").slice(0, 2) : CARE.has(kind) ? [{ label: "Not for an hour", action: `mute:${kind}` }] : [rest ? { label: `I'm on a break (${now60 || Math.min(15, rest)} min)`, action: `break:${now60 || Math.min(15, rest)}` } : { label: "Not now", action: "purpose" }, { label: "This is study", action: "study" }];
+  const actions = buttons ? buttons.filter((b) => b.action !== "done").slice(0, 2) : CARE.has(kind) ? [{ label: "Not for an hour", action: `mute:${kind}` }] : [rest ? { label: `I'm on a break (${now60 || Math.min(15, rest)} min)`, action: `break:${now60 || Math.min(15, rest)}` } : null, { label: "This is study", action: "study" }].filter((b) => b !== null);
   await chrome.storage.session.set({ noteActions: actions.map((b) => b.action) });
   await chrome.notifications.create("mirror-nudge", {
     type: "basic", iconUrl: "icon128.png", priority: 2,
