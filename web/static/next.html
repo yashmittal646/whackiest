@@ -26,7 +26,6 @@
       <p class="lede">Mirror follows doom-scrolling from your laptop to your phone, nudges you when it takes over, and shows how it lines up with your sleep. Everything is encrypted before it leaves your devices.</p>
       <div class="ctas">
         <button id="join" class="pill primary">Start for free<span class="nub" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M6 14 14 6M7 6h7v7"/></svg></span></button>
-        <button id="sample" class="pill quiet">See a sample report</button>
       </div>
       <ul class="works" aria-label="Works on"><li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5h8M9 13.8 5 6.8M15 13.8 11 20.8"/></svg>Chrome</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>Windows</li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>Android</li></ul>
     </div>
@@ -34,7 +33,7 @@
     <!-- Product preview, built from real report pieces (sample numbers) -->
     <div class="hero-visual" data-reveal data-vars="--d:120ms">
       <div class="bezel tilt"><div class="core preview">
-        <div class="pv-top"><span class="dot"></span><span class="pv-title">Tonight</span><span class="pv-chip">sample</span></div>
+        <div class="pv-top"><span class="dot"></span><span class="pv-title">Tonight</span></div>
         <div class="pv-score"><div class="ring" data-vars="--p:.62"><b>62</b><span>doom score</span></div>
           <div class="pv-stats"><p><b>48m</b>doom-scrolling</p><p><b>23:40</b>phone took over</p><p><b>5h 46m</b>sleep, last night</p></div></div>
         <div class="pv-chart" aria-hidden="true"><i data-vars="--l:.35;--p:.2"></i><i data-vars="--l:.5;--p:.15"></i><i data-vars="--l:.2;--p:.45"></i><i data-vars="--l:.3;--p:.6"></i><i data-vars="--l:.1;--p:.7"></i><i data-vars="--l:.4;--p:.35"></i><i data-vars="--l:.55;--p:.4"></i><i data-vars="--l:.25;--p:.85"></i><i data-vars="--l:.15;--p:.9"></i><i data-vars="--l:.05;--p:.55"></i></div>
@@ -140,9 +139,9 @@
 
 <!-- The report (filled in by main.js, same as the original page) -->
 <main id="report" hidden>
-  <div class="report-head"><p id="banner" hidden>Sample data: these records are invented for demonstration</p>
+  <div class="report-head">
     <section id="live" hidden aria-live="polite"><h3>Right now</h3><ul id="live-lines"></ul></section>
-    <div class="filters"><label>Showing <select id="source"><option value="real">My data</option><option value="demo">Sample and demo data</option></select></label>
+    <div class="filters"><label>Showing <select id="source"><option value="real">My data</option></select></label>
       <label>Night <select id="night-pick"></select></label><button id="refresh" class="ghost">Refresh</button></div></div>
   <div id="cards"></div>
   <section class="r-band"><div class="bezel"><div class="core"><h2>Your nights</h2><p>Shut means eight hours of sleep. Wide open means five or less. Choose one to see that night.</p><div id="moons"></div><div id="sleepcost" class="sleepcost"></div></div></div></section>

@@ -24,7 +24,6 @@ Screen-time tools count minutes on one device. That misses the pattern we kept s
 - Other nudges: after a long scroll, when you're slouching (two checks in a row), when you blink much less or much more than usual, when you look drowsy, and after 90 minutes at the desk.
 - **Posture** (optional): you show it your good posture once, then it checks for 6 seconds every 5 minutes. It notices your head dropping, leaning into the screen, your head bending down, hunched shoulders and tilt. There's a live view so you can see what it tracks, and a strictness setting.
 - **Eyes and face** (optional): every 20 minutes, 20 seconds of blink rate, drowsiness (eyes closing, yawning), whether you're facing the screen, and restlessness. Facial expression (smiling, frowning, neutral) is a separate opt-in, and it's reported as an expression, not a feeling.
-- A demo mode with a fast clock and separate, clearly labelled data.
 
 ### On the phone
 

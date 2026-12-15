@@ -10,13 +10,13 @@
 <div id="start" hidden>
   <section class="hero">
     <h1 id="bend" aria-label="Your attention doesn't stop at one screen"><span class="bend-row" aria-hidden="true"><span>YOUR ATTENTION</span></span><span class="bend-row" aria-hidden="true"><span>D<i class="o"></i>ESN'T</span></span><span class="bend-row" aria-hidden="true"><span>ST<i class="o"></i>P AT ONE</span></span><span class="bend-row" aria-hidden="true"><span>SCREEN</span></span></h1>
-    <div class="hero-foot"><p>Mirror follows the scroll from your laptop to your phone, and shows you how it lines up with your sleep.</p><div class="actions"><button id="join" class="btn">Start yours</button><button id="sample" class="btn line">See a sample report</button></div></div>
+    <div class="hero-foot"><p>Mirror follows the scroll from your laptop to your phone, and shows you how it lines up with your sleep.</p><div class="actions"><button id="join" class="btn">Start yours</button></div></div>
   </section>
 
   <section id="tunnel"><div class="pin"><canvas id="tunnel-c" role="img" aria-label="A laptop showing a phone showing a laptop, from 22:10 to 02:04"></canvas></div></section>
 
   <section id="story"><div class="pin"><div class="told"><p id="clock" aria-hidden="true">20:00</p><p class="big"><b id="count">0</b> minutes gone</p>
-    <p class="key"><i class="sq"></i>laptop <i class="ci"></i>phone</p><p class="small">One shape is one minute of doom-scrolling, averaged from invented sample nights.</p></div>
+    <p class="key"><i class="sq"></i>laptop <i class="ci"></i>phone</p><p class="small">Illustration: one shape is one minute of doom-scrolling.</p></div>
     <canvas id="dots" role="img" aria-label="Minutes pile up by hour: mostly laptop until 23:00, mostly phone after midnight"></canvas></div></section>
 
   <section id="score"><div id="big-eye"></div><p id="try-score" aria-live="off">0</p><p id="try-why"></p>
@@ -33,7 +33,7 @@
         <figure class="mine"><figcaption>On your devices</figcaption><dl id="plain"></dl></figure>
         <figure class="theirs" id="server"><figcaption><svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5v11h-13V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>On the server</figcaption><code id="cipher" aria-label="Encrypted record"></code><p id="size" class="small"></p></figure>
       </div>
-      <button id="seal" class="btn">Send it to the server</button><p id="seal-note" class="small" role="status">One day of sample data, readable on your device.</p>
+      <button id="seal" class="btn">Send it to the server</button><p id="seal-note" class="small" role="status">A day of totals, readable on your device.</p>
       <p>Your daily totals are encrypted on your device before they sync. Your daily records hold no site or app names. Only the live &ldquo;Right now&rdquo; note, encrypted and replaced every few minutes, says what you are on (for example &ldquo;Instagram&rdquo;), and only your own signed-in devices can read it.</p>
       <p class="small">The server still sees your email, IP address, when you sync and how many records you have. Accounts made before 29 Nov 2026 have two recovery words: use &ldquo;Change your recovery words&rdquo; for six.</p></div></section>
 
@@ -63,9 +63,8 @@
   <p id="door-error" role="alert"></p></dialog>
 
 <main id="report" hidden>
-  <p id="banner" hidden>Sample data: these records are invented for demonstration</p>
   <section id="live" hidden aria-live="polite"><h3>Right now</h3><ul id="live-lines"></ul></section>
-  <div class="filters"><label>Showing <select id="source"><option value="real">My data</option><option value="demo">Sample and demo data</option></select></label>
+  <div class="filters"><label>Showing <select id="source"><option value="real">My data</option></select></label>
     <label>Night <select id="night-pick"></select></label><button id="refresh" class="plain">Refresh</button></div>
   <div id="cards"></div>
   <section class="band white" id="week"><h2>This week</h2><p id="week-sub">Your last 7 days, all devices together. "–" means not measured.</p>

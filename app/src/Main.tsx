@@ -7,7 +7,7 @@ import Storage from "expo-sqlite/kv-store";
 import { SchibstedGrotesk_500Medium } from "@expo-google-fonts/schibsted-grotesk/500Medium";
 import { SchibstedGrotesk_800ExtraBold } from "@expo-google-fonts/schibsted-grotesk/800ExtraBold";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { BREAK_CHOICES, VOICES, buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, getVault, hourly, lastNight, MIN_NIGHTS, samplePackets, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
+import { BREAK_CHOICES, VOICES, buildReport, dayKey, dayRows, goalStreak, wasted, weeklyText, deleteAccount, download, getVault, hourly, lastNight, MIN_NIGHTS, setUpVault, signIn, signOut, signUp, toB64, unlock, type DevicePacket, type Session, type Sleep, type Vault } from "@mirror/shared";
 import { offNow, offDays, phoneFree, appsToday, type DayBandData, deviceId, freshAccount, saveRule, unsorted, loadDays, loadSitting, setUseWatch, useWatch, type Sitting, askSleep, typeSleep, clearAccount, CONFIG, loadAccount, measure, saveAccount, sync, watch, wipe, type Account } from "./data";
 import { Native } from "./native";
 import { SittingCheck } from "./Sitting";
@@ -29,7 +29,7 @@ function Mirror() {
   const [made, setMade] = useState<{ phrase: string; key: string } | null>(null);
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [words, setWords] = useState("");
   const [access, setAccess] = useState(false), [days, setDays] = useState<DevicePacket[]>([]);
-  const [cloud, setCloud] = useState<DevicePacket[]>([]), [sample, setSample] = useState(false), [last, setLast] = useState("");
+  const [cloud, setCloud] = useState<DevicePacket[]>([]), [last, setLast] = useState("");
   const running = useRef(false), look = useRef(new Animated.ValueXY()).current;
 
   // One job at a time: refresh tokens are single-use.
@@ -126,9 +126,8 @@ function Mirror() {
   const now = Date.now(), today = days.find((d) => d.date === dayKey(now));
   // This phone's own totals show at once, even before they sync.
   const real = [...cloud.filter((p) => !p.demo), ...days.filter((d) => !cloud.some((p) => !p.demo && p.device === "phone" && p.date === d.date))];
-  const demo = cloud.filter((p) => p.demo), taken = new Set(demo.map((p) => p.device + p.date));
-  const packets = sample ? [...samplePackets(now).filter((p) => !taken.has(p.device + p.date)), ...demo] : real;
-  const report = buildReport(packets, sample);
+  const packets = real;
+  const report = buildReport(packets, false);
   // The weekly report: built here, sent through the WhatsApp bot. The Sunday card asks for it by opening the app.
   const getReport = () => attempt(async () => { const r = await makeReport(account, real, sleep, goalMin); if ("error" in r) throw new Error(r.error); await openBot(r.code); });
   const reportNow = useRef(getReport);
@@ -301,23 +300,21 @@ function Mirror() {
 
         {tab === "report" ? (
           <>
-            {sample ? <Text style={{ fontFamily: F.strong, color: C.white, backgroundColor: C.ink, fontSize: 15, paddingHorizontal: 20, paddingVertical: 10, marginTop: 10 }}>Sample data: these records are invented for demonstration</Text> : null}
             {report.insights.length ? (
               <Band bg={C.butter} top={22}>
-                <Wobble on={tab + sample}><Title size={40}>{report.insights[0]!.text.replaceAll("-", "\u2011")}</Title></Wobble>
+                <Wobble on={tab}><Title size={40}>{report.insights[0]!.text.replaceAll("-", "\u2011")}</Title></Wobble>
                 <Copy>An association, not proof of cause.</Copy>
                 {report.insights.slice(1, 3).map((i) => <View key={i.id} style={{ borderTopWidth: 3, borderColor: C.ink, paddingTop: 12 }}><Copy style={{ fontFamily: F.strong }}>{i.text}</Copy><Fine>An association, not proof of cause.</Fine></View>)}
               </Band>
             ) : null}
-            <DetailedReport packets={packets} sleep={sleep} sample={sample} />
-            {!sample && REPORTS_READY ? <Band bg={C.mint} top={18} bottom={18}>
+            <DetailedReport packets={packets} sleep={sleep} sample={false} />
+            {REPORTS_READY ? <Band bg={C.mint} top={18} bottom={18}>
               <Button title="Get my report on WhatsApp" disabled={busy} onPress={() => void getReport()} />
               <Fine>Your phone makes it. Mirror's server holds it until the bot sends it (30 minutes at most); WhatsApp's business service (Meta) sees it.</Fine>
             </Band> : null}
             {/* Patterns need 10 nights with every device; until then, say how far along, quietly. */}
             <Band bg={C.butter} top={18} bottom={22}>
-              {!report.insights.length ? <Fine>{packets.length ? `Patterns between your screens and your sleep appear after ${MIN_NIGHTS} full nights. ${nights} so far.` : "Connect a device, or look at the sample."}</Fine> : null}
-              <Button title={sample ? "Show my data" : "Show sample data"} onPress={() => setSample(!sample)} />
+              {!report.insights.length ? <Fine>{packets.length ? `Patterns between your screens and your sleep appear after ${MIN_NIGHTS} full nights. ${nights} so far.` : "Connect a device to see your report here."}</Fine> : null}
             </Band>
           </>
         ) : null}

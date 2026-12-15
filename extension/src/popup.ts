@@ -50,7 +50,6 @@ onState(async () => {
   $("doing").textContent = [s.doing ? `Now: ${s.doing.label}` : "", fresh ? `Face: ${describe(seen)}` : ""].filter(Boolean).join("\n");
   $("doing").className = s.doing?.kind ?? "";
   $<HTMLInputElement>("alerts").checked = (((await chrome.storage.local.get("alerts")).alerts as { on: boolean } | undefined)?.on ?? true);
-  $("demo").textContent = s.demo ? "Stop demo" : "Start demo";
   $("banner").hidden = !s.demo;
   if (s.demo) $("demo-left").textContent = `· stops by itself in ${Math.max(1, Math.ceil((15 * 60000 - (Date.now() - (s.demoStarted ?? Date.now()))) / 60000))} min`;
   $("time").textContent = new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -81,7 +80,6 @@ $("off-add").onclick = async () => {
   const r = (await send({ cmd: "off-add", yesterday, min })) as { added?: number } | undefined, added = r?.added ?? 0, day = yesterday ? "yesterday" : "today";
   $("off-added").textContent = added === min ? `Added ${added} min to ${day}.` : added ? `Added ${added} min: at most 12 hours a day, and never more than your time off this laptop.` : `Nothing added: ${day} is full.`;
 };
-$("demo").onclick = async () => { await send({ cmd: (await load()).demo ? "demo-off" : "demo-on" }); };
 $("share").onclick = () => void chrome.tabs.create({ url: "account.html" });
 $("posture").onclick = () => void chrome.tabs.create({ url: "posture.html" });
 $("privacy").onclick = () => void chrome.tabs.create({ url: "privacy.html" });

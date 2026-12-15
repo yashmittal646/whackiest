@@ -67,7 +67,6 @@ async function open(key: string): Promise<void> {
   $("phrase").textContent = "";
   $<HTMLInputElement>("words-in").value = "";
   await refresh();
-  source.value = cloud.some((p) => !p.demo) || !cloud.length ? "real" : "demo";
   render();
 }
 async function refresh(): Promise<void> {
@@ -169,11 +168,10 @@ function render(): void {
   const ps = packets(), demo = source.value === "demo", r = buildReport(ps, demo), keep = night.value;
   night.replaceChildren(new Option("Average of all nights", ""), ...[...r.dates].reverse().map((d) => new Option(d, d)));
   night.value = r.dates.includes(keep) ? keep : "";
-  $("banner").hidden = !demo;
 
   const ready = r.nights.filter((n) => n.sleepMin !== null && n.laptopLateMin !== null && n.phoneLateMin !== null).length;
   $("cards").replaceChildren(...(r.insights.length
-    ? r.insights.slice(0, 4).map((i) => card(i.text, `${i.demo ? "Sample data. " : ""}An association, not proof of cause. r = ${i.r.toFixed(2)}, adjusted p ${i.pAdjusted < 0.001 ? "< 0.001" : "= " + i.pAdjusted.toFixed(3)}.`))
+    ? r.insights.slice(0, 4).map((i) => card(i.text, `An association, not proof of cause. r = ${i.r.toFixed(2)}, adjusted p ${i.pAdjusted < 0.001 ? "< 0.001" : "= " + i.pAdjusted.toFixed(3)}.`))
     : [card(ps.length ? "No clear pattern yet." : "Nothing synced yet.", ps.length ? `${ready} of at least ${MIN_NIGHTS} nights have laptop, phone and sleep records.` : "Connect the extension or phone app, then refresh.")]));
 
   const date = night.value || null, l = hourly(ps, "laptop", date), p = hourly(ps, "phone", date);
@@ -262,10 +260,6 @@ $<HTMLFormElement>("unlock-form").onsubmit = (e) => {
   void attempt(async () => open(await unlock(session!, vault!, val("words-in"))));
 };
 $("saved").onclick = () => void attempt(() => open(pendingKey));
-$("sample").onclick = () => {
-  source.value = "demo";
-  if (document.startViewTransition) document.startViewTransition(render); else render();
-};
 for (const id of ["signin", "join", "join2"]) $(id).onclick = () => $<HTMLDialogElement>("door").showModal();
 // The account already exists once the words are shown: closing the dialog now would lose them for good.
 const keepOpen = (): boolean => { if (!pendingKey) return false; $("door-error").textContent = "Write the recovery words down first, then press \"I've written them down\"."; return true; };
@@ -314,7 +308,6 @@ $<HTMLInputElement>("file-in").onchange = (e) => void attempt(async () => {
   input.value = "";
   if (!v.ok) throw new Error(v.error);
   imported = [...imported.filter((p) => p.date !== v.packet.date || p.device !== v.packet.device || p.demo !== v.packet.demo), v.packet];
-  source.value = v.packet.demo ? "demo" : "real";
   render();
 });
 $("delete").onclick = () => {
