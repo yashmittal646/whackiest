@@ -486,10 +486,10 @@ async function breakEnded(): Promise<void> {
   // Setting on (default), a time-waster in front, and not the demo: close it and lock that site for 25 minutes.
   const { tab, act } = await currentTab(), host = hostOf(tab?.url);
   if ((await chrome.storage.local.get("lockAfterBreak")).lockAfterBreak !== false && !(await load()).demo && tab?.id !== undefined && host && act.kind === "waste" && !act.game) {
-    const lock = lockFor(host, Date.now());
+    const lock = { ...lockFor(host, Date.now()), name: act.label || host };
     await chrome.storage.session.set({ lock });
     await chrome.tabs.remove(tab.id).catch(() => {});
-    const { title, text } = lockText(act.label || host, lock.until);
+    const { title, text } = lockText(lock.name, lock.until);
     return void chrome.notifications.create("mirror-nudge", { type: "basic", iconUrl: "icon128.png", priority: 2, title: `Mirror: ${title}`, message: text });
   }
   await notify("break", false, undefined, undefined, [{ label: "OK", action: "done", main: true }]);
@@ -676,10 +676,10 @@ chrome.tabs.onUpdated.addListener((_id, change, tab) => {
 });
 /** A locked site opened again before the lock ends: close it again, with the same notification (no stacking). */
 async function relock(tabId: number, url: string): Promise<void> {
-  const lock = (await chrome.storage.session.get("lock")).lock as Lock | undefined, host = hostOf(url);
-  if (!host || !isLocked(lock, host, Date.now()) || (await load()).demo) return;
+  const lock = (await chrome.storage.session.get("lock")).lock as (Lock & { name?: string }) | undefined, host = hostOf(url);
+  if (!host || !isLocked(lock, host, Date.now()) || (await chrome.storage.local.get("lockAfterBreak")).lockAfterBreak === false || (await load()).demo) return;
   await chrome.tabs.remove(tabId).catch(() => {});
-  const { title, text } = lockedText(host, lock!.until);
+  const { title, text } = lockedText(lock!.name || host, lock!.until);
   await chrome.notifications.create("mirror-nudge", { type: "basic", iconUrl: "icon128.png", priority: 2, title: `Mirror: ${title}`, message: text });
 }
 /** The episode per tab, in memory only, to notice the next episode of a series starting in a binge (episodeStep). */

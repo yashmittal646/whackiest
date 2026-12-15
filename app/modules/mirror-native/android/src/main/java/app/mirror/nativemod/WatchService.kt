@@ -507,7 +507,8 @@ class WatchService : Service() {
   private fun appName(pkg: String) = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { "This app" }
   /** The "closed" card over a locked app, and the app goes away even if the card can't show. */
   private fun lockCard(pkg: String, t: Pair<String, String>) {
-    Card.show(this, t.first, t.second, null, null, false, choices = listOf(Card.Choice("OK", true, true) { Card.goHome(this) }), look = "timeup") {}
+    if (!Card.show(this, t.first, t.second, null, null, false, choices = listOf(Card.Choice("OK", true, true) { Card.goHome(this) }), look = "timeup") {})
+      channels(this).notify(NUDGE + 3, Notification.Builder(this, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle(t.first).setContentText(t.second).setContentIntent(open(this)).setAutoCancel(true).build())
     Card.sendHome(this)
   }
 

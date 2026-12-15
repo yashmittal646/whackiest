@@ -91,7 +91,12 @@ object Breaks {
   fun lockOn(c: Context): Boolean = prefs(c).getBoolean("lockAfterBreak", true)
   fun lock(c: Context, pkg: String) { prefs(c).edit().putString("lockPkg", pkg).putLong("lockUntil", System.currentTimeMillis() + LOCK_MS).apply() }
   /** When `pkg`'s lock ends, or 0 if it isn't locked now. */
-  fun lockedPkg(c: Context, pkg: String): Long = lockedAt(prefs(c).getString("lockPkg", null), prefs(c).getLong("lockUntil", 0), pkg, System.currentTimeMillis())
+  fun lockedPkg(c: Context, pkg: String): Long {
+    val p = prefs(c)
+    // Nothing is kept past the 25 minutes.
+    if (p.contains("lockPkg") && System.currentTimeMillis() >= p.getLong("lockUntil", 0)) p.edit().remove("lockPkg").remove("lockUntil").apply()
+    return if (lockOn(c)) lockedAt(p.getString("lockPkg", null), p.getLong("lockUntil", 0), pkg, System.currentTimeMillis()) else 0L
+  }
   fun lockedAt(lockPkg: String?, until: Long, pkg: String, now: Long): Long = if (lockPkg == pkg && now < until) until else 0L
   private fun hhmm(t: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(t))
   /** (title, text), the same words as lockText / lockedText in breaks.ts. */

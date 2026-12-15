@@ -146,7 +146,7 @@ function see(look: Look): void {
   // Chrome under the extension: it judges the break there.
   if (present && !act.covered) awayCheck(act.kind === "waste");
   // Reopened during the lock: closed again, with the same 5-second guard as the games.
-  if (present && !act.covered && !act.game && isLocked(lock, act.label, Date.now()) && Date.now() - timeUpShown >= 5000) {
+  if (present && !act.covered && !act.game && saved.settings.lockAfterBreak !== false && isLocked(lock, act.label, Date.now()) && Date.now() - timeUpShown >= 5000) {
     timeUpShown = Date.now();
     const { title, text } = lockedText(act.label, lock!.until);
     card(title, text, [{ label: "OK", action: "done", main: true }], "timeup");
