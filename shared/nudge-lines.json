@@ -21,7 +21,8 @@
     {
       "id": "studyAgo",
       "needs": {
-        "studyMin": 1
+        "studyMin": 1,
+        "studyAgo": 0
       },
       "title": "You were studying {studyAgo}",
       "text": "{studyLabel} is still open where you left it. {app} will still be here later."
@@ -46,7 +47,7 @@
     {
       "id": "limitClose",
       "needs": {
-        "left": 0,
+        "left": 1,
         "usedToday": 1
       },
       "title": "{left} minutes left today",
@@ -174,7 +175,7 @@
       "id": "friendClose",
       "tone": "friend",
       "needs": {
-        "left": 0,
+        "left": 1,
         "usedToday": 1
       },
       "title": "Sirf {left} minute bache",
@@ -212,7 +213,7 @@
       "tone": "friend",
       "needs": {},
       "title": "Ek second ruk",
-      "text": "Sach mein {app} chahiye abhi, ya bas haath chala gaya?"
+      "text": "Sach mein yeh abhi chahiye, ya bas haath chala gaya?"
     }
   ]
 }

@@ -39,9 +39,11 @@ export const askText = (app: string) => ({ title: `Playing ${app}?`, text: "How 
 export function timeUpText(s: PlaySession, now: number): { title: string; text: string } {
   const mins = Math.round((s.until - s.start) / 60000);
   const bd = new Date(s.until + COOL_MS), back = `${String(bd.getHours()).padStart(2, "0")}:${String(bd.getMinutes()).padStart(2, "0")}`;
-  return now - s.until < 60000
-    ? { title: "Time's up", text: `Your ${mins} minutes of ${s.app} are over.${s.extended ? ` All games are locked until ${back}.` : " Close it now, or take 5 more minutes to finish up."}` }
-    : { title: "Time's up", text: `You've had your ${mins} minutes of ${s.app}. All games are locked until ${back}.` };
+  const m = `${mins} minute${mins === 1 ? "" : "s"}`;
+  // The text follows the buttons: "5 more minutes" is offered exactly while canExtend. Kotlin: Games.kt.
+  return canExtend(s, now)
+    ? { title: "Time's up", text: `Your ${m} of ${s.app} are over. Close it now, or take 5 more minutes to finish up.` }
+    : { title: "Time's up", text: `You've had your ${m} of ${s.app}. All games are locked until ${back}.` };
 }
 export const choiceLabel = (m: number) => (m < 60 ? `${m} min` : m === 60 ? "1 hour" : `${m / 60} hours`);
 

@@ -1,4 +1,4 @@
-import { breakNow, lockFor, isLocked, lockText, lockedText, type Lock, asBreak, type Voice, voiceOf, postureGapMs, unheededAfter, visitKey, VISIT_GAP_MS, breakAway, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
+import { allToday, breakNow, lockFor, isLocked, lockText, lockedText, type Lock, asBreak, type Voice, voiceOf, postureGapMs, unheededAfter, visitKey, VISIT_GAP_MS, breakAway, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
 import { clock, current, load, loadPosture, newState, type Command, type Message, type Posture, type State } from "./store.ts";
 import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
@@ -268,8 +268,11 @@ async function tick(s: State): Promise<void> {
   if (s.demo) s.demo = track; else s.real = track;
   await badge(track.score);
   let shown = false;
-  if (nudge === "doom" && act) { const m = await message(act, crossContext("browser", (await readOthers()) ?? [], Date.now()), s); shown = await notify(nudge, !!s.demo, m.text, m.title).catch((e) => (console.error(e), false)); if (shown) await lineShown(m.id); }
-  else if (nudge) shown = await notify(nudge, !!s.demo).catch((e) => (console.error(e), false));
+  // A switch nudge a moment ago already said it: one nudge is enough (same 2 minutes as between devices).
+  const recent = nudge === "doom" && Date.now() - (((await chrome.storage.session.get("nudgedAt")).nudgedAt as number | undefined) ?? 0) < ALERT_GAP_MS;
+  if (recent) await held("doom", "another nudge under 2 minutes ago");
+  if (nudge === "doom" && act && !recent) { const m = await message(act, crossContext("browser", (await readOthers()) ?? [], Date.now()), s); shown = await notify(nudge, !!s.demo, m.text, m.title).catch((e) => (console.error(e), false)); if (shown) await lineShown(m.id); }
+  else if (nudge && !recent) shown = await notify(nudge, !!s.demo).catch((e) => (console.error(e), false));
   // step() already counted the nudge: take it back if it wasn't shown; only a shown one is credited.
   if (nudge && !shown) { const day = track.days[dayKey(clock(s))]; if (day) day.nudges--; }
   if (shown) await chrome.storage.session.set({ nudgedAt: Date.now() });
@@ -508,7 +511,7 @@ async function game(tab: chrome.tabs.Tab, act: Activity, force = false): Promise
   if (!force && ph === "ask" && Date.now() - (asked.get(tab.id) ?? 0) < 2 * 60000) return;
   asked.set(tab.id, Date.now());
   const card = ph === "ask"
-    ? { ...askText(act.label), look: "game", buttons: [...SESSION_CHOICES.map((m) => ({ label: choiceLabel(m), action: `play:${m}`, main: m === 30, resume: true })), { label: "Not now", action: "close" }] }
+    ? { ...askText(act.label), look: "game", buttons: [...SESSION_CHOICES.map((m) => ({ label: choiceLabel(m), action: `play:${m}`, main: m === 30, resume: true })), { label: "Close it", action: "close" }] }
     : { ...timeUpText(s!, Date.now()), look: "timeup", buttons: [{ label: "Close it", action: "close", main: true }, ...(canExtend(s!, Date.now()) ? [{ label: "5 more minutes", action: "more", resume: true }] : [])] };
   try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showCard, args: [{ ...card, back: false, demo: false }] }); } catch { /* the page refused */ }
 }
@@ -600,7 +603,10 @@ async function message(act: Activity, elsewhere: string | null, st?: State): Pro
   const study = r.study && now - r.study.last < 30 * 60000 ? r.study : null;
   return nudgeText({
     app: act.label, hour: d.getHours(), minute: d.getMinutes(),
-    minutesHere: r.wasteSince ? Math.round((now - r.wasteSince) / 60000) : null, wasteToday: day?.wasteMin ?? null,
+    limit: ((await chrome.storage.local.get("limit")).limit as number | undefined) ?? 60, usedToday: day?.wasteMin != null ? allToday("browser", (await readOthers()) ?? [], day.wasteMin, dayKey(now), "wasteToday") : null,
+    minutesHere: r.wasteSince ? Math.round((now - r.wasteSince) / 60000) : null,
+    // Today on all your devices, the same number the apps and the widget show.
+    wasteToday: day?.wasteMin != null ? allToday("browser", (await readOthers()) ?? [], day.wasteMin, dayKey(now), "wasteToday") : null,
     studyLabel: study ? studyPhrase(study.label) : null, studyMin: study ? Math.max(1, Math.round((study.last - study.start) / 60000)) : null, studyAgoMin: study ? Math.round((now - study.last) / 60000) : null,
     elsewhere, nudgesToday: day?.nudges ?? 0, voice: await chrome.storage.local.get(["voice", "blunt"]).then(({ voice, blunt }) => voiceOf(voice, blunt)),
     stats: ((await chrome.storage.local.get("lineStats")).lineStats as Record<string, [number, number]> | undefined) ?? {},
@@ -608,7 +614,7 @@ async function message(act: Activity, elsewhere: string | null, st?: State): Pro
 }
 
 /** Left a time-waster for study on your own (5+ minutes there, no nudge in the last 5): a short, gentle note. */
-async function praiseCheck(act: Activity): Promise<void> {
+async function praiseCheck(act: Activity, from: Activity | null): Promise<void> {
   if (act.kind !== "study") return;
   const r = ((await chrome.storage.session.get("runs")).runs as Runs | undefined) ?? {}, now = Date.now();
   const { nudgedAt } = (await chrome.storage.session.get("nudgedAt")) as { nudgedAt?: number };
@@ -616,7 +622,7 @@ async function praiseCheck(act: Activity): Promise<void> {
   const b = praiseBudget((await chrome.storage.local.get("praise")).praise as { day: string; count: number } | undefined, dayKey(now));
   if (!b.ok) return;
   await chrome.storage.local.set({ praise: b.next });
-  const { title, text } = praiseText(before?.kind === "waste" ? before.label : "the time-waster", Math.round((now - r.wasteSince) / 60000));
+  const { title, text } = praiseText(from?.kind === "waste" ? from.label : "the time-waster", Math.round((now - r.wasteSince) / 60000));
   await chrome.notifications.create(`mirror-praise-${now}`, { type: "basic", iconUrl: "icon128.png", priority: 0, title, message: text });
 }
 const lineStats = async () => ((await chrome.storage.local.get("lineStats")).lineStats as Record<string, [number, number]> | undefined) ?? {};
@@ -633,7 +639,7 @@ async function noticeSwitch(): Promise<void> {
   const from = before;
   before = act;
   void nudgeWorked(act);
-  await praiseCheck(act);
+  await praiseCheck(act, from);
   void noteRun(act);
   // Remembered so a nudge can offer the way back.
   if (tab?.id && act.kind === "study") await chrome.storage.session.set({ studyTab: tab.id });

@@ -69,7 +69,7 @@ object Games {
       "ask" -> {
         if (Card.showing == "game") return
         val choices = CHOICES.map { m -> Card.Choice(if (m < 60) "$m min" else if (m == 60) "1 hour" else "${m / 60} hours", m == 30, leaves = false) { save(c, pkg, Play(System.currentTimeMillis(), System.currentTimeMillis() + m * 60_000L, false)) } } +
-          Card.Choice("Not now", false, leaves = true) { leave(c) }
+          Card.Choice("Close it", false, leaves = true) { leave(c) }
         Card.show(c, "Playing ${name(c, pkg)}?", "How long do you want to play? Mirror won't disturb you until then, and lets you know when the time is up.", null, null, false, choices = choices, look = "game") { }
       }
       "timeup" -> {
@@ -78,8 +78,9 @@ object Games {
         val mins = ((p!!.until - p.start) / 60_000).toInt()
         val back = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(p.until + COOL_MS))
         val more = !p.extended && now - p.until < 5 * 60_000
-        val text = if (more) "Your $mins minutes of $game are over. Close it now, or take 5 more minutes to finish up."
-          else "You've had your $mins minutes of $game. All games are locked until $back."
+        val m = "$mins minute${if (mins == 1) "" else "s"}"
+        val text = if (more) "Your $m of $game are over. Close it now, or take 5 more minutes to finish up."
+          else "You've had your $m of $game. All games are locked until $back."
         val choices = listOf(Card.Choice("Close it", true, leaves = true) { leave(c) }) +
           (if (more) listOf(Card.Choice("5 more minutes", false, leaves = false) { save(c, played, Play(p.start, maxOf(p.until, System.currentTimeMillis()) + EXTRA_MS, true)) }) else emptyList())
         Card.show(c, "Time's up", text, null, null, false, choices = choices, look = "timeup") { }

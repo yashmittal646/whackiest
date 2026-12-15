@@ -151,7 +151,7 @@ function see(look: Look): void {
   if (present && !act.covered && !act.game && saved.settings.lockAfterBreak !== false && isLocked(lock, act.label, Date.now()) && Date.now() - timeUpShown >= 5000) {
     timeUpShown = Date.now();
     const { title, text } = lockedText(act.label, lock!.until);
-    card(title, text, [{ label: "OK", action: "done", main: true }], "timeup");
+    card(title, text, [{ label: "OK", action: "done", main: true }], "note");
     tell(`${lockAction(look.exe)} ${look.window}`);
   }
   if (present) { game(look, act); noteRun(resting() ? asBreak(act) : act); }
@@ -173,11 +173,11 @@ function episodeCheck(look: Look, act: Activity & { covered?: boolean }): void {
 function limitCheck(): void {
   const t = Date.now(), mine = saved.kinds[dayKey(t)]?.waste ?? 0;
   // Only over a time-waster: on study or the desktop it reads like a nudge for nothing.
-  if (mine < 1 || resting() || now?.act.kind !== "waste" || now.act.covered) return;
+  if (mine < 1 || hush() || now?.act.kind !== "waste" || now.act.covered) return;
   const say = limitReached("desktop", others, mine, saved.settings.limit ?? 60, dayKey(t), saved.limitDay);
   if (!say) return;
   saved.limitDay = dayKey(t); lastLive.at = 0; void save();
-  card(say.title, say.text, [{ label: "OK", action: "done", main: true }], "timeup");
+  card(say.title, say.text, [{ label: "OK", action: "done", main: true }], "note");
 }
 function tick(): void {
   const m = minute;
@@ -228,7 +228,7 @@ async function tellOthers(act: Activity | null): Promise<void> {
     const own = (l: Live) => saved.settings.chromeCovered && l.device === "browser";
     const back = await online((u) => readLive(CONFIG, u)), say = back && welcomeBack("desktop", left.notes.filter((l) => !own(l)), back.filter((l) => !own(l)), t);
     // With buttons: a note, not a scrolling nudge (no budget, no "nudged you" to other devices, no re-entry here).
-    if (say) card("Welcome back", say, [{ label: "OK", action: "done", main: true }], "timeup");
+    if (say && !hush()) card("Welcome back", say, [{ label: "OK", action: "done", main: true }], "note");
   }
   // Stepping away: sync now, so your other devices and the report are current.
   if (!act && wasActive) { void sync(); const notes = await online((u) => readLive(CONFIG, u)); liveAtLeave = notes ? { notes, at: t } : null; }
@@ -316,10 +316,10 @@ function message(act: Activity, elsewhere: string | null): { title: string; text
   const t = Date.now(), d = new Date(), key = dayKey(t), study = studyRun && t - studyRun.last < 30 * 60000 ? studyRun : null;
   return nudgeText({
     app: act.label, hour: d.getHours(), minute: d.getMinutes(),
-    minutesHere: wasteSince && t - wasteLast < VISIT_GAP_MS ? Math.round((wasteLast - wasteSince) / 60000) : null, wasteToday: saved.kinds[key] ? Math.round(saved.kinds[key]!.waste) : null,
+    minutesHere: wasteSince && t - wasteLast < VISIT_GAP_MS ? Math.round((wasteLast - wasteSince) / 60000) : null, wasteToday: saved.kinds[key] ? allToday("desktop", others, saved.kinds[key]!.waste, key, "wasteToday") : null, // all your devices, like Today
     studyLabel: study ? studyPhrase(study.label) : null, studyMin: study ? Math.max(1, Math.round((study.last - study.start) / 60000)) : null, studyAgoMin: study ? Math.round((t - study.last) / 60000) : null,
     elsewhere, nudgesToday: saved.track.days[key]?.nudges ?? 0, voice: voiceOf(saved.settings.voice, saved.settings.blunt), stats: saved.lineStats ?? {},
-    limit: saved.settings.limit ?? 60, usedToday: saved.kinds[key] ? Math.round(saved.kinds[key]!.waste) : null,
+    limit: saved.settings.limit ?? 60, usedToday: saved.kinds[key] ? allToday("desktop", others, saved.kinds[key]!.waste, key, "wasteToday") : null, // the limit is across devices
   });
 }
 
@@ -356,11 +356,11 @@ function breakEnded(): void {
   // The time-waster in front is closed (a browser is minimised) and locked; games and the extension's Chrome are not.
   if (saved.settings.lockAfterBreak !== false && now?.act.kind === "waste" && !now.act.game && !now.act.covered) {
     lock = lockFor(now.act.label, Date.now());
-    const { title, text } = lockText(now.act.label, lock.until);
+    const { title, text } = lockText(now.act.label, lock.until, lockAction(now.look.exe) === "min" ? "minimised" : "closed");
     timeUpShown = Date.now();
-    card(title, text, ok, "timeup");
+    card(title, text, ok, "note");
     tell(`${lockAction(now.look.exe)} ${now.look.window}`);
-  } else card(breakOver.title, breakOver.text, ok, "timeup");
+  } else card(breakOver.title, breakOver.text, ok, "note");
 }
 /** The app or site locked after a break ran out, in memory only. */
 let lock: Lock | null = null;
@@ -496,7 +496,7 @@ function offMinute(): void {
   if (st.s.by !== "desktop") return;
   if (st.running && st.askAt && t >= st.askAt && o.asked !== st.askAt) {
     o.asked = st.askAt;
-    card("Still studying?", `Your off-screen study timer has run ${st.min} minutes. Still at it? With no answer in 10 minutes it stops at this point.`, [{ label: "Still studying", action: "off-ok", main: true }, { label: "Stop", action: "off-stop" }], "timeup");
+    card("Still studying?", `Your off-screen study timer has run ${st.min} minutes. Still at it? With no answer in 10 minutes it stops at this point.`, [{ label: "Still studying", action: "off-ok", main: true }, { label: "Stop", action: "off-stop" }], "note");
   }
   if (!st.running && st.why === "paused" && o.told !== st.s.since && t - st.endAt! < 30 * 60000) {
     o.told = st.s.since;
@@ -527,8 +527,8 @@ function offCamera(present: boolean, t: number): void {
   o.lastAsk = t; o.from = evidence; evidence = 0;
   if (mode === "start") {
     offStart(o.from, true);
-    card("Counting this as off-screen study", `You've been at the desk ${min} minutes without using the laptop or your phone, so Mirror started your off-screen study timer from then. It stops when you leave the desk. Not studying? Say so and it's removed.`, [{ label: "OK", action: "done", main: true }, { label: "Not study", action: "off-reject" }], "timeup");
-  } else card("Studying off-screen?", `You've been at the desk ${min} minutes without using the laptop or your phone. Count it as off-screen study? Mirror can't see devices it isn't on.`, [{ label: "Yes, count it", action: "off-yes", main: true }, { label: "Not study", action: "off-no" }], "timeup");
+    card("Counting this as off-screen study", `You've been at the desk ${min} minutes without using the laptop or your phone, so Mirror started your off-screen study timer from then. It stops when you leave the desk. Not studying? Say so and it's removed.`, [{ label: "OK", action: "done", main: true }, { label: "Not study", action: "off-reject" }], "note");
+  } else card("Studying off-screen?", `You've been at the desk ${min} minutes without using the laptop or your phone. Count it as off-screen study? Mirror can't see devices it isn't on.`, [{ label: "Yes, count it", action: "off-yes", main: true }, { label: "Not study", action: "off-no" }], "note");
 }
 function offCard(action: string): void {
   const o = offSaved(), t = Date.now();

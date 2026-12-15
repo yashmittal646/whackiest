@@ -81,13 +81,14 @@ class WatchService : Service() {
         val log = JSONObject(nudgeLog(c)).optJSONArray(today)
       val st = JSONObject(p.getString("lineStats", "{}")!!)
       val stats = st.keys().asSequence().associateWith { k -> st.getJSONArray(k).let { Pair(it.getInt(0), it.getInt(1)) } }
+        val allWaste = (waste / 60_000).toInt() + othersWaste(c, today)
         NudgeText(lines).pick(NudgeText.Facts(
           app, cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE),
-          minutesHere = since?.let { ((now - it) / 60_000).toInt() }, wasteToday = (waste / 60_000).toInt(),
+          minutesHere = since?.let { ((now - it) / 60_000).toInt() }, wasteToday = allWaste,
           studyLabel = if (!study) null else if (studyPkg == a.videoApp) "your lecture on YouTube" else p.getString("studyName", null),
           studyMin = if (study) maxOf(1, ((studyAt - p.getLong("studyStart", studyAt)) / 60_000).toInt()) else null,
           studyAgoMin = if (study) ((now - studyAt) / 60_000).toInt() else null,
-          limit = facts.optInt("goal").takeIf { it > 0 }, usedToday = if (facts.optString("day") == today && facts.has("used")) facts.getInt("used") else null,
+          limit = facts.optInt("goal").takeIf { it > 0 }, usedToday = allWaste, // live total on all devices, not the snapshot from the last app open
           sleepMin = facts.optInt("sleepMin").takeIf { it > 0 }, elsewhere = elsewhere, nudgesToday = log?.getInt(0) ?: 0, voice = voice(c), stats = stats,
         ))
       }
@@ -169,6 +170,8 @@ class WatchService : Service() {
       val today = dayKey(System.currentTimeMillis())
       if (p.getString("weeklySent", "") == today) return
       val w = JSONObject(p.getString("facts", "{}")!!).optJSONObject("weekly") ?: return
+      // A summary from an old opening of the app is a stale or partial week.
+      if (JSONObject(p.getString("facts", "{}")!!).optString("day") < dayKey(System.currentTimeMillis() - 2 * 86_400_000L)) return
       p.edit().putString("weeklySent", today).apply()
       val text = w.optString("text")
       channels(c).notify(NUDGE + 3, Notification.Builder(c, "praise").setSmallIcon(R.drawable.mirror_eye).setContentTitle(w.optString("title", "Your week"))
@@ -201,6 +204,9 @@ class WatchService : Service() {
     /** Minutes of break a nudge offers (breakOffer in shared/src/breaks.ts); 0 when today's are used up. */
     /** The longest break a nudge's wheel offers (shared/src/breaks.ts breakOffer). */
     private fun offer(c: Context) = minOf(30, Breaks.left(c))
+    /** Your laptop's and computer's time-wasting today (from their live notes), so a nudge says the same total as the widget. */
+    private fun othersWaste(c: Context, today: String): Int =
+      JSONObject(prefs(c).getString("othersToday", "{}")!!).takeIf { it.optString("day") == today }?.optInt("waste") ?: 0
     /** The notification has no room for a wheel: 15 minutes, or what's left. */
     /** What the notification's break button starts: an hour on films, otherwise 15 minutes (or what's left). */
     private fun pauseMin(c: Context) = if (streaming(c)) Breaks.now(c) else minOf(15, offer(c))
@@ -236,7 +242,7 @@ class WatchService : Service() {
       if (Card.show(c, title, text, back, backName, test, study = here?.let { { markStudy(c, it) } }, breakMax = offer(c), breakNow = if (!test && streaming(c)) Breaks.now(c) else 0, onBreak = { if (!test) Breaks.start(c, it) }) { if (!test) setIntent(c, streaming(c)) }) return
       val b = Notification.Builder(c, "nudge").setSmallIcon(R.drawable.mirror_eye)
         .setContentTitle(if (test) "Mirror (test)" else "Mirror")
-        .setContentText("$text $title")
+        .setContentText("$title $text")
         .setContentIntent(open(c)).setAutoCancel(true)
       if (!test) {
         val on = PendingIntent.getService(c, 1, Intent(c, WatchService::class.java).setAction(INTENT), PendingIntent.FLAG_IMMUTABLE)
@@ -399,7 +405,7 @@ class WatchService : Service() {
   private var limitLooked = 0L
   private fun limitCheck() {
     val now = System.currentTimeMillis()
-    if (Breaks.on(this) || now - limitLooked < 5 * 60_000 || Build.VERSION.SDK_INT < 26 || !Usage.allowed(this)) return
+    if (Games.quiet(this) || now - limitLooked < 5 * 60_000 || Build.VERSION.SDK_INT < 26 || !Usage.allowed(this)) return
     limitLooked = now
     val p = prefs(this)
     val goal = JSONObject(p.getString("facts", "{}")!!).optInt("goal")
@@ -418,9 +424,9 @@ class WatchService : Service() {
     if (total < goal) return
     p.edit().putString("limitDay", today).apply()
     liveSig = ""
-    val h = { m: Long -> if (m < 60) "$m minutes" else "${m / 60} h ${String.format(java.util.Locale.ROOT, "%02d", m % 60)} min" }
-    val text = "${h(total)} on time-wasters today across your devices: that's your daily limit of ${h(goal.toLong())}. Anything more is over it."
-    if (!Card.show(this, "Daily limit reached", text, null, null, false, choices = listOf(Card.Choice("OK", true, false) {}), look = "timeup") {})
+    val h = { m: Long -> if (m < 60) "$m minute${if (m == 1L) "" else "s"}" else "${m / 60} h ${String.format(java.util.Locale.ROOT, "%02d", m % 60)} min" }
+    val text = "${h(total)} on time-wasters today across your devices: ${if (total > goal) "that's over your daily limit of" else "that's your daily limit of"} ${h(goal.toLong())}. Anything more is over it."
+    if (!Card.show(this, "Daily limit reached", text, null, null, false, choices = listOf(Card.Choice("OK", true, false) {}), look = "break") {})
       channels(this).notify(NUDGE + 2, Notification.Builder(this, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle("Daily limit reached").setContentText(text).setContentIntent(open(this)).setAutoCancel(true).build())
   }
 
@@ -469,7 +475,7 @@ class WatchService : Service() {
     // Reopened during the lock: close it again, without stacking cards.
     val locked = Breaks.lockedPkg(this, cur.pkg)
     if (locked > 0 && cur.pkg != packageName) {
-      if (Card.showing != "timeup") lockCard(cur.pkg, Breaks.lockedText(appName(cur.pkg), locked))
+      if (Card.showing != "break") lockCard(cur.pkg, Breaks.lockedText(appName(cur.pkg), locked))
       return
     }
     if (Games.isGame(this, cur.pkg)) { Games.check(this, cur.pkg, cur.start); return }
@@ -526,7 +532,7 @@ class WatchService : Service() {
   private fun lockCard(pkg: String, t0: Pair<String, String>) {
     // Without the overlay permission Android won't let the phone jump home from the background, so don't say it's closed.
     val t = if (Card.allowed(this)) t0 else Pair(t0.first, t0.second.replace(" is closed until ", " is locked until ").replace(Regex("\\. Time-wasters count again from now\\.$"), ". Please close it."))
-    if (!Card.show(this, t.first, t.second, null, null, false, choices = listOf(Card.Choice("OK", true, true) { Card.goHome(this) }), look = "timeup") {})
+    if (!Card.show(this, t.first, t.second, null, null, false, choices = listOf(Card.Choice("OK", true, true) { Card.goHome(this) }), look = "break") {})
       channels(this).notify(NUDGE + 3, Notification.Builder(this, "nudge").setSmallIcon(R.drawable.mirror_eye).setContentTitle(t.first).setContentText(t.second).setContentIntent(open(this)).setAutoCancel(true).build())
     Card.sendHome(this)
   }

@@ -2,7 +2,7 @@ import { $, mirror } from "./bridge.ts";
 
 mirror.on("card", (c: { title: string; text: string; back: string | null; look?: string; rest?: number; breakNow?: number; buttons?: { label: string; action: string; main?: boolean }[] }) => {
   // Each kind of nudge has its own colours and label.
-  const looks: Record<string, [string, string, string]> = { scroll: ["#ffd447", "#ff4a26", "Scrolling"], game: ["#e6d9ff", "#6b2fd9", "Game time"], timeup: ["#ffc4b5", "#b81f05", "Time's up"], posture: ["#bfeccb", "#17101f", "Posture"] };
+  const looks: Record<string, [string, string, string]> = { scroll: ["#ffd447", "#ff4a26", "Scrolling"], game: ["#e6d9ff", "#6b2fd9", "Game time"], timeup: ["#ffc4b5", "#b81f05", "Time's up"], note: ["#ffc4b5", "#b81f05", "Note"], posture: ["#bfeccb", "#17101f", "Posture"] };
   const [bg, edge, tag] = looks[c.look ?? "scroll"] ?? looks.scroll!;
   const frame = document.querySelector<HTMLElement>(".card")!;
   frame.style.background = bg; frame.style.boxShadow = `12px 12px 0 ${edge}`;

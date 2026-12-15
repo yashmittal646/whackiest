@@ -9,10 +9,10 @@ test("a lecture on the laptop, then Instagram on the phone", () => {
   const all = [note({ device: "browser", kind: "study", label: "Learning on YouTube (Education)", at: now - 2 * min }), note({ device: "phone", kind: "waste", label: "Instagram" })];
   assert.equal(crossContext("phone", all, now), "You were studying on your laptop 2 min ago (Learning on YouTube).");
 });
-test("old or own notes say nothing; two screens of scrolling at once is named", () => {
+test("old or own notes say nothing; another device on a time-waster adds nothing", () => {
   assert.equal(crossContext("phone", [note({ kind: "study", label: "Reading a PDF", at: now - 20 * min })], now), null);
   assert.equal(crossContext("browser", [note({ kind: "study", label: "Reading a PDF" })], now), null);
-  assert.equal(crossContext("browser", [note({ device: "phone", kind: "waste", label: "Instagram", at: now - min })], now), "Your phone is on Instagram too: two screens at once.");
+  assert.equal(crossContext("browser", [note({ device: "phone", kind: "waste", label: "Instagram", at: now - min })], now), null);
 });
 test("welcome back counts only what grew while you were away", () => {
   const before = [note({ device: "phone", kind: "waste", label: "Instagram", wasteToday: 40, at: now - 30 * min })];

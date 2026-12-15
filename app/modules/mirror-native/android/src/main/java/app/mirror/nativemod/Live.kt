@@ -23,9 +23,6 @@ object Live {
     others.filter { it.optString("kind") == "study" }.maxByOrNull { it.optLong("at") }?.let {
       return "You were studying on your ${NAME[it.optString("device")]} ${ago(now, it.optLong("at"))} (${it.optString("label").removePrefix("Studying: ").replace(Regex(" \\(.*\\)$"), "")})."
     }
-    others.firstOrNull { it.optString("kind") == "waste" && now - it.optLong("at") < 3 * 60_000L }?.let {
-      return "Your ${NAME[it.optString("device")]} is on ${it.optString("label")} too: two screens at once."
-    }
     return null
   }
 }

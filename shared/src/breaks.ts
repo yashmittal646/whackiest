@@ -1,6 +1,7 @@
 import { dayKey } from "./time.ts";
 import type { Activity } from "./activity.ts";
 import { BROWSERS } from "./desktop.ts";
+import { appName } from "./nudgetext.ts";
 /**
  * "I'm on a break": for a time you choose there are no nudges or camera checks, and time-wasters don't count, on any of
  * your devices (the list travels in their live notes). Games keep their own rules. Kotlin: Breaks.kt.
@@ -59,5 +60,5 @@ export const isLocked = (l: Lock | null | undefined, key: string, now: number): 
 /** Windows: a browser is minimised (closing it would end every tab), anything else is closed. */
 export const lockAction = (exe: string): "min" | "close" => (BROWSERS[exe.toLowerCase()] ? "min" : "close");
 const hhmm = (t: number) => `${String(new Date(t).getHours()).padStart(2, "0")}:${String(new Date(t).getMinutes()).padStart(2, "0")}`;
-export const lockText = (name: string, until: number) => ({ title: "Break's over", text: `${name} is closed until ${hhmm(until)}. Time-wasters count again from now.` });
-export const lockedText = (name: string, until: number) => ({ title: "Still locked", text: `${name} opens again at ${hhmm(until)}.` });
+export const lockText = (name: string, until: number, shut = "closed") => ({ title: "Break's over", text: `${appName(name)} is ${shut} until ${hhmm(until)}. Time-wasters count again from now.` });
+export const lockedText = (name: string, until: number) => ({ title: "Still locked", text: `${appName(name)} opens again at ${hhmm(until)}.` });

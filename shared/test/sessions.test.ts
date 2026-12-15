@@ -18,6 +18,8 @@ test("five more minutes, once", () => {
   assert.equal(extend(more, 20 * 60000), more);
   assert.match(timeUpText(s, 15 * 60000).text, /5 more minutes/);
   assert.doesNotMatch(timeUpText(more, 20 * 60000).text, /5 more minutes/);
+  assert.match(timeUpText(s, 15 * 60000 + 90000).text, /5 more minutes/, "still offered, so still said");
+  assert.match(timeUpText(s, 21 * 60000).text, /locked until/, "not offered, so locked");
 });
 test("streaming gets an hour on purpose; games are recognised", () => {
   assert.equal(intentMinutes(true), 60);

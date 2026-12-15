@@ -37,8 +37,8 @@ class LiveTest {
   @Test fun lectureOnTheLaptopThenThePhone() = assertEquals("You were studying on your laptop 2 min ago (Learning on YouTube).",
     Live.cross(listOf(note("browser", "study", "Learning on YouTube (Education)", 2), note("phone", "waste", "Instagram", 0)), now))
 
-  @Test fun oldNotesSayNothingAndTwoScreensIsNamed() {
+  @Test fun oldNotesAndOtherTimeWastersSayNothing() {
     assertEquals(null, Live.cross(listOf(note("browser", "study", "Reading a PDF", 20)), now))
-    assertEquals("Your computer is on YouTube Shorts too: two screens at once.", Live.cross(listOf(note("desktop", "waste", "YouTube Shorts", 1)), now))
+    assertEquals(null, Live.cross(listOf(note("desktop", "waste", "YouTube Shorts", 1)), now))
   }
 }

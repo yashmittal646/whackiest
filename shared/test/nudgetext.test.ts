@@ -1,10 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { nudgeText, studyPhrase } from "@mirror/shared";
+import { appName, nudgeText, studyPhrase } from "@mirror/shared";
 
 const v = JSON.parse(readFileSync(new URL("../nudge-vectors.json", import.meta.url), "utf8")) as { cases: { facts: Parameters<typeof nudgeText>[0]; expect: ReturnType<typeof nudgeText> }[] };
 test("nudges pick the strongest line the data supports, and say only what was measured", () => {
+  assert.equal(appName("A film or show"), "this");
+  assert.equal(appName("YouTube: entertainment"), "this");
+  assert.equal(appName("Instagram (your rule)"), "Instagram");
+  assert.doesNotMatch(nudgeText({ app: "A film or show", hour: 12, minute: 0 }).text, /film or show/);
+  assert.doesNotMatch(nudgeText({ app: "Instagram", hour: 12, minute: 0, limit: 60, usedToday: 60 }).title, /0 minutes left/);
   for (const c of v.cases) assert.deepEqual(nudgeText(c.facts), c.expect, JSON.stringify(c.facts));
 });
 test("wording rotates through the strongest lines as the day's nudges add up", () => {

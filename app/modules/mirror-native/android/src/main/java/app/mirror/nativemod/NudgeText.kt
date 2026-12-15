@@ -20,6 +20,9 @@ class NudgeText(private val lines: JSONObject) {
   )
   data class Text(val id: String, val title: String, val text: String)
 
+  /** Same as appName() in nudgetext.ts: descriptions are not names. */
+  fun appName(label: String) = if (label.isEmpty() || Regex("^(A film or show|Looks like entertainment|YouTube: |Browsing YouTube|A video |Watching a video|Shopping)").containsMatchIn(label)) "this" else label.removeSuffix(" (your rule)")
+
   private fun hm(m: Int) = if (m < 60) "$m min" else "${m / 60}h ${(m % 60).toString().padStart(2, '0')}m"
 
   /** Same values as nudgeFields() in TypeScript: numbers stay numbers (for `needs`), the rest is text. */
@@ -30,7 +33,7 @@ class NudgeText(private val lines: JSONObject) {
     val ago = f.studyAgoMin?.let { if (it < 2) "a moment ago" else "$it minutes ago" }
     val study = !f.studyLabel.isNullOrEmpty()
     return mapOf(
-      "app" to f.app.ifEmpty { "this" }, "minutesHere" to f.minutesHere, "wasteToday" to f.wasteToday,
+      "app" to appName(f.app), "minutesHere" to f.minutesHere, "wasteToday" to f.wasteToday,
       "studyLabel" to (if (study) f.studyLabel else null), "studyMin" to (if (study) f.studyMin else null), "studyAgo" to (if (study) ago else null),
       "limit" to f.limit, "usedToday" to f.usedToday, "left" to left, "over" to over,
       "late" to (if (late) 1 else null), "clock" to "${f.hour.toString().padStart(2, '0')}:${f.minute.toString().padStart(2, '0')}",

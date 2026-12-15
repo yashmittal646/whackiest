@@ -43,6 +43,8 @@ export const voiceOf = (saved: unknown, blunt?: unknown): Voice =>
   saved === undefined || saved === null ? (blunt === false ? "plain" : "blunt") : VOICES.some(([v]) => v === saved) ? (saved as Voice) : "plain";
 interface Line { id: string; tone?: string; needs: Record<string, number>; title: string; text: string }
 
+/** Descriptions ("A film or show", "YouTube: entertainment") are not names: a nudge says "this" for them. Kotlin: NudgeText.appName. */
+export const appName = (label: string): string => (!label || /^(A film or show|Looks like entertainment|YouTube: |Browsing YouTube|A video |Watching a video|Shopping)/.test(label) ? "this" : label.replace(/ \(your rule\)$/, ""));
 const hm = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`);
 
 /** The derived values a line can use, as text, or null when unknown. */
@@ -52,7 +54,7 @@ export function nudgeFields(f: NudgeFacts): Record<string, string | number | nul
   const over = f.limit != null && f.usedToday != null && f.usedToday > f.limit ? f.usedToday - f.limit : null;
   const ago = f.studyAgoMin == null ? null : f.studyAgoMin < 2 ? "a moment ago" : `${f.studyAgoMin} minutes ago`;
   return {
-    app: f.app || "this", minutesHere: f.minutesHere ?? null, wasteToday: f.wasteToday ?? null,
+    app: appName(f.app), minutesHere: f.minutesHere ?? null, wasteToday: f.wasteToday ?? null,
     studyLabel: f.studyLabel || null, studyMin: f.studyLabel ? f.studyMin ?? null : null, studyAgo: f.studyLabel ? ago : null,
     limit: f.limit ?? null, usedToday: f.usedToday ?? null, left, over,
     late: late ? 1 : null, clock: `${String(f.hour).padStart(2, "0")}:${String(f.minute).padStart(2, "0")}`,
@@ -107,7 +109,7 @@ export function noteLine(stats: Record<string, [number, number]>, id: string, wo
 /** At most this many praise notes a day, so they stay worth something. */
 export const PRAISE_PER_DAY = 2;
 /** You left a time-waster for study on your own, without a nudge. */
-export const praiseText = (app: string, minutes: number) => ({ title: "Nice. You did that yourself.", text: `You left ${app} after ${minutes} minute${minutes === 1 ? "" : "s"} and went back to work, no nudge needed. That's the whole habit.` });
+export const praiseText = (app: string, minutes: number) => ({ title: "Nice. You did that yourself.", text: `You left ${appName(app)} after ${minutes} minute${minutes === 1 ? "" : "s"} and went back to work, no nudge needed. That's the whole habit.` });
 /** Days in a row within your limit, up to yesterday. */
 export const streakText = (days: number) => ({ title: `${days} day${days === 1 ? "" : "s"} in a row`, text: `${days === 1 ? "Yesterday you stayed" : `You've stayed`} within your daily limit. Keep it going today.` });
 /** Whether a praise note fits today; returns the count to keep. */
