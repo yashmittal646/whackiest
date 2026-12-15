@@ -1,0 +1,15 @@
+{
+  "close": {
+    "phone": "it sends you to the home screen",
+    "browser": "it closes the tab",
+    "desktop": "it closes the window (browsers are minimised)"
+  },
+  "cards": [
+    { "title": "Mirror watches the clock, not you", "text": "Every minute is study, time-wasting or neither, judged on your device. Your day runs from 04:00 to 04:00." },
+    { "title": "A nudge looks like this", "text": "When a time-waster has had you a while, a card appears. Close: {close}. I'm on a break: 1 to 30 minutes off. This is study: Mirror got it wrong, this visit counts as study." },
+    { "title": "Breaks are yours", "text": "Take one from a nudge or from the app. About 2 hours a day is the guide, not a wall. If a break runs out with a time-waster in front, it closes and stays shut for 25 minutes. You can turn that off in settings." },
+    { "title": "Games and films", "text": "Open a game and Mirror asks how long you'll play, then says when time's up. On a film or series, a break starts for a whole hour at once." },
+    { "title": "Studying from books?", "text": "Start the off-screen study timer, and that time counts as study too." },
+    { "title": "Private by design", "text": "Your totals are encrypted on your device before they sync. One account links your phone and computers, and only your six recovery words open it." }
+  ]
+}

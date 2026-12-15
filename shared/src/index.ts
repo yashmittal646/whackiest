@@ -23,3 +23,4 @@ export * from "./offstudy.ts";
 export * from "./weekly.ts";
 export * from "./reporthtml.ts";
 export * from "./nudgetext.ts";
+export * from "./tour.ts";
