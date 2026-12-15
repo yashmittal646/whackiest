@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ColorDrawable
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -84,9 +85,12 @@ object Card {
       val dim = FrameLayout(c).apply { setBackgroundColor(Color.parseColor("#C717101F")) }
       val card = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(24), dp(24), dp(24), dp(22))
-        background = GradientDrawable().apply { setColor(Color.parseColor(style.bg)); setStroke(dp(4), Color.parseColor(style.edge)) }
-        elevation = dp(12).toFloat()
+        // A solid block offset 12dp down and right, like the laptop cards' `box-shadow: 12px 12px 0`.
+        val off = dp(12)
+        setPadding(dp(24), dp(24), dp(24) + off, dp(22) + off)
+        background = android.graphics.drawable.LayerDrawable(arrayOf(ColorDrawable(Color.parseColor(style.edge)), ColorDrawable(Color.parseColor(style.bg)))).apply {
+          setLayerInset(0, off, off, 0, 0); setLayerInset(1, 0, 0, off, off)
+        }
       }
       fun text(s: String, size: Float, bold: Boolean, bottom: Int) = TextView(c).apply {
         this.text = s; setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_SP, size)

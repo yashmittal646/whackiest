@@ -149,6 +149,7 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   live notes carry `wasteAt`; judged only while a device is in use), so closing an app and coming back later isn't the same break.
   Breaks over 60 min were being dropped by the phone and live notes (now up to 2 h). Shayari voice removed ("third class"); a saved
   "poet" reads as plain (voiceOf). Windows 0.1.10, phone 0.2.7 (code 9), extension 0.3.6.
+  Phone nudge cards now have the laptop cards' solid offset shadow (12dp, LayerDrawable in Card.kt), not a border. Phone 0.2.8 (code 10).
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";
