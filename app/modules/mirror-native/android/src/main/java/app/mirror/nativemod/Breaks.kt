@@ -81,4 +81,20 @@ object Breaks {
     prefs(c).edit().remove("breakEnd").apply()
     return now - end < 2 * 60_000 && all(c).any { it.second == end }
   }
+
+  /** A film starts a break at once: 60 minutes, or what's left today. */
+  fun now(c: Context): Int = cap(left(c))
+  fun cap(left: Int): Int = minOf(60, left)
+
+  // The lock after a break runs out: one app, 25 minutes, kept only here (shared/src/breaks.ts lockFor).
+  const val LOCK_MS = 25 * 60_000L
+  fun lockOn(c: Context): Boolean = prefs(c).getBoolean("lockAfterBreak", true)
+  fun lock(c: Context, pkg: String) { prefs(c).edit().putString("lockPkg", pkg).putLong("lockUntil", System.currentTimeMillis() + LOCK_MS).apply() }
+  /** When `pkg`'s lock ends, or 0 if it isn't locked now. */
+  fun lockedPkg(c: Context, pkg: String): Long = lockedAt(prefs(c).getString("lockPkg", null), prefs(c).getLong("lockUntil", 0), pkg, System.currentTimeMillis())
+  fun lockedAt(lockPkg: String?, until: Long, pkg: String, now: Long): Long = if (lockPkg == pkg && now < until) until else 0L
+  private fun hhmm(t: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(t))
+  /** (title, text), the same words as lockText / lockedText in breaks.ts. */
+  fun lockText(name: String, until: Long) = Pair("Break's over", "$name is closed until ${hhmm(until)}. Time-wasters count again from now.")
+  fun lockedText(name: String, until: Long) = Pair("Still locked", "$name opens again at ${hhmm(until)}.")
 }

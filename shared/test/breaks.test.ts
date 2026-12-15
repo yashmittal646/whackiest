@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { breakAway, breakLeft, breakOffer, breakUntil, endBreak, kindMinutes, mergeBreaks, newTrack, startBreak, step, trackPhone, validLive } from "@mirror/shared";
+import { breakAway, breakLeft, breakNow, breakOffer, isLocked, lockAction, lockFor, lockText, breakUntil, endBreak, kindMinutes, mergeBreaks, newTrack, startBreak, step, trackPhone, validLive } from "@mirror/shared";
 
 const noon = new Date(2026, 11, 10, 12).getTime(), min = 60000;
 
@@ -47,4 +47,15 @@ test("a break ends after 2 minutes away from time-wasters on every device", () =
   assert.equal(breakAway(b, 0, [], noon + min), false, "just started it, nothing opened yet");
   assert.equal(breakAway(b, noon + 10 * min, [noon + 40 * min], noon + 44 * min), false, "watching on the laptop meanwhile");
   assert.equal(breakAway([], 0, [], noon + 44 * min), false, "no break");
+});
+test("films start a break at once; a run-out break locks one app for 25 minutes", () => {
+  assert.equal(breakNow([], noon), 60);
+  assert.equal(breakNow([[noon - 100 * min, noon]], noon), 20, "only what is left today");
+  assert.deepEqual([lockAction("brave.exe"), lockAction("instagram.exe")], ["min", "close"], "never close a browser: every tab would go");
+  const l = lockFor("Instagram", noon);
+  assert.equal(isLocked(l, "Instagram", noon + 24 * min), true);
+  assert.equal(isLocked(l, "Instagram", noon + 25 * min), false, "ends at exactly until");
+  assert.equal(isLocked(l, "YouTube", noon + min), false, "one app only");
+  assert.equal(isLocked(null, "Instagram", noon), false);
+  assert.match(lockText("Instagram", noon + 25 * min).text, /Instagram is closed until 12:25/);
 });

@@ -1,5 +1,6 @@
 import { dayKey } from "./time.ts";
 import type { Activity } from "./activity.ts";
+import { BROWSERS } from "./desktop.ts";
 /**
  * "I'm on a break": for a time you choose there are no nudges or camera checks, and time-wasters don't count, on any of
  * your devices (the list travels in their live notes). Games keep their own rules. Kotlin: Breaks.kt.
@@ -46,3 +47,17 @@ export function breakAway(all: Break[], mine: number, theirs: number[], now: num
 /** Anything but study, while you're on a break. */
 export const asBreak = (a: Activity): Activity => (a.kind === "study" ? a : { category: "neutral", kind: "other", label: "On a break" });
 export const breakOver = { title: "Break's over", text: "Hope that helped. Time-wasters count again from now." };
+
+/** A film or series starts a break of this length at once, with no wheel. */
+export const STREAM_BREAK_MIN = 60;
+export const breakNow = (all: Break[], now: number): number => Math.min(STREAM_BREAK_MIN, breakLeft(all, now));
+/** When a break runs out, the one app or site in front is locked this long. Local to the device, never synced. Kotlin: Breaks.kt. */
+export const LOCK_MS = 25 * 60000;
+export interface Lock { key: string; until: number }
+export const lockFor = (key: string, now: number): Lock => ({ key, until: now + LOCK_MS });
+export const isLocked = (l: Lock | null | undefined, key: string, now: number): boolean => !!l && l.key === key && now < l.until;
+/** Windows: a browser is minimised (closing it would end every tab), anything else is closed. */
+export const lockAction = (exe: string): "min" | "close" => (BROWSERS[exe.toLowerCase()] ? "min" : "close");
+const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+export const lockText = (name: string, until: number) => ({ title: "Break's over", text: `${name} is closed until ${hhmm(until)}. Time-wasters count again from now.` });
+export const lockedText = (name: string, until: number) => ({ title: "Still locked", text: `${name} opens again at ${hhmm(until)}.` });

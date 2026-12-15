@@ -20,4 +20,21 @@ class BreaksTest {
   @Test fun twoHourBreaksAreKept() {
     assertEquals(1, Breaks.parse(org.json.JSONArray("[[$noon, ${noon + 120 * min}]]")).size)
   }
+  @Test fun filmsBreakIsCappedByWhatIsLeft() {
+    assertEquals(60, Breaks.cap(120))
+    assertEquals(20, Breaks.cap(20))
+    assertEquals(0, Breaks.cap(0))
+  }
+  @Test fun lockEndsExactlyAndCoversOneApp() {
+    val until = noon + 25 * min
+    assertEquals(until, Breaks.lockedAt("com.instagram.android", until, "com.instagram.android", noon + 24 * min))
+    assertEquals(0L, Breaks.lockedAt("com.instagram.android", until, "com.instagram.android", until))
+    assertEquals(0L, Breaks.lockedAt("com.instagram.android", until, "com.google.android.youtube", noon + min))
+    assertEquals(0L, Breaks.lockedAt(null, 0, "com.instagram.android", noon))
+  }
+  @Test fun lockWordsMatchTheSharedOnes() {
+    assertEquals("Break's over", Breaks.lockText("Instagram", noon).first)
+    assert(Breaks.lockText("Instagram", noon).second.matches(Regex("Instagram is closed until \\d\\d:\\d\\d\\. Time-wasters count again from now\\.")))
+    assert(Breaks.lockedText("Instagram", noon).second.matches(Regex("Instagram opens again at \\d\\d:\\d\\d\\.")))
+  }
 }
