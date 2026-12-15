@@ -176,6 +176,8 @@ phone-viewable demo that scans it and shows the insight card and hand-off chart.
   it reads GitHub's latest release on whackiest at most every 12 h (no user data, no cookies; the second network path outside Supabase,
   like the Windows updater) and finds "Android app X.Y.Z" in the release notes, because tags carry the Windows version. Release notes
   must keep that wording. "Download" opens the APK in the browser; "Not now" hides that version. Phone 0.2.14 (code 16).
+- 2026-12-15, user's choice: the Chrome extension is downloaded as a zip (`npm run zip -w extension` -> extension/release/Mirror-Chrome.zip,
+  attach it to each GitHub release); the website says unzip, chrome://extensions, Developer mode, Load unpacked. It doesn't auto-update.
 - 2026-12-01, user's request (shared/src/sessions.ts): games (Android CATEGORY_GAME, PC game exes, game sites) get
   "ask how long" on open, total quiet during the session (no nudges, no phone camera checks), and a covering
   "Time's up" card with "Close it" (phone: home screen; Chrome: close tab; Windows: WM_CLOSE) or one "5 more minutes";

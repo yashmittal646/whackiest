@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "zip": "node build.mjs && powershell -NoProfile -Command \"Compress-Archive -Path dist/* -DestinationPath release/Mirror-Chrome.zip -Force\""
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.21",
