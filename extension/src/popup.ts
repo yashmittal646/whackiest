@@ -61,6 +61,9 @@ onState(async () => {
 void chrome.storage.local.get(["voice", "blunt"]).then(({ voice, blunt }) => { $<HTMLSelectElement>("voice").value = voiceOf(voice, blunt); });
 $<HTMLSelectElement>("voice").onchange = (e) => void chrome.storage.local.set({ voice: (e.target as HTMLSelectElement).value });
 $<HTMLInputElement>("alerts").onchange = (e) => void send({ cmd: (e.target as HTMLInputElement).checked ? "alerts-on" : "alerts-off" });
+// On unless switched off (undefined = on).
+void chrome.storage.local.get("lockAfterBreak").then(({ lockAfterBreak }) => { $<HTMLInputElement>("lock").checked = lockAfterBreak !== false; });
+$<HTMLInputElement>("lock").onchange = (e) => void chrome.storage.local.set({ lockAfterBreak: (e.target as HTMLInputElement).checked });
 $("demo-stop").onclick = () => void send({ cmd: "demo-off" });
 void chrome.storage.local.get("account").then(({ account }) => { const a = account as { lastSync: number } | undefined; if (a && Date.now() - a.lastSync > 2 * 60000) void send({ cmd: "sync" }); });
 // Your other devices, right now.

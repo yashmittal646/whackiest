@@ -3,7 +3,7 @@
 /** `care`: a nudge about you (posture, eyes, drowsiness), named so "Not for an hour" mutes that kind. */
 /** `rest`: the longest break to offer on the wheel; 0 when today's are used up. */
 /** `look`: scroll, posture, eyes, game or timeup, each with its own colours and label. */
-export interface Card { title: string; text: string; back: boolean; demo: boolean; care?: string; look?: string; rest?: number; buttons?: { label: string; action: string; main?: boolean; resume?: boolean }[] }
+export interface Card { title: string; text: string; back: boolean; demo: boolean; care?: string; look?: string; rest?: number; breakNow?: number; buttons?: { label: string; action: string; main?: boolean; resume?: boolean }[] }
 
 export function showCard(card: Card): void {
   document.getElementById("mirror-nudge-card")?.remove();
@@ -74,7 +74,8 @@ export function showCard(card: Card): void {
     const first = card.back ? add("Back to studying", "back", true) : add("Close this tab", "close", true);
     if (card.back) add("Close this tab", "close");
     // A break: how long is picked on a wheel, 1 to 30 minutes (longer ones from the Mirror popup).
-    if (card.rest) add("I'm on a break", "").onclick = () => wheel(card.rest!);
+    if (card.breakNow) add(`I'm on a break (${card.breakNow} min)`, "").onclick = () => done(`break:${card.breakNow}`, true);
+    else if (card.rest) add("I'm on a break", "").onclick = () => wheel(card.rest!);
     add("Not now", "purpose", false, true);
     // Mirror got it wrong: this is study, for this visit.
     add("This is study", "study", false, true);

@@ -1,4 +1,4 @@
-import { asBreak, type Voice, voiceOf, postureGapMs, unheededAfter, visitKey, VISIT_GAP_MS, breakAway, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
+import { breakNow, lockFor, isLocked, lockText, lockedText, type Lock, asBreak, type Voice, voiceOf, postureGapMs, unheededAfter, visitKey, VISIT_GAP_MS, breakAway, breakOffer, breakOver, breakUntil, endBreak, mergeBreaks, startBreak, type Break, canExtend, lastPlay, deskSeen, SEEN_MS, postureCoach, postureQuiet, nudgedElsewhere, limitReached, episodeStep, type EpisodeSeen, reclaim, LIVE_FRESH_MS, dayKey, crossContext, LIVE_HEARTBEAT_MS, liveLines, welcomeBack, type Live, activity, praiseBudget, praiseText, noteLine, nudgeBudget, nudgeText, studyPhrase, askText, choiceLabel, COOL_MS, extend, intentMinutes, phase, SESSION_CHOICES, startSession, timeUpText, type PlaySession, judgePage, unknownPage, type PageInfo, noRules, ruleTarget, type Rules, type Video, type Kind, addBlinks, describe, isLateNight, addReading, BLINK_EVERY_MIN, BURST_MIN, FOLLOW, postureStep, nudgeDetail, postureText, type PostureNudge, blinkTrend, remember, SEAT_MIN, spec, wasteSwitch, type Activity, type Pose } from "@mirror/shared";
 import { clock, current, load, loadPosture, newState, type Command, type Message, type Posture, type State } from "./store.ts";
 import { link, loadAccount, othersLive, shareLive, sync, syncDue, unlink } from "./sync.ts";
 import { showCard } from "./overlay.ts";
@@ -369,7 +369,7 @@ async function notify(kind: Nudge, demo: boolean, say = SAY[kind], title = TITLE
     if (!budget.ok) return held(kind, "three nudges in the last hour");
     await chrome.storage.local.set({ nudgeTimes: budget.times });
   }
-  const { tab, act } = await currentTab(), rest = breakOffer(await loadBreaks(), Date.now()), study = (await chrome.storage.session.get("studyTab")).studyTab as number | undefined;
+  const { tab, act } = await currentTab(), rest = breakOffer(await loadBreaks(), Date.now()), now60 = act.streaming ? breakNow(await loadBreaks(), Date.now()) : 0, study = (await chrome.storage.session.get("studyTab")).studyTab as number | undefined;
   // After "Not now" on a site, its scrolling nudges stay quiet until Chrome closes.
   if (SCROLL.has(kind) && (await okayed(tab?.url))) return held(kind, "you said Not now on this site");
   if (SCROLL.has(kind)) { await chrome.storage.session.set({ liveNudgedAt: Date.now() }); lastLive.sig = ""; }
@@ -377,14 +377,14 @@ async function notify(kind: Nudge, demo: boolean, say = SAY[kind], title = TITLE
   // A card in a Chrome window that isn't in front would go unseen (you're in another program): use a notification then.
   const front = !!(await chrome.windows.getLastFocused().catch(() => null))?.focused;
   if (front && tab?.id && cardSite(tab.url)) try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showCard, args: [{ title, text: say, back: CARE.has(kind) ? false : back, demo, care: CARE.has(kind) ? kind : undefined, look: kind === "posture" ? "posture" : undefined, buttons, rest }] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showCard, args: [{ title, text: say, back: CARE.has(kind) ? false : back, demo, care: CARE.has(kind) ? kind : undefined, look: kind === "posture" ? "posture" : undefined, buttons, rest, breakNow: now60 }] });
     await chrome.notifications.clear("mirror-nudge");
     return true;
   } catch { /* not a site Mirror may draw on */ }
   await chrome.notifications.clear("mirror-nudge");
   // A posture or eye nudge as a notification: its button mutes that kind for an hour, not scrolling nudges.
   // The notification's buttons do what the card's would (it has room for two).
-  const actions = buttons ? buttons.filter((b) => b.action !== "done").slice(0, 2) : CARE.has(kind) ? [{ label: "Not for an hour", action: `mute:${kind}` }] : [rest ? { label: `I'm on a break (${Math.min(15, rest)} min)`, action: `break:${Math.min(15, rest)}` } : { label: "Not now", action: "purpose" }, { label: "This is study", action: "study" }];
+  const actions = buttons ? buttons.filter((b) => b.action !== "done").slice(0, 2) : CARE.has(kind) ? [{ label: "Not for an hour", action: `mute:${kind}` }] : [rest ? { label: `I'm on a break (${now60 || Math.min(15, rest)} min)`, action: `break:${now60 || Math.min(15, rest)}` } : { label: "Not now", action: "purpose" }, { label: "This is study", action: "study" }];
   await chrome.storage.session.set({ noteActions: actions.map((b) => b.action) });
   await chrome.notifications.create("mirror-nudge", {
     type: "basic", iconUrl: "icon128.png", priority: 2,
@@ -482,8 +482,19 @@ async function awayCheck(waste: boolean): Promise<void> {
 }
 /** Only if the break really ran out just now: not if it was ended early on another device. */
 async function breakEnded(): Promise<void> {
-  if ((await loadBreaks()).some(([, until]) => Math.abs(Date.now() - until) < 2 * 60000)) await notify("break", false, undefined, undefined, [{ label: "OK", action: "done", main: true }]);
+  if (!(await loadBreaks()).some(([, until]) => Math.abs(Date.now() - until) < 2 * 60000)) return;
+  // Setting on (default), a time-waster in front, and not the demo: close it and lock that site for 25 minutes.
+  const { tab, act } = await currentTab(), host = hostOf(tab?.url);
+  if ((await chrome.storage.local.get("lockAfterBreak")).lockAfterBreak !== false && !(await load()).demo && tab?.id !== undefined && host && act.kind === "waste" && !act.game) {
+    const lock = lockFor(host, Date.now());
+    await chrome.storage.session.set({ lock });
+    await chrome.tabs.remove(tab.id).catch(() => {});
+    const { title, text } = lockText(act.label || host, lock.until);
+    return void chrome.notifications.create("mirror-nudge", { type: "basic", iconUrl: "icon128.png", priority: 2, title: `Mirror: ${title}`, message: text });
+  }
+  await notify("break", false, undefined, undefined, [{ label: "OK", action: "done", main: true }]);
 }
+const hostOf = (url?: string): string => { try { return new URL(url ?? "").hostname; } catch { return ""; } };
 const asked = new Map<number, number>();
 /** A game site came to the front (or its time ran out): ask how long, or say time's up. */
 async function game(tab: chrome.tabs.Tab, act: Activity, force = false): Promise<void> {
@@ -657,11 +668,20 @@ async function confirmSwitch(): Promise<void> {
 const switched = () => { void update((s) => { s.pendingSwitches++; }); void noticeSwitch(); };
 chrome.tabs.onActivated.addListener(switched);
 chrome.tabs.onUpdated.addListener((_id, change, tab) => {
+  if (change.url && tab.id !== undefined) void relock(tab.id, change.url);
   if (change.url && tab.active) switched();
   // YouTube changes video without loading a page; the title changes when it has.
   else if (change.title && tab.active) void noticeSwitch();
   if (change.title && tab.id !== undefined) void episodeCheck(tab.id, change.title);
 });
+/** A locked site opened again before the lock ends: close it again, with the same notification (no stacking). */
+async function relock(tabId: number, url: string): Promise<void> {
+  const lock = (await chrome.storage.session.get("lock")).lock as Lock | undefined, host = hostOf(url);
+  if (!host || !isLocked(lock, host, Date.now()) || (await load()).demo) return;
+  await chrome.tabs.remove(tabId).catch(() => {});
+  const { title, text } = lockedText(host, lock!.until);
+  await chrome.notifications.create("mirror-nudge", { type: "basic", iconUrl: "icon128.png", priority: 2, title: `Mirror: ${title}`, message: text });
+}
 /** The episode per tab, in memory only, to notice the next episode of a series starting in a binge (episodeStep). */
 const lastTitles = new Map<number, EpisodeSeen>();
 async function episodeCheck(tabId: number, title: string): Promise<void> {
